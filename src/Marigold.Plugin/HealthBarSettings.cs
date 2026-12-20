@@ -4,6 +4,8 @@ using System.IO;
 
 namespace Marigold
 {
+    internal enum BarVisibility { Always, Fault, Disabled, Below75, Below50, Below25, RecentFault, Combat }
+
     internal enum BarMode { States, Combined, Segmented, Individual }
 
     internal sealed class HealthBarLayout
@@ -13,6 +15,22 @@ namespace Marigold
         public bool Enabled, Label = true, TitleOnly;
         public int PowerMask;
         public BarMode Mode;
+        public BarVisibility Visibility;
+
+        public bool ShouldShow(bool fault, bool disabled, double fraction, bool combat, bool recent)
+        {
+            switch (Visibility)
+            {
+                case BarVisibility.Fault: return fault;
+                case BarVisibility.Disabled: return disabled;
+                case BarVisibility.Below75: return fraction < .75;
+                case BarVisibility.Below50: return fraction < .50;
+                case BarVisibility.Below25: return fraction < .25;
+                case BarVisibility.RecentFault: return fault || recent;
+                case BarVisibility.Combat: return combat;
+                default: return true;
+            }
+        }
         public bool Horizontal;
         public double Gap = .005;
         public double X = .75, Y = .48, Width = .22, Height = .014, Opacity = 1;
@@ -35,8 +53,9 @@ namespace Marigold
                     PowerMask.ToString(CultureInfo.InvariantCulture)
                 }
             );
-            if (Mode != BarMode.States || Horizontal || Gap != .005)
-                return layout + "," + TitleOnly + "," + (int)Mode + "," + Horizontal + "," + N(Gap);
+            if (Mode != BarMode.States || Horizontal || Gap != .005 || Visibility != BarVisibility.Always)
+                return layout + "," + TitleOnly + "," + (int)Mode + "," + Horizontal + "," + N(Gap)
+                    + (Visibility == BarVisibility.Always ? "" : "," + (int)Visibility);
             return TitleOnly ? layout + ",True" : layout;
         }
 
@@ -49,7 +68,7 @@ namespace Marigold
         {
             var a = text.Split(',');
             bool enabled, label;
-            if (a.Length < 7 || (a.Length > 9 && a.Length != 12) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
+            if (a.Length < 7 || (a.Length > 9 && a.Length != 12 && a.Length != 13) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
                 throw new InvalidDataException("Invalid health bar settings.");
             var n = new double[5];
             for (int i = 0; i < 5; i++)
@@ -68,17 +87,21 @@ namespace Marigold
             int mode = 0;
             bool horizontal = false;
             double gap = .005;
-            if (a.Length == 12 && (!int.TryParse(a[9], out mode) || mode < 0 || mode > 3
+            if (a.Length >= 12 && (!int.TryParse(a[9], out mode) || mode < 0 || mode > 3
                 || !bool.TryParse(a[10], out horizontal)
                 || !double.TryParse(a[11], NumberStyles.Float, CultureInfo.InvariantCulture, out gap)
                 || !(gap >= 0 && gap <= .05)))
                 throw new InvalidDataException("Invalid health bar display type or spacing.");
+            int visibility = 0;
+            if (a.Length == 13 && (!int.TryParse(a[12], out visibility) || visibility < 0 || visibility > (int)BarVisibility.Combat))
+                throw new InvalidDataException("Unknown bar visibility rule.");
             double minWidth = mode == (int)BarMode.Individual && horizontal
                 ? MinWidth / CustomHealthBars.MaxIndividual : MinWidth;
             if (n[2] < minWidth || n[2] > MaxWidth || n[3] < MinHeight || n[3] > MaxHeight)
                 throw new InvalidDataException("Invalid health bar dimensions.");
             return new HealthBarLayout
             {
+                Visibility = (BarVisibility)visibility,
                 Mode = (BarMode)mode,
                 Horizontal = horizontal,
                 Gap = gap,

@@ -10,6 +10,8 @@ namespace Marigold
         public string Id = Guid.NewGuid().ToString("N");
         public string Name = "Custom bar";
         public string GroupName = "";
+        // Transient, indexed by display slot. Never persisted or copied into a draft.
+        public double[] FaultUntil;
         public HealthBarLayout Layout = new HealthBarLayout
         {
             Enabled = true,

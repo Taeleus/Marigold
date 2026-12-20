@@ -50,8 +50,11 @@ namespace Marigold
             new AlertOrder(0), new AlertOrder(1), new AlertOrder(2)
         };
 
+        public double LastHit { get; private set; } = double.NegativeInfinity;
+
         public void Reset()
         {
+            LastHit = double.NegativeInfinity;
             baseline = null;
             previous = null;
             starts.Clear();
@@ -90,6 +93,7 @@ namespace Marigold
                         && (block.Integrity + .001 < old.Integrity
                         || block.BuildIntegrity + .001 < old.BuildIntegrity
                         || (old.IsFunctional && !block.IsFunctional))));
+                    if (worse) LastHit = now;
                     Alert alert;
                     bool active = starts.TryGetValue(expected.Position, out alert);
                     // Further hits do not restart the animation every sample. After four seconds a new hit can alert again.

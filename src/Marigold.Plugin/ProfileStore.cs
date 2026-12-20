@@ -7,7 +7,7 @@ namespace Marigold
 {
     internal sealed class ProfileStore
     {
-        private const int Version = 5, MaxBlocks = 250000;
+        private const int Version = 6, MaxBlocks = 250000;
         public const int MaxProfiles = 64;
         private readonly bool revisions;
         private readonly List<string> recent = new List<string>();
@@ -301,7 +301,33 @@ namespace Marigold
                 if (new FileInfo(temp).Length > 64 * 1024 * 1024)
                     throw new InvalidOperationException("Profile database exceeds 64 MB.");
                 if (File.Exists(path))
+                {
+                    // Preserve the last pre-upgrade database separately from the rotating backup.
+                    int prior;
+                    using (var reader = new BinaryReader(File.OpenRead(path)))
+                    {
+                        reader.ReadInt32();
+                        prior = reader.ReadInt32();
+                    }
+                    if (prior > 0 && prior < Version)
+                    {
+                        string archive = path + ".v" + prior + ".bak";
+                        if (!File.Exists(archive))
+                        {
+                            string staging = archive + "." + Guid.NewGuid().ToString("N");
+                            try
+                            {
+                                File.Copy(path, staging);
+                                File.Move(staging, archive);
+                            }
+                            finally
+                            {
+                                if (File.Exists(staging)) File.Delete(staging);
+                            }
+                        }
+                    }
                     File.Replace(temp, path, path + ".bak");
+                }
                 else
                     File.Move(temp, path);
                 profiles = next;

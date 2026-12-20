@@ -157,6 +157,13 @@ internal static class CustomHealthBarChecks
         var restored = new ProfileStore(path).Find(profile.Id);
         Check(restored.CustomBars[0].Layout.Mode == BarMode.States && restored.CustomBars[0].Aliases.Count == 0,
             "Legacy group does not silently switch to segmented integrity");
+        restored.CustomBars[0].Layout.Visibility = BarVisibility.Combat;
+        var upgraded = new ProfileStore(path);
+        upgraded.Put(restored);
+        upgraded.Put(restored);
+        Check(Convert.ToBase64String(File.ReadAllBytes(file + ".v4.bak")) == Convert.ToBase64String(bytes)
+            && new ProfileStore(path).Find(profile.Id).CustomBars[0].Layout.Visibility == BarVisibility.Combat,
+            "Pre-upgrade database survives subsequent saves and combat rules reload");
     }
 
     public static void Run()

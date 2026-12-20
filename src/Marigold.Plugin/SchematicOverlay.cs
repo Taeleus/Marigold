@@ -25,6 +25,20 @@ namespace Marigold
         private GridObservation observation;
         private int observationRevision = -1;
         private Point3[] points = new Point3[0];
+        private double nextCriticalAlert;
+
+        private void ReportCriticalSystems(ShipHealth before, double now)
+        {
+            if (before == null || health == null || !before.HasBaseline || !health.HasBaseline) return;
+            var names = new List<string>();
+            for (int i = 1; i < ShipHealth.Names.Length; i++)
+                if (before.Integrity[i].KnownFraction >= .25 && health.Integrity[i].KnownFraction < .25)
+                    names.Add(UiText.Get(controls.Language, ShipHealth.Names[i]));
+            if (names.Count == 0) return;
+            nextCriticalAlert = now + 5;
+            commandUtilities?.ShowMessage("Marigold", UiText.Get(controls.Language, "Below 25%") + " — " + string.Join(", ", names));
+        }
+
         private readonly DamagePulse damagePulse = new DamagePulse();
         private double[] pulseStarts = new double[0];
         private int[] shadedMarkers = new int[0];
@@ -846,6 +860,7 @@ namespace Marigold
             {
                 DisplaySettings.LoadTexturedShipRenderer(settingsPath, controls);
                 controls.GpuPreviewHz = DisplaySettings.LoadGpuRate(settingsPath);
+                DisplaySettings.LoadCombat(settingsPath, controls);
             }
             catch (Exception e)
             {
@@ -887,6 +902,7 @@ namespace Marigold
             stationStatus = "";
             lastObservation = null;
             lastObservationGeneration = -1;
+            Array.Clear(faultUntil, 0, faultUntil.Length);
             damagePulse.Reset();
             pulseStarts = new double[0];
             grid = next;
@@ -1067,6 +1083,7 @@ namespace Marigold
                                 };
                         }
                         controls.Page = result.Page;
+                        var previousHealth = health;
                         health = result.Health;
                         healthPreview = result.Preview;
                         customBarViews = result.CustomBars;
@@ -1078,6 +1095,8 @@ namespace Marigold
                         else
                         {
                             damagePulse.Observe(result.Reference, result.Snapshot, now);
+                            if (controls.CriticalAlerts && damagePulse.LastHit == now && now >= nextCriticalAlert)
+                                ReportCriticalSystems(previousHealth, now);
                             for (int i = 0; i < result.Regions.Count; i++)
                             {
                                 double start = damagePulse.Start(result.Regions[i]);
@@ -1219,7 +1238,8 @@ namespace Marigold
                 bool editingPanel = layout == null && panel != null && !panel.PreviewingHud;
                 bool recoveryFocus = editingPanel && panel.RecoveryFocus;
                 var view = recoveryFocus ? panel.RecoveryView : controls;
-                bool expanded = layout?.Expanded ?? controls.Expanded;
+                bool expanded = layout?.Expanded ?? (controls.Expanded ||
+                    (controls.CombatSeconds > 0 && InCombat && !recoveryFocus && !healthPreview));
                 if ((layout?.ShipVisible ?? controls.SchematicVisible) || recoveryFocus)
                 {
                     var appearance = DrawingAppearance;

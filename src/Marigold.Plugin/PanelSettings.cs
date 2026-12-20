@@ -150,6 +150,14 @@ namespace Marigold
                 else
                     Note(StationModeRequirement);
 
+                Heading("Combat");
+                int[] durations = { 0, 15, 30, 60 };
+                ChoiceField("Expand on damage", new[] { "Off", "15 s", "30 s", "60 s" },
+                    Array.IndexOf(durations, owner.controls.CombatSeconds), index =>
+                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, durations[index], owner.controls.CriticalAlerts));
+                CheckField("Warn when a system falls below 25%", owner.controls.CriticalAlerts, enabled =>
+                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, owner.controls.CombatSeconds, enabled));
+                Note("Each hit restarts the timer. Your saved layout stays unchanged.");
                 Heading("Language");
                 ChoiceField("Interface language", new[] { "English", "Español" },
                     owner.controls.Language == "es" ? 1 : 0, i =>

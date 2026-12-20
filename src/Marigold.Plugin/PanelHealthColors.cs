@@ -4,6 +4,14 @@ namespace Marigold
     {
         private sealed partial class Panel
         {
+            private void VisibilityRule(HealthBarLayout layout)
+            {
+                ChoiceField("Show when", new[] { "Always", "Damaged or missing", "Non-functional or missing",
+                    "Below 75%", "Below 50%", "Below 25%", "Until 5 s after repair", "In combat" },
+                    (int)layout.Visibility, index => layout.Visibility = (BarVisibility)index);
+                Note("Combat follows the expansion timer or lasts 30 seconds if expansion is off. Arrange HUD shows enabled bars.");
+            }
+
             private void HealthBars()
             {
                 Intro("Choose which bars to show. Use Arrange HUD to move or resize them.");
@@ -18,6 +26,7 @@ namespace Marigold
                 ChoiceField("Display type", new[] { "Block states", "Combined integrity" },
                     (int)layout.Mode, i => layout.Mode = (BarMode)i);
                 CheckField("Show this bar", layout.Enabled, value => layout.Enabled = value);
+                VisibilityRule(layout);
                 CheckField("Show its label", layout.Label, value => layout.Label = value);
                 if (healthBarSelected == 2)
                     PowerSections(layout);

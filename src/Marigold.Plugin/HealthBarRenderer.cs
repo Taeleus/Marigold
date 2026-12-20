@@ -48,6 +48,19 @@ namespace Marigold
                 DrawPortion(body, 0, member.Fraction, member.State, opacity);
         }
 
+        private readonly double[] faultUntil = new double[ShipHealth.Names.Length];
+        private bool InCombat => clock.Elapsed.TotalSeconds - damagePulse.LastHit
+            < (controls.CombatSeconds > 0 ? controls.CombatSeconds : 30);
+
+        private bool ShowBar(HealthBarLayout layout, bool fault, bool disabled, double fraction, ref double until)
+        {
+            if (layout.Visibility == BarVisibility.Always || hudLayoutPreview != null || healthPreview)
+                return true;
+            double now = clock.Elapsed.TotalSeconds;
+            if (fault) until = now + 5;
+            return layout.ShouldShow(fault, disabled, fraction, InCombat, now < until);
+        }
+
         private void DrawHealthBars(Vector2 screen)
         {
             for (int group = 0; group < ShipHealth.Names.Length; group++)
@@ -55,6 +68,9 @@ namespace Marigold
                 var layout = DrawingBars.Bars[group];
                 if (!layout.Enabled)
                     continue;
+                bool disabled = health.Counts[group, 2] + health.Counts[group, 3] > 0;
+                if (!ShowBar(layout, disabled || health.Counts[group, 1] > 0, disabled,
+                    health.Integrity[group].KnownFraction, ref faultUntil[group])) continue;
                 bool split = group == 2 && layout.PowerMask != 0;
                 var bounds = HudLayoutGeometry.Bar(screen, layout, split);
                 float width = bounds.Width, height = (float)(layout.Height * screen.Y);

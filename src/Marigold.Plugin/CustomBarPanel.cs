@@ -287,6 +287,7 @@ namespace Marigold
                     rebuildBarEditor = true;
                 });
                 CheckField("Show this bar", draft.Layout.Enabled, value => draft.Layout.Enabled = value);
+                VisibilityRule(draft.Layout);
                 CheckField("Show its label", draft.Layout.Label, value => draft.Layout.Label = value);
                 CheckField("Simple label", draft.Layout.TitleOnly, value => draft.Layout.TitleOnly = value);
                 if (group && draft.Layout.Mode >= BarMode.Segmented)

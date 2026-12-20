@@ -271,6 +271,19 @@ namespace Marigold
                         !health.Details.TryGetValue(bar.Members[i].Position, out member)))
                         continue;
 
+                    if (draft == null && layout.Visibility != BarVisibility.Always)
+                    {
+                        bool individual = layout.Mode == BarMode.Individual;
+                        bool disabled = individual ? member.State == 2 || member.State == 3
+                            : health.Counts[2] + health.Counts[3] > 0;
+                        bool fault = disabled || (individual ? member.State == 1 : health.Counts[1] > 0);
+                        double fraction = individual ? (member.State == 4 ? double.NaN : member.Fraction)
+                            : health.Integrity.KnownFraction;
+                        if (bar.FaultUntil == null || bar.FaultUntil.Length != count)
+                            bar.FaultUntil = new double[count];
+                        if (!ShowBar(layout, fault, disabled, fraction, ref bar.FaultUntil[i])) continue;
+                    }
+
                     if (layout.Label)
                     {
                         string text = layout.Mode == BarMode.Individual ? bar.Caption(i) : bar.Name;

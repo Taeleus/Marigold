@@ -26,6 +26,7 @@ namespace Marigold
     {
         public readonly double[] Remaining = new double[5];
         public double Maximum, Missing, Unknown;
+        public double KnownFraction => Unknown > 0 || Maximum <= 0 ? double.NaN : Sum / Maximum;
         public string Percent => Unknown > 0 || Maximum <= 0 ? "?" : Format(Sum / Maximum);
         public double Sum => Remaining[0] + Remaining[1] + Remaining[2];
 

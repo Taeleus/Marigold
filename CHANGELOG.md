@@ -4,6 +4,12 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.22.0 — Conditional health bars (development)
+
+- Set visibility per bar, including each member in an individual stack. Choose damage, disabled or missing blocks, integrity thresholds, a five-second repair grace period or a combat timer. Arrange HUD keeps enabled bars visible.
+- Opt into automatic expansion after new hits and critical system warnings in Settings. The combat timer defaults to 30 seconds when expansion is off.
+- Profile format 6 saves custom visibility rules. The first upgrade keeps the old database beside profiles.bin as a versioned backup. Back up the whole Marigold folder before switching builds.
+
 ## 0.21.0 — Expanded display and diagnostics (development)
 
 - Expanded ship scale grows through 70%. Set a GPU preview limit of 15, 24 or 30 FPS under Settings.

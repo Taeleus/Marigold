@@ -136,6 +136,29 @@ namespace Marigold
             Save(path, defaults);
         }
 
+        private static string CombatPath(string path) => Path.Combine(Path.GetDirectoryName(path), "combat.txt");
+
+        public static void LoadCombat(string path, SchematicControls controls)
+        {
+            string file = CombatPath(path);
+            if (!File.Exists(file) || new FileInfo(file).Length > 32) return;
+            var parts = File.ReadAllText(file).Split(',');
+            if (parts.Length != 2 || !int.TryParse(parts[0], out int seconds)
+                || !bool.TryParse(parts[1], out bool alerts) || !ValidDuration(seconds)) return;
+            controls.CombatSeconds = seconds;
+            controls.CriticalAlerts = alerts;
+        }
+
+        private static bool ValidDuration(int seconds) => seconds == 0 || seconds == 15 || seconds == 30 || seconds == 60;
+
+        public static void SaveCombat(string path, SchematicControls controls, int seconds, bool alerts)
+        {
+            if (!ValidDuration(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
+            SaveText(CombatPath(path), seconds + "," + alerts);
+            controls.CombatSeconds = seconds;
+            controls.CriticalAlerts = alerts;
+        }
+
         private static string RatePath(string path) => Path.Combine(Path.GetDirectoryName(path), "gpu-preview-hz.txt");
 
         public static int LoadGpuRate(string path)

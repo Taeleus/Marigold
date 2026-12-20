@@ -33,6 +33,15 @@ internal static class HealthBarChecks
 
     public static void Run()
     {
+        foreach (BarVisibility rule in Enum.GetValues(typeof(BarVisibility)))
+        {
+            var bar = new HealthBarLayout { Visibility = rule };
+            var copy = HealthBarLayout.Parse(bar.Encode());
+            Check(copy.Visibility == rule, "Visibility survives a layout round trip");
+            Check(copy.ShouldShow(true, true, 0, true, false), "Lost block visible in combat");
+            Check(copy.ShouldShow(false, false, double.NaN, false, false) == (rule == BarVisibility.Always),
+                "Unknown integrity never triggers a threshold");
+        }
         var modes = new[]
         {
             HudAppearance.SdWireframe, HudAppearance.Outlines, HudAppearance.FaultsWithFills,
