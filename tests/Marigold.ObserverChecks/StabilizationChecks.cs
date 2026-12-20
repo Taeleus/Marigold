@@ -169,7 +169,17 @@ internal static partial class CustomHealthBarChecks
         File.WriteAllBytes(Path.Combine(root, "profiles.bin"), new byte[] { 0 });
         main = new ProfileStore(root);
         Check(main.CanRecover && !File.Exists(layout), "Read-only backup does not move files");
-        main.Recover();
+        // Windows denies moves of exclusively opened files. Unix can rename an open file.
+        if (OperatingSystem.IsWindows())
+        {
+            string marker = Path.Combine(root, "deleted-ships", ship.Id, "display.txt.default");
+            using (File.Open(marker, FileMode.Open, FileAccess.Read, FileShare.None))
+                main.Recover();
+            Check(!File.Exists(layout) && File.Exists(marker), "Interrupted restore leaves layout pending");
+            main = new ProfileStore(root);
+            Check(!DisplaySettings.UsesShipLayout(layout) && !File.Exists(marker), "Retry restores default choice");
+        }
+        else main.Recover();
         Check(new ProfileStore(history, revisions: true).Find(ship.Id) != null && File.ReadAllText(layout) == "original"
             && File.ReadAllText(layout + ".bak") == "previous" && File.Exists(layout + ".default"), "Recover archived ship files");
         main.Delete(ship.Id);

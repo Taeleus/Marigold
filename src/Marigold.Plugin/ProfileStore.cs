@@ -200,6 +200,10 @@ namespace Marigold
 
         private static readonly string[] DisplaySuffixes = { "", ".bak", ".default" };
 
+        // Restore guards use the primary file as the completion marker. Move it last
+        // so an interrupted restore can resume without overwriting a newer live copy.
+        private static readonly string[] RestoreSuffixes = { ".bak", ".default", "" };
+
         private static bool IsRevisionFile(string name)
         {
             if (name == "profiles.bin" || name == "profiles.bin.bak") return true;
@@ -299,8 +303,11 @@ namespace Marigold
                         string name = Path.GetFileName(file);
                         if (!IsRevisionFile(name)) continue;
                         names.Add(name);
+                        if (restore && name == "profiles.bin") continue;
                         Transfer(Path.Combine(live, name), Path.Combine(past, name));
                     }
+                    if (restore && names.Contains("profiles.bin"))
+                        Transfer(Path.Combine(live, "profiles.bin"), Path.Combine(past, "profiles.bin"));
                     if (!restore && names.Contains("profiles.bin") && Directory.Exists(past))
                         foreach (string file in Directory.GetFiles(past))
                             if (IsRevisionFile(Path.GetFileName(file)) && !names.Contains(Path.GetFileName(file)))
@@ -311,7 +318,7 @@ namespace Marigold
                 if (!restore || !File.Exists(layout))
                 {
                     bool hasLayout = File.Exists(layout) && !IsLink(layout);
-                    foreach (string suffix in DisplaySuffixes)
+                    foreach (string suffix in restore ? RestoreSuffixes : DisplaySuffixes)
                     {
                         string active = layout + suffix;
                         string archived = Path.Combine(saved, "display.txt" + suffix);

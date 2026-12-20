@@ -4,6 +4,10 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.29.6 — Recovery retry (development)
+
+- If a backup or reconnect preference file is temporarily locked during recovery, Marigold retries on the next load before activating the restored layout or version history.
+
 ## 0.29.5 — Deleted ship cleanup (development)
 
 - Deleting a restored ship again now archives its latest layout and saved versions, including the correct reconnect setting.
