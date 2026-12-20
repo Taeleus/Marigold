@@ -52,8 +52,8 @@ namespace Marigold
                 private readonly List<MyGuiControlBase> toolbar = new List<MyGuiControlBase>();
                 private readonly NumericField[] fields = new NumericField[8];
                 private MyGuiControlCombobox element;
-                private MyGuiControlCheckbox showElement, showLabel, simpleLabel, scaleBackground;
-                private MyGuiControlLabel hint, simpleLabelText, scaleBackgroundText;
+                private MyGuiControlCheckbox showElement, showLabel, simpleLabel, scaleBackground, horizontal;
+                private MyGuiControlLabel hint, simpleLabelText, scaleBackgroundText, horizontalText;
                 private int selected;
                 private bool controlsAtTop, syncing, dragging, dragMoved, resizing;
                 private Vector2 dragOrigin, dragOffset, dragScreen, dragCursor;
@@ -64,6 +64,12 @@ namespace Marigold
 
                 private float ToolbarY => controlsAtTop ? -.325f : .325f;
                 private int SystemCount => draft.Bars.Bars.Length;
+                private int BarCount(int key)
+                {
+                    return key > SystemCount && Bar(key).Mode == BarMode.Individual
+                        ? draft.CustomBars[key - SystemCount - 1].Members.Length : 1;
+                }
+
                 private int ElementCount => 1 + SystemCount + draft.CustomBars.Count;
                 private bool Textured => draft.Appearance.UsesShipModel;
 
@@ -147,6 +153,14 @@ namespace Marigold
                             draft.Appearance.ScaleBackgroundWithShip = checkbox.IsChecked;
                     };
 
+                    horizontal = AddCheckbox(.015f, "Horizontal stack", .118f);
+                    horizontalText = AddLabel("Horizontal stack", .039f, .118f, .176f);
+                    horizontal.IsCheckedChanged += checkbox =>
+                    {
+                        if (!syncing && selected > SystemCount)
+                            Bar(selected).Horizontal = checkbox.IsChecked;
+                    };
+
                     for (int i = 0; i < fields.Length; i++)
                     {
                         float x = -.445f + .224f * (i % 4), y = .034f + .084f * (i / 4);
@@ -201,9 +215,9 @@ namespace Marigold
                     return button;
                 }
 
-                private MyGuiControlCheckbox AddCheckbox(float x, string tooltip)
+                private MyGuiControlCheckbox AddCheckbox(float x, string tooltip, float y = -.047f)
                 {
-                    var checkbox = new MyGuiControlCheckbox(new Vector2(x, -.047f));
+                    var checkbox = new MyGuiControlCheckbox(new Vector2(x, y));
                     checkbox.SetToolTip(editor.T(tooltip));
                     Add(checkbox);
                     return checkbox;
@@ -298,7 +312,12 @@ namespace Marigold
                             SetField(4, "Opacity", () => bar.Opacity, value => bar.Opacity = value);
                         }
 
-                        int visibleFields = bar != null ? 5 : Textured ? 8 : 7;
+                        bool stack = bar?.Mode == BarMode.Individual;
+                        horizontal.Visible = horizontalText.Visible = stack;
+                        horizontal.IsChecked = stack && bar.Horizontal;
+                        if (stack)
+                            SetField(5, "Spacing", () => bar.Gap, value => bar.Gap = value, 0, .05);
+                        int visibleFields = stack ? 6 : bar != null ? 5 : Textured ? 8 : 7;
                         for (int i = 0; i < fields.Length; i++)
                         {
                             var field = fields[i];
@@ -313,6 +332,16 @@ namespace Marigold
 
                 private void ResetHint()
                 {
+                    if (selected > SystemCount)
+                    {
+                        var custom = draft.CustomBars[selected - SystemCount - 1];
+                        if (custom.Layout.Mode == BarMode.Segmented && custom.Layout.Width * ScreenSize().X < custom.Members.Length * 4)
+                        {
+                            hint.Text = editor.T("Showing combined integrity. Widen the bar or track fewer blocks to see separate segments.");
+                            hint.ColorMask = InvalidValueColor;
+                            return;
+                        }
+                    }
                     hint.Text = editor.T(selected == 0
                         ? "Drag to move. Apply updates the HUD. Save display keeps it."
                         : selected > SystemCount
@@ -473,7 +502,12 @@ namespace Marigold
                             {
                                 var bar = Bar(key);
                                 resizeAnchor = new Vector2(bounds.X, bounds.Y);
-                                resizeBodySize = new Vector2((float)(bar.Width * screen.X), (float)(bar.Height * screen.Y));
+                                int count = BarCount(key);
+                                var first = HudLayoutGeometry.Item(bounds, bar.Horizontal, 0, count, HudLayoutGeometry.Gap(screen, bar, count));
+                                float bodyHeight = (float)(bar.Height * screen.Y);
+                                if (count > 1 && !bar.Horizontal)
+                                    bodyHeight = Math.Max(4, first.Height - (bar.Label ? HudLayoutGeometry.BarLabelHeight : 0));
+                                resizeBodySize = new Vector2(first.Width, bodyHeight);
                             }
                             dragMoved = false;
                             dragging = true;
@@ -493,7 +527,7 @@ namespace Marigold
                     if (key == 0)
                         return HudLayoutGeometry.Ship(screen, draft.Appearance, draft.Expanded);
                     var bar = Bar(key);
-                    return HudLayoutGeometry.Bar(screen, bar, key == 3 && bar.PowerMask != 0);
+                    return HudLayoutGeometry.Bar(screen, bar, key == 3 && bar.PowerMask != 0, BarCount(key));
                 }
 
                 private bool IsShown(int key)
@@ -523,10 +557,16 @@ namespace Marigold
                     if (bar == null)
                         HudLayoutGeometry.MoveShip(dragScreen, draft.Appearance, draft.Expanded, cursor - dragOffset);
                     else if (resizing)
+                    {
+                        var delta = cursor - dragOrigin;
+                        int count = BarCount(selected);
+                        if (bar.Horizontal) delta.X /= count;
+                        else delta.Y /= count;
                         HudLayoutGeometry.ResizeBar(dragScreen, bar, selected == 3 && bar.PowerMask != 0,
-                            resizeAnchor, resizeBodySize + (cursor - dragOrigin));
+                            resizeAnchor, resizeBodySize + delta, count);
+                    }
                     else
-                        HudLayoutGeometry.MoveBar(dragScreen, bar, selected == 3 && bar.PowerMask != 0, cursor - dragOffset);
+                        HudLayoutGeometry.MoveBar(dragScreen, bar, selected == 3 && bar.PowerMask != 0, cursor - dragOffset, BarCount(selected));
 
                     syncing = true;
                     SyncValue(fields[0]);

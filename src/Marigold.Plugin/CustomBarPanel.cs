@@ -8,6 +8,8 @@ namespace Marigold
     {
         private sealed partial class Panel
         {
+            private int selectedMember;
+            private bool rebuildBarEditor;
             private string customBarId;
             private CustomHealthBar customBarDraft;
             private bool customGroupSource;
@@ -86,6 +88,7 @@ namespace Marigold
                 });
                 ActionControl("Edit bar", () =>
                 {
+                    selectedMember = 0;
                     customBarDraft = SelectedCustomBar().Copy();
                     Switch(22);
                 });
@@ -122,6 +125,13 @@ namespace Marigold
                 Note("Deleting a custom bar leaves the ship baseline unchanged.");
             }
 
+            private static string[] BarTypes(bool group)
+            {
+                return group
+                    ? new[] { "Block states", "Combined integrity", "Segmented integrity", "Individual integrity" }
+                    : new[] { "Block states", "Integrity" };
+            }
+
             private void CreateCustomBar()
             {
                 Intro("Choose what to watch, then give the bar a name. Only blocks present in your saved baseline can be tracked.");
@@ -131,11 +141,26 @@ namespace Marigold
                 var search = TextField("Find by name", customSearch, 128);
                 var choice = ChoiceField("Block or terminal group", Array.Empty<string>(), 0);
                 var result = TextRow("");
+                var mode = ChoiceField("Display type", BarTypes(customGroupSource), customGroupSource ? 2 : 1);
+                Note("Fill shows remaining integrity. Color shows block state. Group integrity is weighted by maximum integrity.");
+                bool showingGroup = customGroupSource;
+                bool visible = true, label = true, simple = false;
+                CheckField("Show this bar", visible, value => visible = value);
+                CheckField("Show its label", label, value => label = value);
+                CheckField("Simple label", simple, value => simple = value);
 
                 List<CustomBarSource> available = null;
                 // Input callbacks run while the game enumerates the form. Only queue work here.
                 Action refresh = () =>
                 {
+                    if (showingGroup != customGroupSource)
+                    {
+                        showingGroup = customGroupSource;
+                        mode.ClearItems();
+                        var types = BarTypes(showingGroup);
+                        for (int i = 0; i < types.Length; i++) mode.AddItem(i, T(types[i]), sort: false);
+                        mode.SelectItemByKey(showingGroup ? 2 : 1, false);
+                    }
                     choice.ClearItems();
                     choice.Enabled = false;
                     customSources = null;
@@ -172,6 +197,7 @@ namespace Marigold
                 ActionControl("Find", reload);
                 queueSearch();
                 Note("Damage and repairs update automatically. The tracked block list stays fixed until you choose to update it.");
+                Note("Individual bars support 32 blocks. Narrow segmented bars show combined integrity. Resize in Arrange HUD.");
                 PrimaryAction("Create bar", () =>
                 {
                     int index = (int)choice.GetSelectedKey();
@@ -180,7 +206,13 @@ namespace Marigold
                     if (string.IsNullOrWhiteSpace(name.Text))
                         throw new InvalidOperationException("Enter a name for this bar.");
                     var source = customSources[index];
-                    var bar = CustomHealthBars.Create(name.Text, source.GroupName, owner.CustomBarMembers(source));
+                    var members = owner.CustomBarMembers(source, out var labels);
+                    var bar = CustomHealthBars.Create(name.Text, source.GroupName, members);
+                    AddMemberLabels(bar, labels);
+                    bar.Layout.Mode = (BarMode)mode.GetSelectedKey();
+                    bar.Layout.Enabled = visible;
+                    bar.Layout.Label = label;
+                    bar.Layout.TitleOnly = simple;
                     bar.Layout.X = .45;
                     bar.Layout.Y = .20 + owner.SelectedProfile().CustomBars.Count * .045;
                     string message = owner.SaveCustomBar(bar);
@@ -191,16 +223,78 @@ namespace Marigold
                 ActionControl("Cancel", Back);
             }
 
+            private void MemberEditor(CustomHealthBar draft)
+            {
+                Heading("Member order and names");
+                var names = new string[draft.Members.Length];
+                for (int i = 0; i < names.Length; i++)
+                {
+                    var p = draft.Members[i].Position;
+                    names[i] = (i + 1) + ". " + draft.Caption(i) + " (" + p.X + ", " + p.Y + ", " + p.Z + ")";
+                }
+                ChoiceField("Member", names, selectedMember, i =>
+                {
+                    if (i < 0) return;
+                    selectedMember = i;
+                    rebuildBarEditor = true;
+                }, translateItems: false);
+                int index = selectedMember;
+                var alias = TextField("HUD name", draft.Caption(index), 64);
+                alias.TextChanged += box =>
+                {
+                    if (string.IsNullOrWhiteSpace(box.Text)) draft.Aliases.Remove(index);
+                    else draft.Aliases[index] = box.Text.Trim();
+                };
+                ActionRow("Move earlier", () => MoveMember(draft, index, -1),
+                    "Move later", () => MoveMember(draft, index, 1));
+                Note("Names appear on individual bars. Changing them here leaves terminal names alone.");
+            }
+
+            private void MoveMember(CustomHealthBar draft, int index, int direction)
+            {
+                int next = index + direction;
+                if (next < 0 || next >= draft.Members.Length) return;
+                draft.Swap(index, next);
+                selectedMember = next;
+                rebuildBarEditor = true;
+            }
+
             private void CustomBarLayout()
             {
                 if (customBarDraft == null)
+                    selectedMember = 0;
                     customBarDraft = SelectedCustomBar().Copy();
                 var draft = customBarDraft;
                 Intro("Changes preview on the HUD. Save bar keeps this ship's edits; leaving this page discards unsaved edits.");
                 var name = TextField("Bar name", draft.Name, 128);
                 name.TextChanged += box => draft.Name = box.Text;
+                bool group = draft.GroupName.Length > 0;
+                ChoiceField("Display type", BarTypes(group), (int)draft.Layout.Mode, i =>
+                {
+                    if (i < 0) return;
+                    var next = (BarMode)i;
+                    if (next == BarMode.Individual && draft.Members.Length > CustomHealthBars.MaxIndividual)
+                        Status("Individual integrity supports up to 32 blocks. Choose another display type.");
+                    else if (next == BarMode.Segmented && draft.Members.Length > CustomHealthBars.MaxSegments)
+                        Status("Use Combined integrity for groups over 512 blocks.");
+                    else
+                    {
+                        draft.Layout.Mode = next;
+                        Status("");
+                    }
+                    rebuildBarEditor = true;
+                });
                 CheckField("Show this bar", draft.Layout.Enabled, value => draft.Layout.Enabled = value);
                 CheckField("Show its label", draft.Layout.Label, value => draft.Layout.Label = value);
+                CheckField("Simple label", draft.Layout.TitleOnly, value => draft.Layout.TitleOnly = value);
+                if (group && draft.Layout.Mode >= BarMode.Segmented)
+                {
+                    if (draft.Layout.Mode == BarMode.Individual)
+                        CheckField("Horizontal stack", draft.Layout.Horizontal, value => draft.Layout.Horizontal = value);
+                    if (draft.Members.Length <= CustomHealthBars.MaxSegments)
+                        MemberEditor(draft);
+                    Note("Individual bars support 32 blocks. Narrow segmented bars show combined integrity. Resize in Arrange HUD.");
+                }
                 PrimaryAction("Save bar", () =>
                 {
                     draft.Name = draft.Name.Trim();
@@ -214,6 +308,7 @@ namespace Marigold
                     int index = owner.SelectedProfile().CustomBars.FindIndex(bar => bar.Id == draft.Id);
                     draft.Layout = new HealthBarLayout
                     {
+                        Mode = draft.Layout.Mode,
                         Enabled = true,
                         X = .45,
                         Y = .20 + Math.Max(0, index) * .045

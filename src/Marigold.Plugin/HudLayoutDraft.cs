@@ -38,6 +38,9 @@ namespace Marigold
                     {
                         Id = bar.Id,
                         Name = bar.Name,
+                        // Arrange HUD edits only the layout. Keep member order and labels read-only.
+                        Members = bar.Members,
+                        Aliases = bar.Aliases,
                         Layout = HealthBarLayout.Parse(bar.Layout.Encode())
                     });
             return new HudLayoutDraft

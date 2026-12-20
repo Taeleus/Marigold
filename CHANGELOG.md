@@ -4,6 +4,13 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 The published PluginHub release is **0.17.16 for Pulsar Legacy and Interim on Windows and Proton**. [PluginHub release PR](https://github.com/StarCpt/PluginHub/pull/362)
 
+## 0.18.0 — Integrity bars
+
+- New custom groups start with one integrity segment per block. Single blocks start with a percentage. Existing bars keep their display type.
+- Choose combined integrity on system or custom bars. The fill tracks remaining hit points and colors follow your existing block states.
+- Show up to 32 individual bars in a group. Edit member names and order, then arrange the stack vertically or horizontally in Arrange HUD.
+- Older profiles load in this build. Back up your profiles before testing if you plan to return to 0.17.x. Older builds cannot read the new profile format.
+
 ## 0.17.18 — Profile and editor fixes
 
 - Manage up to 64 saved ships and 64 versions per ship. Search, sort, rename or delete multiple profiles from Saved ships.

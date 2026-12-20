@@ -7,7 +7,7 @@ namespace Marigold
 {
     internal sealed class ProfileStore
     {
-        private const int Version = 4, MaxBlocks = 250000;
+        private const int Version = 5, MaxBlocks = 250000;
         public const int MaxProfiles = 64;
         private readonly bool revisions;
         private readonly List<string> recent = new List<string>();
@@ -429,7 +429,7 @@ namespace Marigold
                                 };
                         }
                         if (version >= 4)
-                            ReadCustomBars(r, p, ref customMembers);
+                            ReadCustomBars(r, p, ref customMembers, version);
 
                         list.Add(p);
                     }
@@ -455,13 +455,19 @@ namespace Marigold
                 Text(writer, bar.Name, 512);
                 Text(writer, bar.GroupName, 1024);
                 Text(writer, bar.Layout.Encode(), 256);
+                writer.Write(bar.Aliases.Count);
+                foreach (var alias in bar.Aliases)
+                {
+                    writer.Write(alias.Key);
+                    Text(writer, alias.Value, 256);
+                }
                 writer.Write(bar.Members.Length);
                 foreach (var member in bar.Members)
                     writer.Write(indices[member.Position]);
             }
         }
 
-        private static void ReadCustomBars(BinaryReader reader, ShipProfile profile, ref int totalMembers)
+        private static void ReadCustomBars(BinaryReader reader, ShipProfile profile, ref int totalMembers, int version)
         {
             int count = reader.ReadInt32();
             if (count < 0 || count > CustomHealthBars.MaximumBars)
@@ -475,6 +481,19 @@ namespace Marigold
                     GroupName = Text(reader, 1024),
                     Layout = HealthBarLayout.Parse(Text(reader, 256))
                 };
+                if (version >= 5)
+                {
+                    int aliases = reader.ReadInt32();
+                    if (aliases < 0 || aliases > CustomHealthBars.MaxSegments)
+                        throw new InvalidDataException("Invalid custom bar label count.");
+                    for (int a = 0; a < aliases; a++)
+                    {
+                        int key = reader.ReadInt32();
+                        if (bar.Aliases.ContainsKey(key))
+                            throw new InvalidDataException("Duplicate custom bar label.");
+                        bar.Aliases.Add(key, Text(reader, 256));
+                    }
+                }
                 int members = reader.ReadInt32();
                 if (profile.Blocks == null || members < 1 || members > profile.Blocks.Length
                     || members > CustomHealthBars.MaximumMembers

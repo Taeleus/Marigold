@@ -117,7 +117,24 @@ internal static class HudLayoutChecks
             catch (System.IO.InvalidDataException) { rejected = true; }
             Check(rejected, "Invalid or impossible linked proportions are rejected on import");
         }
-        Console.WriteLine("PASS: 45 HUD layout checks for background scaling, anchoring, drag and captions.");
+        foreach (bool horizontal in new[] { false, true })
+        {
+            var screen = new Vector2(1920, 1080);
+            var layout = new HealthBarLayout { Mode = BarMode.Individual, Horizontal = horizontal, Gap = .01 };
+            HudLayoutGeometry.MoveBar(screen, layout, false, new Vector2(110, 130), 3);
+            var bounds = HudLayoutGeometry.Bar(screen, layout, false, 3);
+            Check(Near(bounds.X, 110) && Near(bounds.Y, 130), "Drag moves all members together");
+            var last = HudLayoutGeometry.Item(bounds, horizontal, 2, 3, HudLayoutGeometry.Gap(screen, layout, 3));
+            Check(Near(last.X + last.Width, bounds.X + bounds.Width) && Near(last.Bottom, bounds.Bottom),
+                "Selection follows the last item");
+            HudLayoutGeometry.ResizeBar(screen, layout, false, new Vector2(110, 130), new Vector2(240, 12), 3);
+            bounds = HudLayoutGeometry.Bar(screen, layout, false, 3);
+            Check(Near(bounds.Width, horizontal ? 741.6 : 240) && Near(bounds.Height, horizontal ? 36 : 129.6),
+                "Per-member resize includes caption and spacing");
+            bounds = HudLayoutGeometry.Bar(screen, layout, false, 32);
+            Check(bounds.X + bounds.Width <= screen.X && bounds.Bottom <= screen.Y, "Full stack stays on screen");
+        }
+        Console.WriteLine("PASS: 53 HUD layout checks for background scaling, anchoring, stacks, drag and captions.");
     }
 }
 

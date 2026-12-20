@@ -7,6 +7,47 @@ namespace Marigold
 {
     internal sealed partial class SchematicOverlay
     {
+        private void DrawPortion(RectangleF body, double offset, double fraction, int state, double opacity)
+        {
+            if (fraction <= 0 || opacity <= 0) return;
+            uint rgb = DrawingAppearance.HealthBarColor(state);
+            var color = new Color((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, (byte)(255 * opacity));
+            var rect = new RectangleF(body.X + (float)(body.Width * offset), body.Y, (float)(body.Width * fraction), body.Height);
+            MyRenderProxy.DrawSprite(Texture, ref rect, null, color, 0, false, false);
+        }
+
+        private void DrawIntegrity(RectangleF body, IntegrityTotals totals, double opacity)
+        {
+            if (totals.Maximum <= 0) return;
+            double offset = 0;
+            for (int state = 0; state < 3; state++)
+            {
+                double fraction = totals.Remaining[state] / totals.Maximum;
+                DrawPortion(body, offset, fraction, state, opacity);
+                offset += fraction;
+            }
+            double missing = totals.Missing / totals.Maximum, unknown = totals.Unknown / totals.Maximum;
+            DrawPortion(body, 1 - missing - unknown, missing, 3, opacity * .42);
+            DrawPortion(body, 1 - unknown, unknown, 4, opacity * .65);
+        }
+
+        private void DrawMember(RectangleF body, MemberHealth member, double opacity)
+        {
+            if (member.State >= 3)
+            {
+                DrawPortion(body, 0, 1, member.State, opacity * .42);
+                DrawPortion(new RectangleF(body.X, body.Y, body.Width, 1), 0, 1, member.State, opacity);
+                DrawPortion(new RectangleF(body.X, body.Bottom - 1, body.Width, 1), 0, 1, member.State, opacity);
+                if (body.Width > 4)
+                {
+                    DrawPortion(new RectangleF(body.X, body.Y, 1, body.Height), 0, 1, member.State, opacity);
+                    DrawPortion(new RectangleF(body.Right - 1, body.Y, 1, body.Height), 0, 1, member.State, opacity);
+                }
+            }
+            else
+                DrawPortion(body, 0, member.Fraction, member.State, opacity);
+        }
+
         private void DrawHealthBars(Vector2 screen)
         {
             for (int group = 0; group < ShipHealth.Names.Length; group++)
@@ -19,13 +60,14 @@ namespace Marigold
                 float width = bounds.Width, height = (float)(layout.Height * screen.Y);
                 float x = bounds.X, y = bounds.Y;
                 int total = health.Total(group);
+                bool integrity = layout.Mode == BarMode.Combined;
                 if (layout.Label)
                 {
                     string text = UiText.Get(controls.Language, ShipHealth.Names[group]);
                     if (!layout.TitleOnly)
                         text += (healthPreview ? " [preview]" : "") + ": " + (!health.HasBaseline
                             ? "capture or load a baseline"
-                            : total == 0 ? "no baseline blocks" : health.Counts[group, 0] + "/" + total + " healthy blocks");
+                            : total == 0 ? "no baseline blocks" : integrity ? health.Integrity[group].Percent : health.Counts[group, 0] + "/" + total + " healthy blocks");
                     MyGuiManager.DrawString(
                         "White",
                         text,
@@ -44,25 +86,36 @@ namespace Marigold
                 if (total == 0)
                     continue;
                 double offset = 0;
-                int[, ] sections = split ? health.PowerSections(layout.PowerMask) : null;
+                int[, ] sections = split && !integrity ? health.PowerSections(layout.PowerMask) : null;
                 for (int section = 0; section < (split ? 4 : 1); section++)
                 {
-                    int sectionTotal = 0;
-                    for (int state = 0; state < 5; state++)
-                        sectionTotal += split ? sections[section, state] : health.Counts[group, state];
-                    if (sectionTotal == 0)
-                        continue;
-                    float sectionX = x + (float)(width * offset), sectionWidth = width * sectionTotal / total;
-                    for (int state = 0; state < 5; state++)
+                    float sectionX = x + (float)(width * offset);
+                    float sectionWidth;
+                    if (integrity)
                     {
-                        double portion = (double)(split ? sections[section, state] : health.Counts[group, state]) / total;
-                        if (portion == 0)
-                            continue;
-                        uint rgb = DrawingAppearance.HealthBarColor(state);
-                        var segment = new RectangleF(x + (float)(width * offset), y, (float)(width * portion), height);
-                        var color = new Color((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, (byte)(255 * layout.Opacity));
-                        MyRenderProxy.DrawSprite(Texture, ref segment, null, color, 0, false, false);
-                        offset += portion;
+                        var totals = health.Integrity[group];
+                        if (split)
+                        {
+                            totals = health.PowerSection(layout.PowerMask, section);
+                            if (totals.Maximum == 0) continue;
+                        }
+                        double fraction = totals.Maximum / health.Integrity[group].Maximum;
+                        sectionWidth = width * (float)fraction;
+                        DrawIntegrity(new RectangleF(sectionX, y, sectionWidth, height), totals, layout.Opacity);
+                        offset += fraction;
+                    }
+                    else
+                    {
+                        double start = offset;
+                        var body = new RectangleF(x, y, width, height);
+                        for (int state = 0; state < 5; state++)
+                        {
+                            double portion = (double)(split ? sections[section, state] : health.Counts[group, state]) / total;
+                            DrawPortion(body, offset, portion, state, layout.Opacity);
+                            offset += portion;
+                        }
+                        if (offset == start) continue;
+                        sectionWidth = width * (float)(offset - start);
                     }
 
                     if (split)

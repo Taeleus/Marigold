@@ -17,6 +17,26 @@ namespace Marigold
         };
         public BlockSample[] Members = new BlockSample[0];
 
+        public Dictionary<int, string> Aliases = new Dictionary<int, string>();
+
+        public string Caption(int index)
+        {
+            return Aliases.TryGetValue(index, out var alias) ? alias : Name + " " + (index + 1);
+        }
+
+        public void Swap(int a, int b)
+        {
+            var member = Members[a];
+            Members[a] = Members[b];
+            Members[b] = member;
+            Aliases.TryGetValue(a, out var first);
+            Aliases.TryGetValue(b, out var second);
+            Aliases.Remove(a);
+            Aliases.Remove(b);
+            if (first != null) Aliases[b] = first;
+            if (second != null) Aliases[a] = second;
+        }
+
         public CustomHealthBar Copy()
         {
             return new CustomHealthBar
@@ -24,18 +44,8 @@ namespace Marigold
                 Id = Id,
                 Name = Name,
                 GroupName = GroupName,
-                Layout = new HealthBarLayout
-                {
-                    Enabled = Layout.Enabled,
-                    Label = Layout.Label,
-                    TitleOnly = Layout.TitleOnly,
-                    X = Layout.X,
-                    Y = Layout.Y,
-                    Width = Layout.Width,
-                    Height = Layout.Height,
-                    Opacity = Layout.Opacity,
-                    PowerMask = Layout.PowerMask
-                },
+                Layout = Layout.Copy(),
+                Aliases = new Dictionary<int, string>(Aliases),
                 Members = (BlockSample[])Members.Clone()
             };
         }
@@ -43,6 +53,7 @@ namespace Marigold
 
     internal static class CustomHealthBars
     {
+        public const int MaxIndividual = 32, MaxSegments = 512;
         public const int MaximumBars = 16;
         public const int MaximumMembers = 250000;
 
@@ -72,6 +83,8 @@ namespace Marigold
                 GroupName = groupName ?? "",
                 Members = CopyMembers(members)
             };
+            bar.Layout.Mode = bar.GroupName.Length > 0 && bar.Members.Length <= MaxSegments
+                ? BarMode.Segmented : BarMode.Combined;
             ValidateBar(bar);
             return bar;
         }
@@ -82,7 +95,26 @@ namespace Marigold
             if (bar == null)
                 throw new ArgumentNullException("bar");
             var updated = bar.Copy();
-            updated.Members = CopyMembers(members);
+            // Terminal group enumeration order can change after a reconnect.
+            var incoming = CopyMembers(members);
+            var pending = new Dictionary<Point3, BlockSample>();
+            foreach (var item in incoming) pending.Add(item.Position, item);
+            var ordered = new List<BlockSample>();
+            updated.Aliases.Clear();
+            for (int i = 0; i < bar.Members.Length; i++)
+            {
+                var old = bar.Members[i];
+                if (!pending.TryGetValue(old.Position, out var item) || !SameMember(old, item))
+                    continue;
+                pending.Remove(old.Position);
+                if (ordered.Count < MaxSegments && bar.Aliases.TryGetValue(i, out var alias))
+                    updated.Aliases[ordered.Count] = alias;
+                ordered.Add(item);
+            }
+            foreach (var item in incoming)
+                if (pending.ContainsKey(item.Position))
+                    ordered.Add(item);
+            updated.Members = ordered.ToArray();
             ValidateBar(updated);
             return updated;
         }
@@ -124,20 +156,32 @@ namespace Marigold
                 throw new ArgumentNullException("bar");
             if (current == null)
                 throw new ArgumentNullException("current");
-            var result = new int[5];
-            foreach (var expected in bar.Members)
+            return Observe(bar, current).Counts;
+        }
+
+        internal sealed class Observation
+        {
+            public readonly int[] Counts = new int[5];
+            public readonly IntegrityTotals Integrity = new IntegrityTotals();
+            public Dictionary<Point3, MemberHealth> Details;
+        }
+
+        public static Observation Observe(CustomHealthBar aligned, IDictionary<Point3, BlockSample> current,
+            CustomHealthBar saved = null)
+        {
+            var result = new Observation();
+            if (aligned.Members.Length <= MaxSegments)
+                result.Details = new Dictionary<Point3, MemberHealth>(aligned.Members.Length);
+            for (int i = 0; i < aligned.Members.Length; i++)
             {
-                BlockSample block;
-                var kind = SnapshotComparison.Classify(
-                    expected,
-                    current.TryGetValue(expected.Position, out block) ? (BlockSample?)block : null
-                );
-                int state = kind == ChangeKind.Hull ? 0
-                    : kind == ChangeKind.Damaged ? 1
-                    : kind == ChangeKind.NonFunctional ? 2
-                    : kind == ChangeKind.Missing || kind == ChangeKind.Replaced ? 3
-                    : 4;
-                result[state]++;
+                var expected = aligned.Members[i];
+                var health = new MemberHealth(expected,
+                    current.TryGetValue(expected.Position, out var block) ? (BlockSample?)block : null);
+                result.Counts[health.State]++;
+                result.Integrity.Add(health);
+                // Key the preview by baseline position so draft reordering never swaps damage.
+                if (result.Details != null)
+                    result.Details[(saved ?? aligned).Members[i].Position] = health;
             }
             return result;
         }
@@ -182,6 +226,14 @@ namespace Marigold
                 || bar.Members == null || bar.Members.Length == 0 || bar.Members.Length > MaximumMembers
                 || bar.Layout == null || bar.Layout.PowerMask != 0)
                 throw new InvalidOperationException("Invalid custom health bar.");
+            if (bar.Layout.Mode == BarMode.Individual && bar.Members.Length > MaxIndividual)
+                throw new InvalidOperationException("Individual integrity supports up to 32 blocks. Choose another display type.");
+            if (bar.Layout.Mode == BarMode.Segmented && bar.Members.Length > MaxSegments)
+                throw new InvalidOperationException("Use Combined integrity for groups over 512 blocks.");
+            foreach (var pair in bar.Aliases)
+                if (pair.Key < 0 || pair.Key >= Math.Min(MaxSegments, bar.Members.Length)
+                    || string.IsNullOrWhiteSpace(pair.Value) || pair.Value.Length > 64)
+                    throw new InvalidOperationException("Invalid member label.");
             HealthBarLayout.Parse(bar.Layout.Encode());
         }
 
@@ -206,6 +258,10 @@ namespace Marigold
                 if (first.Id != second.Id || first.Name != second.Name || first.GroupName != second.GroupName
                     || first.Layout.Encode() != second.Layout.Encode() || first.Members.Length != second.Members.Length)
                     return false;
+                if (first.Aliases.Count != second.Aliases.Count) return false;
+                foreach (var pair in first.Aliases)
+                    if (!second.Aliases.TryGetValue(pair.Key, out var name) || pair.Value != name)
+                        return false;
                 for (int member = 0; member < first.Members.Length; member++)
                     if (!SameMember(first.Members[member], second.Members[member]))
                         return false;

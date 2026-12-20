@@ -4,13 +4,20 @@ using System.IO;
 
 namespace Marigold
 {
+    internal enum BarMode { States, Combined, Segmented, Individual }
+
     internal sealed class HealthBarLayout
     {
         public const double MinWidth = .05, MaxWidth = .8, MinHeight = .005, MaxHeight = .08;
 
         public bool Enabled, Label = true, TitleOnly;
         public int PowerMask;
+        public BarMode Mode;
+        public bool Horizontal;
+        public double Gap = .005;
         public double X = .75, Y = .48, Width = .22, Height = .014, Opacity = 1;
+
+        public HealthBarLayout Copy() => (HealthBarLayout)MemberwiseClone();
 
         public string Encode()
         {
@@ -28,6 +35,8 @@ namespace Marigold
                     PowerMask.ToString(CultureInfo.InvariantCulture)
                 }
             );
+            if (Mode != BarMode.States || Horizontal || Gap != .005)
+                return layout + "," + TitleOnly + "," + (int)Mode + "," + Horizontal + "," + N(Gap);
             return TitleOnly ? layout + ",True" : layout;
         }
 
@@ -40,7 +49,7 @@ namespace Marigold
         {
             var a = text.Split(',');
             bool enabled, label;
-            if (a.Length < 7 || a.Length > 9 || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
+            if (a.Length < 7 || (a.Length > 9 && a.Length != 12) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
                 throw new InvalidDataException("Invalid health bar settings.");
             var n = new double[5];
             for (int i = 0; i < 5; i++)
@@ -56,10 +65,21 @@ namespace Marigold
             if (a.Length >= 8 && (!int.TryParse(a[7], out mask) || mask < 0 || mask > 7))
                 throw new InvalidDataException("Invalid power sections.");
             bool titleOnly = false;
-            if (a.Length == 9 && !bool.TryParse(a[8], out titleOnly))
+            if (a.Length >= 9 && !bool.TryParse(a[8], out titleOnly))
                 throw new InvalidDataException("Invalid health bar settings.");
+            int mode = 0;
+            bool horizontal = false;
+            double gap = .005;
+            if (a.Length == 12 && (!int.TryParse(a[9], out mode) || mode < 0 || mode > 3
+                || !bool.TryParse(a[10], out horizontal)
+                || !double.TryParse(a[11], NumberStyles.Float, CultureInfo.InvariantCulture, out gap)
+                || !(gap >= 0 && gap <= .05)))
+                throw new InvalidDataException("Invalid health bar display type or spacing.");
             return new HealthBarLayout
             {
+                Mode = (BarMode)mode,
+                Horizontal = horizontal,
+                Gap = gap,
                 PowerMask = mask,
                 Enabled = enabled,
                 Label = label,
@@ -123,7 +143,11 @@ namespace Marigold
                 throw new InvalidDataException("Invalid health bar layout count.");
             var result = new HealthBarSettings();
             for (int i = 0; i < a.Length; i++)
+            {
                 result.Bars[i] = HealthBarLayout.Parse(a[i]);
+                if (result.Bars[i].Mode > BarMode.Combined)
+                    throw new InvalidDataException("Unsupported system bar type.");
+            }
             return result;
         }
     }

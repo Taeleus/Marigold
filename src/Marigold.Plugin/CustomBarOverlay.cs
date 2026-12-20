@@ -20,7 +20,7 @@ namespace Marigold
         {
             public CustomHealthBar Bar;
             public CustomHealthBar Aligned;
-            public int[] Counts;
+            public CustomHealthBars.Observation Health;
         }
 
         private CustomBarView[] customBarViews = new CustomBarView[0];
@@ -87,7 +87,7 @@ namespace Marigold
             foreach (var block in snapshot)
                 live[block.Position] = block;
             foreach (var view in views)
-                view.Counts = CustomHealthBars.Build(view.Aligned, live);
+                view.Health = CustomHealthBars.Observe(view.Aligned, live, view.Bar);
         }
 
         private List<CustomBarSource> CustomBarSources(bool groups, string search)
@@ -137,7 +137,7 @@ namespace Marigold
             return result;
         }
 
-        private BlockSample[] CustomBarMembers(CustomBarSource source)
+        private BlockSample[] CustomBarMembers(CustomBarSource source, out Dictionary<Point3, string> labels)
         {
             var profile = SelectedProfile();
             Reference binding;
@@ -152,6 +152,8 @@ namespace Marigold
                     throw new InvalidOperationException("Terminal group not found. This bar keeps its saved block list and continues updating damage and repairs.");
             }
 
+            labels = new Dictionary<Point3, string>();
+            var selectedNames = new List<string>();
             var selected = new List<BlockSample>();
             foreach (var block in source.Blocks)
             {
@@ -159,22 +161,40 @@ namespace Marigold
                     continue;
                 var slim = grid.GetCubeBlock(block.Position);
                 if (slim != null)
+                {
                     selected.Add(GridObservation.Read(slim));
+                    selectedNames.Add(block.CustomName);
+                }
             }
             var local = ProfileAlignment.Transform(selected.ToArray(), binding.Anchor, true);
             var baseline = new Dictionary<Point3, BlockSample>();
             foreach (var expected in profile.Blocks)
                 baseline[expected.Position] = expected;
             var members = new List<BlockSample>();
-            foreach (var block in local)
+            for (int i = 0; i < local.Length; i++)
             {
+                var block = local[i];
                 BlockSample expected;
                 if (baseline.TryGetValue(block.Position, out expected) && CustomHealthBars.SameMember(expected, block))
+                {
+                    string label = selectedNames[i]?.Trim();
+                    if (labels.Count < CustomHealthBars.MaxSegments && !string.IsNullOrEmpty(label))
+                        labels[expected.Position] = label.Length <= 64 ? label :
+                            label.Substring(0, char.IsHighSurrogate(label[63]) ? 63 : 64);
                     members.Add(expected);
+                }
             }
             if (members.Count == 0)
                 throw new InvalidOperationException("No matching baseline blocks in this selection. Choose another block or update the baseline.");
             return members.ToArray();
+        }
+
+        private static void AddMemberLabels(CustomHealthBar bar, Dictionary<Point3, string> labels)
+        {
+            if (bar.GroupName.Length == 0 || bar.Members.Length > CustomHealthBars.MaxSegments) return;
+            for (int i = 0; i < bar.Members.Length; i++)
+                if (!bar.Aliases.ContainsKey(i) && labels.TryGetValue(bar.Members[i].Position, out var label))
+                    bar.Aliases[i] = label;
         }
 
         private string SaveCustomBar(CustomHealthBar bar)
@@ -209,8 +229,10 @@ namespace Marigold
             var source = CustomBarSources(true, bar.GroupName).Find(item => item.GroupName == bar.GroupName);
             if (source == null)
                 return "Terminal group not found. This bar keeps its saved block list and continues updating damage and repairs.";
-            var members = CustomBarMembers(source);
-            SaveCustomBar(CustomHealthBars.Refresh(bar, members));
+            var members = CustomBarMembers(source, out var labels);
+            var updated = CustomHealthBars.Refresh(bar, members);
+            AddMemberLabels(updated, labels);
+            SaveCustomBar(updated);
             return "Tracked blocks updated from the terminal group. Damage and repairs continue to update automatically.";
         }
 
@@ -234,41 +256,64 @@ namespace Marigold
                 var layout = bar.Layout;
                 if (!layout.Enabled)
                     continue;
-                var bounds = HudLayoutGeometry.Bar(screen, layout);
-                float width = bounds.Width;
-                float labelHeight = layout.Label ? HudLayoutGeometry.BarLabelHeight : 0;
-                float height = bounds.Height - labelHeight;
-                float x = bounds.X, y = bounds.Y;
-                int total = view.Aligned.Members.Length;
-                if (layout.Label)
+                var health = view.Health;
+                int total = bar.Members.Length;
+                if (view.Aligned.Members.Length != total) continue;
+                int count = layout.Mode == BarMode.Individual ? total : 1;
+                var bounds = HudLayoutGeometry.Bar(screen, layout, false, count);
+                float gap = HudLayoutGeometry.Gap(screen, layout, count);
+                bool crowded = layout.Mode == BarMode.Segmented && bounds.Width < total * 4;
+                for (int i = 0; i < count; i++)
                 {
-                    string text = bar.Name;
-                    if (!layout.TitleOnly)
-                        text += ": " + view.Counts[0] + "/" + total + " " + UiText.Get(controls.Language, "healthy blocks");
-                    MyGuiManager.DrawString(
-                        "White",
-                        text,
-                        new Vector2(x / screen.X, y / screen.Y),
-                        .45f,
-                        new Color(255, 255, 255, (byte)(255 * layout.Opacity)),
-                        useFullClientArea: true,
-                        maxTextWidth: width / screen.X
-                    );
-                }
-                y += labelHeight;
-                var background = new RectangleF(x - 2, y - 2, width + 4, height + 4);
-                MyRenderProxy.DrawSprite(Texture, ref background, null, new Color(12, 22, 32, (byte)(210 * layout.Opacity)), 0, false, false);
-                float offset = 0;
-                for (int state = 0; state < view.Counts.Length; state++)
-                {
-                    if (view.Counts[state] == 0)
+                    var item = HudLayoutGeometry.Item(bounds, layout.Horizontal, i, count, gap);
+                    MemberHealth member = default;
+                    if (layout.Mode == BarMode.Individual && (health.Details == null ||
+                        !health.Details.TryGetValue(bar.Members[i].Position, out member)))
                         continue;
-                    float portion = (float)view.Counts[state] / total;
-                    var segment = new RectangleF(x + width * offset, y, width * portion, height);
-                    uint rgb = DrawingAppearance.HealthBarColor(state);
-                    var color = new Color((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, (byte)(255 * layout.Opacity));
-                    MyRenderProxy.DrawSprite(Texture, ref segment, null, color, 0, false, false);
-                    offset += portion;
+
+                    if (layout.Label)
+                    {
+                        string text = layout.Mode == BarMode.Individual ? bar.Caption(i) : bar.Name;
+                        if (!layout.TitleOnly)
+                        {
+                            if (layout.Mode == BarMode.States)
+                                text += ": " + health.Counts[0] + "/" + total + " " + UiText.Get(controls.Language, "healthy blocks");
+                            else if (layout.Mode == BarMode.Individual)
+                                text += ": " + (member.State == 4 ? "?" : IntegrityTotals.Format(member.Fraction));
+                            else
+                                text += ": " + health.Integrity.Percent;
+                            if (crowded) text += " (" + UiText.Get(controls.Language, "Combined integrity") + ")";
+                        }
+                        float caption = Math.Min(HudLayoutGeometry.BarLabelHeight, item.Height - 4);
+                        MyGuiManager.DrawString("White", text, new Vector2(item.X / screen.X, item.Y / screen.Y),
+                            .45f * caption / HudLayoutGeometry.BarLabelHeight,
+                            new Color(255, 255, 255, (byte)(255 * layout.Opacity)),
+                            useFullClientArea: true, maxTextWidth: item.Width / screen.X);
+                        item.Y += caption;
+                        item.Height -= caption;
+                    }
+                    var background = new RectangleF(item.X - 2, item.Y - 2, item.Width + 4, item.Height + 4);
+                    MyRenderProxy.DrawSprite(Texture, ref background, null, new Color(12, 22, 32, (byte)(210 * layout.Opacity)), 0, false, false);
+                    if (layout.Mode == BarMode.States)
+                    {
+                        double offset = 0;
+                        for (int state = 0; state < health.Counts.Length; state++)
+                        {
+                            double portion = (double)health.Counts[state] / total;
+                            DrawPortion(item, offset, portion, state, layout.Opacity);
+                            offset += portion;
+                        }
+                    }
+                    else if (layout.Mode == BarMode.Individual)
+                        DrawMember(item, member, layout.Opacity);
+                    else if (layout.Mode == BarMode.Segmented && !crowded && health.Details != null)
+                    {
+                        for (int slot = 0; slot < total; slot++)
+                            if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
+                                DrawMember(HudLayoutGeometry.Item(item, true, slot, total, 2), member, layout.Opacity);
+                    }
+                    else
+                        DrawIntegrity(item, health.Integrity, layout.Opacity);
                 }
             }
         }

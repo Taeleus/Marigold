@@ -51,15 +51,39 @@ namespace Marigold
             return new ShipHudLayout(model, background, new RectangleF(left, top, backgroundWidth, backgroundHeight));
         }
 
-        public static RectangleF Bar(Vector2 screen, HealthBarLayout layout, bool split = false)
+        public static RectangleF Bar(Vector2 screen, HealthBarLayout layout, bool split = false, int count = 1)
         {
-            float width = (float)(layout.Width * screen.X);
-            float height = (float)(layout.Height * screen.Y) + LabelHeight(layout, split);
+            int columns = layout.Horizontal ? count : 1, rows = layout.Horizontal ? 1 : count;
+            float gap = Gap(screen, layout, count);
+            float width = (float)(layout.Width * screen.X) * columns + gap * (columns - 1);
+            float height = ((float)(layout.Height * screen.Y) + LabelHeight(layout, split)) * rows + gap * (rows - 1);
+            if (count > 1)
+            {
+                width = Math.Min(width, screen.X - 2 * Inset);
+                height = Math.Min(height, screen.Y - 2 * Inset);
+            }
             return new RectangleF(
                 Inset + Travel(screen.X, width, 2 * Inset) * (float)layout.X,
                 Inset + Travel(screen.Y, height, 2 * Inset) * (float)layout.Y,
                 width, height
             );
+        }
+
+        public static float Gap(Vector2 screen, HealthBarLayout layout, int count)
+        {
+            if (count <= 1) return 0;
+            float extent = (layout.Horizontal ? screen.X : screen.Y) - 2 * Inset;
+            float minimum = layout.Horizontal ? 12 : LabelHeight(layout, false) + 4;
+            float available = Math.Max(0, (extent - minimum * count) / (count - 1));
+            return Math.Min(available, (float)(layout.Gap * screen.Y));
+        }
+
+        public static RectangleF Item(RectangleF bounds, bool horizontal, int index, int count, float gap)
+        {
+            float width = horizontal ? (bounds.Width - gap * (count - 1)) / count : bounds.Width;
+            float height = horizontal ? bounds.Height : (bounds.Height - gap * (count - 1)) / count;
+            return new RectangleF(bounds.X + (horizontal ? index * (width + gap) : 0),
+                bounds.Y + (horizontal ? 0 : index * (height + gap)), width, height);
         }
 
         public static float CaptionLeft(float screenWidth, float preferredLeft, float textWidth)
@@ -82,25 +106,33 @@ namespace Marigold
             return appearance.ShowShipLabel ? ShipCaptionInsets : Inset;
         }
 
-        public static void MoveBar(Vector2 screen, HealthBarLayout layout, bool split, Vector2 position)
+        public static void MoveBar(Vector2 screen, HealthBarLayout layout, bool split, Vector2 position, int count = 1)
         {
-            var bounds = Bar(screen, layout, split);
+            var bounds = Bar(screen, layout, split, count);
             layout.X = Anchor(position.X, Travel(screen.X, bounds.Width, 2 * Inset), layout.X);
             layout.Y = Anchor(position.Y, Travel(screen.Y, bounds.Height, 2 * Inset), layout.Y);
         }
 
-        public static void ResizeBar(Vector2 screen, HealthBarLayout layout, bool split, Vector2 position, Vector2 bodySize)
+        public static void ResizeBar(Vector2 screen, HealthBarLayout layout, bool split, Vector2 position, Vector2 bodySize, int count = 1)
         {
             if (screen.X <= 0 || screen.Y <= 0)
                 return;
 
             double availableWidth = (screen.X - Math.Max(Inset, position.X) - Inset) / screen.X;
             double availableHeight = (screen.Y - Math.Max(Inset, position.Y) - Inset - LabelHeight(layout, split)) / screen.Y;
+            if (count > 1)
+            {
+                double spacing = Gap(screen, layout, count) * (count - 1);
+                if (layout.Horizontal)
+                    availableWidth = (availableWidth - spacing / screen.X) / count;
+                else
+                    availableHeight = (availableHeight - (spacing + (count - 1) * LabelHeight(layout, split)) / screen.Y) / count;
+            }
             layout.Width = Math.Max(HealthBarLayout.MinWidth, Math.Min(bodySize.X / (double)screen.X,
                 Math.Min(HealthBarLayout.MaxWidth, availableWidth)));
             layout.Height = Math.Max(HealthBarLayout.MinHeight, Math.Min(bodySize.Y / (double)screen.Y,
                 Math.Min(HealthBarLayout.MaxHeight, availableHeight)));
-            MoveBar(screen, layout, split, position);
+            MoveBar(screen, layout, split, position, count);
         }
 
         private static float LabelHeight(HealthBarLayout layout, bool split)

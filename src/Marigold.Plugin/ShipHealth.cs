@@ -1,8 +1,57 @@
+using System;
 using System.Collections.Generic;
 
 namespace Marigold
 {
-    // Baseline block counts, not summed integrity or a combat-survivability estimate.
+    internal readonly struct MemberHealth
+    {
+        public readonly int State;
+        public readonly double Remaining, Maximum;
+        public double Fraction => Maximum > 0 ? Remaining / Maximum : 0;
+
+        public MemberHealth(BlockSample expected, BlockSample? observed)
+        {
+            var kind = SnapshotComparison.Classify(expected, observed);
+            State = kind == ChangeKind.Hull ? 0 : kind == ChangeKind.Damaged ? 1
+                : kind == ChangeKind.NonFunctional ? 2 : kind == ChangeKind.Unknown ? 4 : 3;
+            Maximum = State < 3 ? observed.Value.MaxIntegrity : expected.MaxIntegrity;
+            if (!(Maximum > 0) || double.IsInfinity(Maximum))
+                Maximum = 1;
+            Remaining = State < 3 ? Math.Max(0, Math.Min(Maximum, observed.Value.Integrity)) : 0;
+        }
+    }
+
+    // Aggregate on the observation worker. Unknown integrity must never read as destruction.
+    internal sealed class IntegrityTotals
+    {
+        public readonly double[] Remaining = new double[5];
+        public double Maximum, Missing, Unknown;
+        public string Percent => Unknown > 0 || Maximum <= 0 ? "?" : Format(Sum / Maximum);
+        public double Sum => Remaining[0] + Remaining[1] + Remaining[2];
+
+        public static string Format(double fraction)
+        {
+            return Math.Round(100 * fraction, MidpointRounding.AwayFromZero) + "%";
+        }
+
+        public void Add(MemberHealth member)
+        {
+            Maximum += member.Maximum;
+            Remaining[member.State] += member.Remaining;
+            if (member.State == 3) Missing += member.Maximum;
+            if (member.State == 4) Unknown += member.Maximum;
+        }
+
+        public void Merge(IntegrityTotals other)
+        {
+            Maximum += other.Maximum;
+            Missing += other.Missing;
+            Unknown += other.Unknown;
+            for (int i = 0; i < 3; i++)
+                Remaining[i] += other.Remaining[i];
+        }
+    }
+
     internal sealed class ShipHealth
     {
         public static readonly string[] Names =
@@ -18,6 +67,16 @@ namespace Marigold
         };
         // Blue, yellow, orange, red, gray. Replacements count as an absent expected block.
         public readonly int[, ] Counts = new int[Names.Length, 5];
+        public readonly IntegrityTotals[] Integrity = Totals(Names.Length);
+        public readonly IntegrityTotals[] PowerIntegrity = Totals(4);
+
+        private static IntegrityTotals[] Totals(int size)
+        {
+            var totals = new IntegrityTotals[size];
+            for (int i = 0; i < size; i++) totals[i] = new IntegrityTotals();
+            return totals;
+        }
+
         public bool HasBaseline;
         public static readonly string[] PowerNames =
         {
@@ -41,6 +100,21 @@ namespace Marigold
                 for (int state = 0; state < 5; state++)
                     counts[type < 3 && (mask & (1 << type)) != 0 ? type : 3, state] += PowerCounts[type, state];
             return counts;
+        }
+
+        private int cachedMask = -1;
+        private readonly IntegrityTotals[] powerSections = new IntegrityTotals[4];
+
+        public IntegrityTotals PowerSection(int mask, int section)
+        {
+            if (cachedMask != mask)
+            {
+                for (int i = 0; i < 4; i++) powerSections[i] = new IntegrityTotals();
+                for (int i = 0; i < 4; i++)
+                    powerSections[i < 3 && (mask & (1 << i)) != 0 ? i : 3].Merge(PowerIntegrity[i]);
+                cachedMask = mask;
+            }
+            return powerSections[section];
         }
 
         public int Total(int group)
@@ -86,17 +160,19 @@ namespace Marigold
             foreach (var expected in reference)
             {
                 BlockSample block;
-                var kind = SnapshotComparison.Classify(expected, live.TryGetValue(expected.Position, out block) ? (BlockSample? )block : null);
-                int state = kind == ChangeKind.Hull
-                    ? 0
-                    : kind == ChangeKind.Damaged
-                    ? 1
-                    : kind == ChangeKind.NonFunctional ? 2 : kind == ChangeKind.Unknown ? 4 : 3;
+                var member = new MemberHealth(expected, live.TryGetValue(expected.Position, out block) ? (BlockSample?)block : null);
+                int state = member.State;
+                result.Integrity[0].Add(member);
                 result.Counts[0, state]++;
                 int group = Group(expected.Definition);
                 result.Counts[group, state]++;
+                result.Integrity[group].Add(member);
                 if (group == 2)
-                    result.PowerCounts[PowerType(expected.Definition), state]++;
+                {
+                    int type = PowerType(expected.Definition);
+                    result.PowerCounts[type, state]++;
+                    result.PowerIntegrity[type].Add(member);
+                }
             }
 
             return result;

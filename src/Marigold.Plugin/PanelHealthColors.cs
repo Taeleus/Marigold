@@ -15,6 +15,8 @@ namespace Marigold
                     RecreateControls(false);
                 });
                 var layout = owner.controls.HealthBars.Bars[healthBarSelected];
+                ChoiceField("Display type", new[] { "Block states", "Combined integrity" },
+                    (int)layout.Mode, i => layout.Mode = (BarMode)i);
                 CheckField("Show this bar", layout.Enabled, value => layout.Enabled = value);
                 CheckField("Show its label", layout.Label, value => layout.Label = value);
                 if (healthBarSelected == 2)

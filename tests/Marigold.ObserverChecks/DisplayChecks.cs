@@ -163,6 +163,13 @@ internal static class DisplayChecks
                 restored.Mode == "compare" && restored.Category == "all" && restored.Zoom == .85 && !restored.Expanded,
                 "Defaults restored"
             );
+            var power = new SchematicControls();
+            power.HealthBars.Bars[2].Mode = BarMode.Combined;
+            power.HealthBars.Bars[2].PowerMask = 5;
+            DisplaySettings.Save(file, power);
+            DisplaySettings.Load(file, restored);
+            Check(restored.HealthBars.Bars[2].Mode == BarMode.Combined && restored.HealthBars.Bars[2].PowerMask == 5,
+                "Combined power bar survives display serialization");
             CheckNamedLayouts(folder);
             CheckDisplaySources(folder);
         }

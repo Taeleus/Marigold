@@ -69,6 +69,89 @@ internal static class CustomHealthBarChecks
         };
     }
 
+    private static void VerifyIntegrity(string directory)
+    {
+        var blocks = new[] { Block(0), Block(1), Block(2) };
+        blocks[0].Definition = "MyObjectBuilder_Reactor/Large";
+        blocks[1].Definition = "MyObjectBuilder_BatteryBlock/Large";
+        blocks[2].Definition = "MyObjectBuilder_SolarPanel/Large";
+        blocks[0].MaxIntegrity = blocks[0].BuildIntegrity = blocks[0].Integrity = 300;
+        var group = CustomHealthBars.Create("Power", "Power group", blocks);
+        Check(group.Layout.Mode == BarMode.Segmented, "New groups use segments");
+        Check(CustomHealthBars.Create("Panel", "", new[] { blocks[2] }).Layout.Mode == BarMode.Combined,
+            "Single blocks default to integrity");
+        var battery = blocks[1];
+        battery.Integrity = 50;
+        battery.IsFunctional = false;
+        var observed = new[] { blocks[0], battery };
+        var ship = ShipHealth.Build(blocks, observed);
+        Check(ship.Integrity[0].Percent == "70%" && ship.Integrity[2].Missing == 100,
+            "Mixed capacities use summed integrity with missing blocks in the denominator");
+        Check(ship.PowerSection(1, 0).Percent == "100%" && ship.PowerSection(1, 3).Percent == "25%"
+            && ship.PowerSection(7, 1).Remaining[2] == 50 && ship.PowerSection(7, 2).Percent == "0%",
+            "Power sections regroup and retain nonfunctional integrity");
+        var current = new Dictionary<Point3, BlockSample>();
+        foreach (var block in observed) current.Add(block.Position, block);
+        var values = CustomHealthBars.Observe(group, current);
+        Check(values.Integrity.Percent == "70%" && values.Details[battery.Position].Fraction == .5
+            && values.Details[battery.Position].State == 2 && values.Details[blocks[2].Position].State == 3,
+            "Custom and standard percentages agree and missing members retain their slots");
+        battery.IsFunctional = true;
+        current[battery.Position] = battery;
+        Check(CustomHealthBars.Observe(group, current).Details[battery.Position].State == 1,
+            "Equal integrity can have different operational states");
+        battery.Integrity = double.NaN;
+        current[battery.Position] = battery;
+        Check(CustomHealthBars.Observe(group, current).Integrity.Percent == "?", "Unknown is not zero");
+        current.Clear();
+        Check(CustomHealthBars.Observe(group, current).Integrity.Percent == "0%", "Destroyed group reads zero");
+        foreach (var block in blocks) current.Add(block.Position, block);
+        Check(CustomHealthBars.Observe(group, current).Integrity.Percent == "100%", "Repairs restore integrity");
+
+        group.Aliases[1] = "Aft";
+        group.Layout.Mode = BarMode.Individual;
+        group.Layout.Gap = .012;
+        group.Layout.Horizontal = true;
+        var draft = group.Copy();
+        draft.Swap(0, 1);
+        Check(group.Caption(1) == "Aft" && draft.Caption(0) == "Aft"
+            && values.Details[draft.Members[0].Position].State == 2, "Reordering keeps aliases and health together");
+        var refreshed = CustomHealthBars.Refresh(draft, new[] { blocks[2], blocks[1], blocks[0] });
+        Check(CustomHealthBars.Same(new[] { draft }, new[] { refreshed }), "Refresh preserves user order");
+        var profile = Profile(blocks);
+        profile.CustomBars.Add(refreshed);
+        string path = Path.Combine(directory, "integrity");
+        new ProfileStore(path).Put(profile);
+        Check(CustomHealthBars.Same(profile.CustomBars, new ProfileStore(path).Find(profile.Id).CustomBars),
+            "Alias, individual mode, spacing and order survive reload");
+        var big = new List<BlockSample>();
+        for (int i = 0; i < 513; i++) big.Add(Block(i));
+        Reject(() => CustomHealthBars.Refresh(group, big.GetRange(0, 33)), "Individual limit enforced");
+        group.Layout.Mode = BarMode.Segmented;
+        Reject(() => CustomHealthBars.Refresh(group, big), "Segment limit enforced");
+        group.Layout.Mode = BarMode.Combined;
+        Check(CustomHealthBars.Observe(CustomHealthBars.Refresh(group, big), current).Details == null,
+            "Large combined bars do not allocate per-member draw data");
+
+        // A v4 file has only the member count and indices after the legacy layout.
+        profile.CustomBars.Clear();
+        var old = CustomHealthBars.Create("Old", "Old", blocks);
+        old.Layout.Mode = BarMode.States;
+        profile.CustomBars.Add(old);
+        path = Path.Combine(directory, "legacy-states");
+        new ProfileStore(path).Put(profile);
+        string file = Path.Combine(path, "profiles.bin");
+        var bytes = File.ReadAllBytes(file);
+        var tail = sizeof(int) * (1 + blocks.Length);
+        Array.Copy(bytes, bytes.Length - tail, bytes, bytes.Length - tail - 4, tail);
+        Array.Resize(ref bytes, bytes.Length - 4);
+        Array.Copy(BitConverter.GetBytes(4), 0, bytes, 4, 4);
+        File.WriteAllBytes(file, bytes);
+        var restored = new ProfileStore(path).Find(profile.Id);
+        Check(restored.CustomBars[0].Layout.Mode == BarMode.States && restored.CustomBars[0].Aliases.Count == 0,
+            "Legacy group does not silently switch to segmented integrity");
+    }
+
     public static void Run()
     {
         var baseline = new BlockSample[6];
@@ -142,6 +225,7 @@ internal static class CustomHealthBarChecks
         Directory.CreateDirectory(directory);
         try
         {
+            VerifyIntegrity(directory);
             var profile = Profile(baseline);
             profile.CustomBars.Add(bar);
             profile.CustomBars.Add(CustomHealthBars.Create("Coilgun – proa", "", new[] { baseline[5] }));

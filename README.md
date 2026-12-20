@@ -60,11 +60,15 @@ Enable health bars under **Health bars** for **Overall, Armor, Power, Thrusters,
 
 In **Arrange HUD**, **Show label** controls whether a bar shows text. With it on, enable **Simple label** to show just the title. The Power bar still shows captions for its enabled sections.
 
-Bars show the share of baseline blocks that are healthy, damaged, non-functional, missing or unreadable. They count blocks rather than hit points. Choose a healthy bar color under **Bar colors**, or match it to the schematic outline. Power can also be split into **Reactors**, **Batteries** and **Solar** sections.
+**Block states** counts healthy, damaged, non-functional, missing and unreadable blocks. Switch a system bar to **Combined integrity** for a percentage based on remaining integrity divided by total maximum integrity. Larger blocks with more hit points contribute more. Fill shows remaining integrity and color shows the block’s state. Missing blocks contribute zero. A question mark means a reading is unavailable. Choose a healthy bar color under **Bar colors**, or match it to the schematic outline. Power can also be split into **Reactors**, **Batteries** and **Solar** sections.
 
 ### Custom health bars
 
 Want to watch one coilgun, a group of drives or a bank of PDCs? Open **Health bars > Custom bars > Add custom bar**, then find a named block or terminal group. Custom bars track blocks from the main ship's baseline and save with that ship and its baseline versions.
+
+New single-block bars start in **Integrity** mode. New groups default to **Segmented integrity**, with one equal slot per block. Existing bars keep **Block states** until you change them. Choose **Combined integrity** for one weighted total or **Individual integrity** for a separate bar per member (up to 32). Segmented bars support up to 512 members and show a combined value when fewer than four pixels per member are available.
+
+For three drives, use **Edit bar** to put them in port, center and starboard order. Set a HUD name for each individual bar without renaming blocks in the terminal. In **Arrange HUD**, drag the stack as one unit, adjust bar size and spacing, or switch to horizontal.
 
 Damage and repairs update automatically. Destroyed members stay counted as missing until repaired. After adding or removing members in a terminal group, use **Update tracked blocks** if you want the bar to follow the changed list.
 

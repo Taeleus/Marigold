@@ -288,6 +288,7 @@ namespace Marigold
             {
                 RememberScroll();
                 pendingSourceRefresh = null;
+                rebuildBarEditor = false;
                 base.RecreateControls(constructor);
                 scroll = null;
                 content = null;
@@ -514,6 +515,8 @@ namespace Marigold
             {
                 if (PreviewingHud)
                     return base.Update(false);
+                if (tab == 22 && rebuildBarEditor)
+                    RecreateControls(false);
                 if (tab == 21 && pendingSourceRefresh != null)
                 {
                     var refresh = pendingSourceRefresh;
