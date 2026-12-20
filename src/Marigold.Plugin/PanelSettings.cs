@@ -140,6 +140,9 @@ namespace Marigold
                 try
                 {
                     DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts, useLayout);
+                    if (!alerts)
+                        foreach (string name in ShipHealth.Names)
+                            owner.alerts.Remove(name);
                 }
                 catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
                 {

@@ -52,13 +52,13 @@ namespace Marigold
         private bool InCombat => clock.Elapsed.TotalSeconds - damagePulse.LastHit
             < (controls.CombatSeconds > 0 ? controls.CombatSeconds : 30);
 
-        private bool ShowBar(HealthBarLayout layout, bool fault, bool disabled, double fraction, ref double until)
+        private bool ShowBar(HealthBarLayout layout, bool fault, bool disabled, double fraction, ref double until, bool unreadable)
         {
             if (layout.Visibility == BarVisibility.Always || hudLayoutPreview != null || healthPreview)
                 return true;
             double now = clock.Elapsed.TotalSeconds;
             if (fault) until = now + 5;
-            return layout.ShouldShow(fault, disabled, fraction, InCombat, now < until);
+            return layout.ShouldShow(fault, disabled, fraction, InCombat, now < until, unreadable);
         }
 
         private void DrawHealthBars(Vector2 screen)
@@ -70,7 +70,7 @@ namespace Marigold
                     continue;
                 bool disabled = health.Counts[group, 2] + health.Counts[group, 3] > 0;
                 if (!ShowBar(layout, disabled || health.Counts[group, 1] > 0, disabled,
-                    health.Integrity[group].KnownFraction, ref faultUntil[group])) continue;
+                    health.Integrity[group].KnownFraction, ref faultUntil[group], health.Integrity[group].Unknown > 0)) continue;
                 bool split = group == 2 && layout.PowerMask != 0;
                 var bounds = HudLayoutGeometry.Bar(screen, layout, split);
                 float width = bounds.Width, height = (float)(layout.Height * screen.Y);

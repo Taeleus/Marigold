@@ -179,7 +179,7 @@ namespace Marigold
                 Note("Sit in the cockpit you want to use as the ship's orientation reference before setting it.");
 
                 Heading("Restore or clear data");
-                Note("Restore backup replaces the saved database with its backup. Clear baseline removes the current reference. Both require confirmation.");
+                Note("Restore one pending backup at a time. Saved ships come first, then this ship’s versions, then recovery alignments. Clear baseline removes the current reference.");
                 ActionRow("Restore backup", () => Run("recover", true), "Clear baseline", () => Run("clear", true));
             }
 

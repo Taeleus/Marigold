@@ -89,6 +89,7 @@ namespace Marigold
                     return "Too little matching structure remains. Start recovery again.";
                 var p = recoveryProfile;
                 var anchor = candidate.Anchor;
+                ProfileStore.EnsureWritable(profileStore, RecoveryBindings());
                 if (recoveryIsRevision)
                     ArchiveBaseline(profileStore.Find(p.Id));
                 var seat = SeatedAnchor();

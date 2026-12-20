@@ -23,18 +23,23 @@ namespace Marigold
             }
         }
 
-        public string Warning { get; private set; }
+        private string warning;
+        private readonly bool recovery;
+        public string StoreName => revisions ? "Saved versions" : recovery ? "Recovery alignments" : "Saved ships";
+        public string Warning => warning == null ? null : StoreName + ": " + warning;
+        public bool CanRecover => canRecover;
 
         private bool canRecover;
         private int nextNumber = 1;
 
-        public ProfileStore(string directory, bool revisions = false)
+        public ProfileStore(string directory, bool revisions = false, bool recovery = false)
         {
             this.revisions = revisions;
+            this.recovery = recovery;
             recentPath = Path.Combine(directory, "recent-profiles.txt");
             try
             {
-                if (!revisions && File.Exists(recentPath) && new FileInfo(recentPath).Length <= 4096)
+                if (!revisions && !recovery && File.Exists(recentPath) && new FileInfo(recentPath).Length <= 4096)
                     recent.AddRange(File.ReadAllLines(recentPath));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
@@ -50,7 +55,7 @@ namespace Marigold
                 {
                     profiles = Read(path + ".bak", out nextNumber);
                     canRecover = true;
-                    Warning = "Primary profile file is missing. Backup loaded read-only; use /mg recover.";
+                    warning = "Primary profile file is missing. Backup loaded read-only; use /mg recover.";
                 }
                 catch (Exception e) when (e is IOException
                     || e is InvalidDataException
@@ -58,7 +63,7 @@ namespace Marigold
                     || e is UnauthorizedAccessException
                     || e is ArgumentException)
                 {
-                    Warning = "Profile backup could not be loaded: " + e.Message + " Files preserved; profile writes disabled.";
+                    warning = "Profile backup could not be loaded: " + e.Message + " Files preserved; profile writes disabled.";
                 }
 
                 return;
@@ -74,12 +79,12 @@ namespace Marigold
                 || e is UnauthorizedAccessException
                 || e is ArgumentException)
             {
-                Warning = "Profile file could not be loaded: " + e.Message;
+                warning = "Profile file could not be loaded: " + e.Message;
                 try
                 {
                     profiles = Read(path + ".bak", out nextNumber);
                     canRecover = true;
-                    Warning += " Backup loaded read-only; use /mg recover to restore it.";
+                    warning += " Backup loaded read-only; use /mg recover to restore it.";
                 }
                 catch (Exception backup) when (backup is IOException
                     || backup is InvalidDataException
@@ -87,7 +92,7 @@ namespace Marigold
                     || backup is UnauthorizedAccessException
                     || backup is ArgumentException)
                 {
-                    Warning += " No usable backup. Existing files were preserved; profile writes are disabled.";
+                    warning += " No usable backup. Existing files were preserved; profile writes are disabled.";
                 }
             }
         }
@@ -211,6 +216,34 @@ namespace Marigold
             return matches;
         }
 
+        public static ProfileStore PendingBackup(ProfileStore main, ProfileStore versions, ProfileStore alignments)
+        {
+            foreach (var store in new[] { main, versions, alignments })
+                if (store != null && store.CanRecover)
+                    return store;
+            EnsureWritable(main, versions, alignments);
+            throw new InvalidOperationException("No backup recovery is pending.");
+        }
+
+        public static void EnsureWritable(params ProfileStore[] stores)
+        {
+            foreach (var store in stores)
+                if (store?.Warning != null)
+                    throw new InvalidOperationException(store.Warning);
+        }
+
+        public void PruneOrphans(ProfileStore main)
+        {
+            if (!recovery || main == null || main.recovery || main.revisions || main.Warning != null
+                || Warning != null || !File.Exists(main.path))
+                return;
+            var removed = new HashSet<string>();
+            foreach (var item in profiles)
+                if (!main.profiles.Exists(p => p.Id == item.Id))
+                    removed.Add(item.Id);
+            DeleteMany(removed);
+        }
+
         public void Recover()
         {
             if (!canRecover)
@@ -235,7 +268,7 @@ namespace Marigold
 
             profiles = recovered;
             nextNumber = restoredNext;
-            Warning = null;
+            warning = null;
             canRecover = false;
         }
 
@@ -344,8 +377,8 @@ namespace Marigold
         {
             if (list.Count > MaxProfiles)
                 throw new InvalidOperationException(!revisions
-                    ? "64/64 profiles saved. Open Baselines > Saved ships to free a slot."
-                    : "64/64 saved versions for this ship.");
+                    ? "64/64 profiles saved. Open Ships > Saved ships to free a slot."
+                    : "64/64 saved versions. Open Ships > Saved versions and delete an unwanted version first.");
             int total = 0, customMembers = 0;
             var ids = new HashSet<string>();
             var numbers = new HashSet<int>();

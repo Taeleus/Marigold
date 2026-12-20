@@ -594,10 +594,11 @@ namespace Marigold
 
                         string value = (input.IsAnyCtrlKeyPressed() ? "Ctrl+" : "") + (input.IsAnyAltKeyPressed() ? "Alt+" : "")
                             + (input.IsAnyShiftKeyPressed() ? "Shift+" : "") + name;
-                        Status(owner.SaveHotkey(captureShortcut, value));
-                        if (shortcutBox != null)
-                            shortcutBox.Text = value;
+                        int action = captureShortcut;
                         captureShortcut = -1;
+                        Status(owner.SaveHotkey(action, value));
+                        if (shortcutBox != null)
+                            shortcutBox.Text = owner.hotkeys[action] ?? "";
                         break;
                     }
                 }
@@ -612,7 +613,9 @@ namespace Marigold
                         if (localFiles.Length > 0 && Array.IndexOf(localFiles, path) < 0)
                             path = localFiles[0];
                         browsePage = 0;
-                        Status(localFiles.Length + " blueprints found. Click a title to load it.");
+                        Status(string.Format(T(listing.Partial
+                            ? "Partial search. Found {0} blueprints. Some folders or files were skipped."
+                            : "Found {0} blueprints. Click a title to load it."), localFiles.Length));
                     }
                     catch (Exception e)
                     {

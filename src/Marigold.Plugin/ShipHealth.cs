@@ -56,6 +56,79 @@ namespace Marigold
         }
     }
 
+    // Track each rule across samples. A cooldown limits chat messages, never observations.
+    internal sealed class IntegrityAlerts
+    {
+        private sealed class Rule
+        {
+            public int Percent;
+            public string Label;
+            public bool Armed, Pending, Below;
+        }
+
+        private readonly Dictionary<string, Rule> rules = new Dictionary<string, Rule>();
+        private readonly List<string> ready = new List<string>();
+        private object baseline;
+        private double nextMessage;
+
+        public void Reset()
+        {
+            rules.Clear();
+            baseline = null;
+            nextMessage = 0;
+        }
+
+        public void Remove(string id) => rules.Remove(id);
+
+        public void Begin(object reference)
+        {
+            if (ReferenceEquals(baseline, reference)) return;
+            Reset();
+            baseline = reference;
+        }
+
+        public void Observe(string id, string label, int percent, IntegrityTotals totals)
+        {
+            if (percent == 0 || totals.Maximum <= 0)
+            {
+                rules.Remove(id);
+                return;
+            }
+            if (!rules.TryGetValue(id, out var rule) || rule.Percent != percent)
+                rules[id] = rule = new Rule { Percent = percent };
+            rule.Label = label;
+            double limit = totals.Maximum * (percent / 100d);
+            // An unknown member can be anywhere between empty and full. Never guess
+            // its integrity or announce a crossing until the upper bound confirms it.
+            rule.Below = totals.Sum + totals.Unknown < limit;
+            if (totals.Sum >= limit)
+            {
+                rule.Armed = true;
+                rule.Pending = false;
+            }
+            else if (rule.Below && rule.Armed)
+            {
+                rule.Armed = false;
+                rule.Pending = true;
+            }
+        }
+
+        public string Drain(double now)
+        {
+            if (now < nextMessage) return null;
+            ready.Clear();
+            foreach (var rule in rules.Values)
+            {
+                if (!rule.Pending || !rule.Below) continue;
+                ready.Add(rule.Label + " <" + rule.Percent + "%");
+                rule.Pending = false;
+            }
+            if (ready.Count == 0) return null;
+            nextMessage = now + 5;
+            return string.Join(", ", ready);
+        }
+    }
+
     internal sealed class ShipHealth
     {
         public static readonly string[] Names =

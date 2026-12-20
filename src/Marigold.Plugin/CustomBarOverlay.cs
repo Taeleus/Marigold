@@ -39,6 +39,7 @@ namespace Marigold
 
         private void ResetCustomBarHealth()
         {
+            alerts.Reset();
             customBarViews = new CustomBarView[0];
             customAlignedProfile = null;
             customAlignedMembers.Clear();
@@ -209,6 +210,7 @@ namespace Marigold
             else
                 updated.CustomBars[index] = bar.Copy();
             profileStore.Put(updated);
+            alerts.Remove(bar.Id);
             RefreshReference("Custom bar saved; updating its health.");
             return "Custom bar saved for this ship and baseline version.";
         }
@@ -218,6 +220,7 @@ namespace Marigold
             var updated = SelectedProfile().Copy();
             updated.CustomBars.RemoveAll(bar => bar.Id == id);
             profileStore.Put(updated);
+            alerts.Remove(id);
             customBarViews = Array.FindAll(customBarViews, view => view.Bar.Id != id);
             RefreshReference("Custom bar deleted.");
             return "Custom bar deleted. The ship baseline is unchanged.";
@@ -289,7 +292,8 @@ namespace Marigold
                         : health.Integrity.KnownFraction;
                     if (bar.FaultUntil == null || bar.FaultUntil.Length != count)
                         bar.FaultUntil = new double[count];
-                    if (!ShowBar(layout, fault, disabled, fraction, ref bar.FaultUntil[i])) continue;
+                    if (!ShowBar(layout, fault, disabled, fraction, ref bar.FaultUntil[i],
+                        individual ? member.State == 4 : health.Integrity.Unknown > 0)) continue;
                 }
 
                 if (layout.Label)

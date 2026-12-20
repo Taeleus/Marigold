@@ -12,13 +12,15 @@ namespace Marigold
         internal sealed class Listing
         {
             public string[] Paths, Names;
+            public bool Partial;
         }
 
         public static Listing Scan(string root)
         {
-            var paths = Find(root);
+            var paths = Find(root, out bool partial);
             return new Listing
             {
+                Partial = partial,
                 Paths = paths,
                 Names = Array.ConvertAll(paths, DisplayName)
             };
@@ -117,6 +119,7 @@ namespace Marigold
             rows.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Item2, b.Item2));
             return new Listing
             {
+                Partial = Array.Exists(sources, source => source.Partial),
                 Paths = rows.ConvertAll(row => row.Item1).ToArray(),
                 Names = rows.ConvertAll(row => row.Item2).ToArray()
             };
@@ -137,17 +140,21 @@ namespace Marigold
             return ClampPage(page, resultCount) * ResultsPerPage;
         }
 
-        public static string[] Find(string root)
+        public static string[] Find(string root) => Find(root, out _);
+
+        private static string[] Find(string root, out bool partial)
         {
+            partial = false;
             var files = new List<string>();
             if (!Directory.Exists(root))
                 return files.ToArray();
             int inspected = 0;
-            var pending = new Stack<Tuple<string, int>>();
-            pending.Push(Tuple.Create(root, 0));
+            // Check Workshop item roots before descending into large mod trees.
+            var pending = new Queue<Tuple<string, int>>();
+            pending.Enqueue(Tuple.Create(root, 0));
             while (pending.Count > 0 && inspected < 2000 && files.Count < 500)
             {
-                var item = pending.Pop();
+                var item = pending.Dequeue();
                 inspected++;
                 try
                 {
@@ -156,35 +163,41 @@ namespace Marigold
                 }
                 catch (UnauthorizedAccessException)
                 {
+                    partial = true;
                     continue;
                 }
                 catch (IOException)
                 {
+                    partial = true;
                     continue;
                 }
 
                 string file = Path.Combine(item.Item1, "bp.sbc");
                 if (File.Exists(file))
                     files.Add(file);
-                if (item.Item2 >= 16)
-                    continue;
                 try
                 {
                     foreach (var folder in Directory.EnumerateDirectories(item.Item1))
                     {
-                        if (pending.Count >= 2000)
+                        if (item.Item2 >= 16 || pending.Count >= 2000)
+                        {
+                            partial = true;
                             break;
-                        pending.Push(Tuple.Create(folder, item.Item2 + 1));
+                        }
+                        pending.Enqueue(Tuple.Create(folder, item.Item2 + 1));
                     }
                 }
                 catch (UnauthorizedAccessException)
                 {
+                    partial = true;
                 }
                 catch (IOException)
                 {
+                    partial = true;
                 }
             }
 
+            partial |= pending.Count != 0;
             files.Sort(StringComparer.OrdinalIgnoreCase);
             return files.ToArray();
         }

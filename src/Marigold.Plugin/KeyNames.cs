@@ -1,7 +1,39 @@
+using System;
+using System.IO;
+
 namespace Marigold
 {
     internal static class KeyNames
     {
+        public static bool TrySave(string path, string[] current, string[] next, out string error)
+        {
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllLines(temp, next);
+                if (File.Exists(path))
+                    File.Replace(temp, path, path + ".bak");
+                else
+                    File.Move(temp, path);
+                Array.Copy(next, current, next.Length);
+                error = null;
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
+            {
+                error = e.Message;
+                return false;
+            }
+            finally
+            {
+                try { File.Delete(temp); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                catch (ArgumentException) { }
+            }
+        }
+
         public static string Normalize(string value)
         {
             value = (value ?? "").Trim();

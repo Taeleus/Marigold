@@ -4,6 +4,14 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.29.3 — Stabilization (development)
+
+- Warnings that arrive during the five-second cooldown wait their turn. Repairs cancel pending warnings. Threshold bars stay visible when integrity is uncertain.
+- Blueprint searches check top-level folders first and flag incomplete results.
+- Restore backups for saved versions and recovery alignments with `/mg recover`. Deleted ships now free their recovery slots, and a full version history explains how to make room.
+- Shortcut save errors leave your previous binding intact. Named layouts support capitalization changes. One damaged preference file no longer prevents other settings from loading.
+- Added missing Spanish labels in inspection and custom bars.
+
 ## 0.29.2 — HUD and group import fixes (development)
 
 - Keep damage fills visible on systems set to Wireframe in Textured Ship and Monochrome Ship. Other systems still follow the hull surface.

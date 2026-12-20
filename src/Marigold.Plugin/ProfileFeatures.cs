@@ -113,12 +113,28 @@ namespace Marigold
 
         private ProfileStore RecoveryBindings()
         {
-            return recoveryBindingStore ?? (recoveryBindingStore = new ProfileStore(Path.Combine(DataRoot, "recovery")));
+            if (recoveryBindingStore == null)
+            {
+                recoveryBindingStore = new ProfileStore(Path.Combine(DataRoot, "recovery"), recovery: true);
+                PruneRecoveryBindings();
+            }
+            return recoveryBindingStore;
+        }
+
+        private void PruneRecoveryBindings()
+        {
+            try { recoveryBindingStore?.PruneOrphans(profileStore); }
+            catch (Exception e)
+            {
+                VRage.Utils.MyLog.Default.WriteLineAndConsole("[Marigold] Recovery cleanup: " + e.Message);
+            }
         }
 
         private void ArchiveBaseline(ShipProfile p)
         {
-            ReferenceHistory.Archive(Revisions(p), p);
+            var versions = Revisions(p);
+            ProfileStore.EnsureWritable(profileStore, versions);
+            ReferenceHistory.Archive(versions, p);
         }
 
         private string RevisionAction(string verb, string name, string newName = null)
@@ -135,11 +151,12 @@ namespace Marigold
 
             if (verb == "save")
             {
+                var remembered = RecoveryBindings();
+                ProfileStore.EnsureWritable(profileStore, store, remembered);
                 var saved = ReferenceHistory.SaveNamed(store, p, SafeName(name));
                 var active = p.Copy();
                 active.ReferenceId = saved.ReferenceId;
                 active.ReferenceName = saved.ReferenceName;
-                var remembered = RecoveryBindings();
                 foreach (var item in remembered.Profiles)
                     if (item.Id == p.Id && item.ReferenceId == p.ReferenceId)
                     {
@@ -153,6 +170,8 @@ namespace Marigold
                 return "Saved version " + saved.Name + " is now identified as the active baseline.";
             }
 
+            if (verb == "rename-version" || verb == "replace")
+                ProfileStore.EnsureWritable(profileStore, store);
             var revision = store.Find(name);
             if (verb == "rename-version")
             {

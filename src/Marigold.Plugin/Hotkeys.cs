@@ -90,23 +90,8 @@ namespace Marigold
 
             var next = (string[])hotkeys.Clone();
             next[action] = KeyNames.Normalize(value);
-            Directory.CreateDirectory(Path.GetDirectoryName(HotkeyPath));
-            string temp = HotkeyPath + ".tmp";
-            try
-            {
-                File.WriteAllLines(temp, next);
-                if (File.Exists(HotkeyPath))
-                    File.Replace(temp, HotkeyPath, HotkeyPath + ".bak");
-                else
-                    File.Move(temp, HotkeyPath);
-                Array.Copy(next, hotkeys, hotkeys.Length);
-            }
-            finally
-            {
-                if (File.Exists(temp))
-                    File.Delete(temp);
-            }
-
+            if (!KeyNames.TrySave(HotkeyPath, hotkeys, next, out string error))
+                return "Shortcut could not be saved. " + error;
             return "Shortcut saved. Game and other plugin bindings still apply; choose an unused combination.";
         }
 

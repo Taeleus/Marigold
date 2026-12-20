@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Both launchers support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-**Check your version in `/mg ui`.** This guide covers **0.29.2** on the experimental `feature-complete` branch. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as interactive inspection, combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
+**Check your version in `/mg ui`.** This guide covers the **0.29.3** development build. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as interactive inspection, combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
 
 ## Get started
 
@@ -84,7 +84,7 @@ Open **Overview → Inspect blocks** with a baseline loaded. The snapshot shows 
 
 ### Combat layouts and alerts
 
-Under **Settings → Combat**, optionally expand the schematic for 15, 30 or 60 seconds after a new hit. Each hit restarts the timer. With expansion off, combat bars use 30 seconds. Optional system warnings trigger when integrity drops below 25%. For custom bars, set **Warn below total integrity** to 25%, 50% or 75%. Warnings share a five-second cooldown.
+Under **Settings → Combat**, optionally expand the schematic for 15, 30 or 60 seconds after a new hit. Each hit restarts the timer. With expansion off, combat bars use 30 seconds. Optional system warnings trigger when integrity drops below 25%. For custom bars, set **Warn below total integrity** to 25%, 50% or 75%. Warnings that arrive during the five-second cooldown appear together when it ends. Repairs cancel pending warnings. If a block’s integrity is unreadable, threshold bars stay visible and warnings wait until the group is definitely below the threshold.
 
 To switch layouts automatically, save your normal layout first. Arrange and apply the HUD you want during combat. In Settings, confirm **Save current HUD as combat layout** and enable **Use combat layout on damage**. Reload your normal layout. Combat temporarily changes the ship display and system bars. Your custom bars, renderer and filters stay in place. Opening the panel shows your normal layout.
 
@@ -128,7 +128,7 @@ Open **Ships → Saved ships** to search up to 64 profiles by name or sort by la
 
 Saved ships survive restarts and reconnects. Automatic matching tries to match your ship to its saved baseline, including after server transfers. Identical ships or major refits may need manual selection under **Ships → Saved ships**.
 
-Use **Ships → Saved versions** to keep named baselines such as Original or Before refit. You can save, rename, restore or replace versions. Capture and blueprint import preserve the previous baseline automatically.
+Use **Ships → Saved versions** to keep named baselines such as Original or Before refit. You can save, rename, restore or replace versions. Capture and blueprint import preserve the previous baseline automatically. If you reach 64 versions, delete an unwanted version before saving another.
 
 If the original cockpit is gone, open **Recovery tools**. Drag the preview to look around and scroll to zoom; these affect only your inspection view. The X/Y/Z controls adjust the baseline alignment. Inspect it before accepting. Back, Close or Escape ends an unaccepted preview.
 
@@ -136,7 +136,7 @@ If the original cockpit is gone, open **Recovery tools**. Drag the preview to lo
 
 Open **Ships → Import blueprint → Find blueprint**. Search any combination of **Local, Workshop and Cloud**, load a result, choose its grid and cockpit, then preview the alignment before accepting it. Press **Escape** or choose **Close** to discard the draft and return to your previous baseline.
 
-Workshop search uses blueprints already cached on your computer. Plain or gzip-compressed XML `bp.sbc` files are supported; protobuf-only and archived formats are not. You can also provide an XML file path. See [blueprint formats](docs/BLUEPRINT-FORMATS.md) for details.
+Workshop search checks cached item folders first. A partial search notice means some files or folders were skipped. Plain or gzip-compressed XML `bp.sbc` files are supported; protobuf-only and archived formats are not. You can also provide an XML file path. See [blueprint formats](docs/BLUEPRINT-FORMATS.md) for details.
 
 ## Performance and connected ships
 
@@ -156,7 +156,7 @@ Wireframe modes draw from block bounds. **Textured Ship** uses available models,
 
 ## Install a local package
 
-**Back up before testing 0.29.2.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Saving a profile upgrades older databases to format 7. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your pre-test copy. Keep newer data separately.
+**Back up before testing 0.29.3.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Saving a profile upgrades older databases to format 7. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your pre-test copy. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 

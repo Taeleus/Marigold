@@ -31,6 +31,20 @@ namespace Marigold
         {
             string from = NamedLayoutPath(root, current);
             string to = NamedLayoutPath(root, destination);
+            if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+            {
+                if (duplicate || from == to)
+                    throw new InvalidOperationException("Choose an unused layout name.");
+                string temp = Path.Combine(Path.GetDirectoryName(from), Guid.NewGuid().ToString("N") + ".tmp");
+                File.Move(from, temp);
+                try { File.Move(temp, to); }
+                catch
+                {
+                    File.Move(temp, from);
+                    throw;
+                }
+                return;
+            }
             if (File.Exists(to))
                 throw new InvalidOperationException("Choose an unused layout name.");
             if (duplicate)
@@ -209,6 +223,23 @@ namespace Marigold
         {
             if (rate != 15 && rate != 24 && rate != 30) throw new ArgumentOutOfRangeException(nameof(rate));
             SaveText(RatePath(path), rate.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        public static SchematicControls LoadPreferences(string path, SchematicControls controls, Action<string> log)
+        {
+            void Read(string name, Action load)
+            {
+                try { load(); }
+                catch (Exception e) { log(name + ": " + e.Message); }
+            }
+
+            SchematicControls layout = null;
+            Read("Textured Ship renderer", () => LoadTexturedShipRenderer(path, controls));
+            Read("GPU preview rate", () => controls.GpuPreviewHz = LoadGpuRate(path));
+            Read("GPU wireframe", () => controls.GpuWireframe = LoadGpuWireframe(path));
+            Read("Combat settings", () => LoadCombat(path, controls));
+            Read("Combat layout", () => layout = LoadCombatLayout(path));
+            return layout;
         }
 
         public static void LoadTexturedShipRenderer(string displaySettingsPath, SchematicControls c)

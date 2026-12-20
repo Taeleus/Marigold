@@ -144,7 +144,7 @@ namespace Marigold
                         return "Display (comparison always on): /mg layout compact|expanded; /mg zoom 0.25..3; /mg detail low|medium|high.\n/mg isolate " + DisplayFilter.Categories + ".\n/mg filter " + DisplayFilter.States
                             + "; /mg page next|prev|N; /mg settings save|load|reset.";
                     case "profiles":
-                        return "Sit in the anchor cockpit and /mg capture. /mg profiles lists profile numbers.\nAutomatic matching is on by default. /mg auto status|on|off|retry. Manual fallback: /mg profile suggest, then /mg profile load NUMBER.\n/mg clear clears the baseline; /mg profile detach keeps saved data; /mg profile delete ID removes it. /mg recover restores the database backup.";
+                        return "Sit in the anchor cockpit and /mg capture. /mg profiles lists profile numbers.\nAutomatic matching is on by default. /mg auto status|on|off|retry. Manual fallback: /mg profile suggest, then /mg profile load NUMBER.\n/mg clear clears the baseline; /mg profile detach keeps saved data; /mg profile delete ID removes it. /mg recover restores a pending backup. /mg recover versions NUMBER restores saved versions for one ship.";
                     case "blueprint":
                         return "Import: /mg blueprint load \"full path to bp.sbc\"; grids; grid N; anchors; preview N; accept or cancel. Repeat /mg blueprint before each step. Preview is unsaved until accept.";
                     default:
@@ -311,6 +311,14 @@ namespace Marigold
                 || args[2].Equals("suggest", StringComparison.OrdinalIgnoreCase)))
             {
                 ReferenceAction = "profile " + args[2].ToLowerInvariant();
+                return "Profile command requested.";
+            }
+
+            if (args.Length == 4 && args[1].Equals("recover", StringComparison.OrdinalIgnoreCase)
+                && args[2].Equals("versions", StringComparison.OrdinalIgnoreCase))
+            {
+                ProfileArgument = args[3];
+                ReferenceAction = "recover";
                 return "Profile command requested.";
             }
 

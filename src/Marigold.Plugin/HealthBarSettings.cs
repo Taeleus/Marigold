@@ -23,15 +23,15 @@ namespace Marigold
             return AlertPercent > 0 && before >= AlertPercent / 100d && after < AlertPercent / 100d;
         }
 
-        public bool ShouldShow(bool fault, bool disabled, double fraction, bool combat, bool recent)
+        public bool ShouldShow(bool fault, bool disabled, double fraction, bool combat, bool recent, bool unreadable = false)
         {
             switch (Visibility)
             {
                 case BarVisibility.Fault: return fault;
                 case BarVisibility.Disabled: return disabled;
-                case BarVisibility.Below75: return fraction < .75;
-                case BarVisibility.Below50: return fraction < .50;
-                case BarVisibility.Below25: return fraction < .25;
+                case BarVisibility.Below75: return unreadable || fraction < .75;
+                case BarVisibility.Below50: return unreadable || fraction < .50;
+                case BarVisibility.Below25: return unreadable || fraction < .25;
                 case BarVisibility.RecentFault: return fault || recent;
                 case BarVisibility.Combat: return combat;
                 default: return true;

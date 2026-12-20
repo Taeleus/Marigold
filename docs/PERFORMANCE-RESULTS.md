@@ -1,8 +1,12 @@
 # Performance results
 
+## 0.29.3 offline retest
+
+All 20 batches passed on the synthetic 50,000-block grid. The test thread averaged **36.2 ms** and **15,479,760 bytes allocated** per batch. This measures health and inspection work outside the game.
+
 ## 0.29.2 offline retest
 
-The [0.29.2 build](https://github.com/Taeleus/Marigold/commit/f3bfe786e9f9ef18d0d1552ba48b70953f96b233) averaged **35.6 ms** and **15,479,760 bytes allocated** per batch on the test thread using the workload below. All 20 batches passed the integrity, combat and display-limit assertions. This measures the offline test workload only. Use the [in-game procedure](PERFORMANCE-TEST.md) to measure FPS.
+The 0.29.2 build averaged **35.6 ms** and **15,479,760 bytes allocated** per batch on the test thread using the workload below. All 20 batches passed the integrity, combat and display-limit assertions. This measures the offline test workload only. Use the [in-game procedure](PERFORMANCE-TEST.md) to measure FPS.
 
 ## 0.29.1 offline inspection and health probe
 

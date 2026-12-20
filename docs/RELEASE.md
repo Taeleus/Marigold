@@ -23,7 +23,7 @@ For a single command that covers both launchers, run `./verify-candidate.ps1 -St
 
 ## Verification status
 
-Both 0.29.2 packages passed the build, runtime tag and observer checks. The installed Legacy and Interim compilers accepted all 71 selected sources in Debug and Release. The [offline stress test](PERFORMANCE-RESULTS.md) passed. The squash onto `feature-complete` preserved the tested file tree.
+For 0.29.3, `verify-candidate.ps1 -Stress` passed the Release package builds, runtime tags, observer checks, manifest source builds and [offline stress test](PERFORMANCE-RESULTS.md). A separate offline check ran the installed Pulsar Legacy and Interim compilers against the manifest sources in Debug and Release. Neither check starts the game.
 
 Test the final source pin separately on each launcher. Fresh installation, in-game rendering, reconnects and loading from the public listing remain separate checks.
 
@@ -31,7 +31,7 @@ Test the final source pin separately on each launcher. Fresh installation, in-ga
 
 Close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The first save after upgrading an older profile database preserves a versioned copy alongside the rolling backup.
 
-The offline upgrade test read a format 6 profile from 0.23.1, saved it in format 7 and confirmed the original backup remained byte-identical after two saves. Older builds that only read format 6 or earlier need their original data. Restore the full pre-test copy with the game closed or test in a separate game data folder.
+The [observer regression test](../tests/Marigold.ObserverChecks/StabilizationChecks.cs) reads a format 6 profile from 0.23.1, checks the custom bar settings, saves in format 7 and verifies the original backup stays byte-identical after two saves. Older builds that only read format 6 or earlier need their original data. Restore the full pre-test copy with the game closed or test in a separate game data folder.
 
 ## Test the pinned source
 

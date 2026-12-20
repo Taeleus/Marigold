@@ -8,7 +8,9 @@ Sit in the cockpit you want as the alignment anchor. Run `/mg capture` to create
 
 Automatic matching is enabled by default. After reconnecting or transferring worlds, control the ship and allow a few seconds. If you are sitting in a cockpit, Marigold checks that one. Otherwise it considers up to 16 cockpits. Automatic selection needs at least eight blocks, 75% structural overlap, stable observations, and a lead of at least eight percentage points over the next candidate. Marigold announces the selected profile. If it cannot choose, sit in the corresponding cockpit, run `/mg profiles` or `/mg profile suggest`, then `/mg profile load NUMBER`. Identical builds can tie or match the same saved layout across sessions. Matching uses the ship's blocks and cockpit layout and is independent of the ship's name and Nexus identity.
 
-`/mg clear` removes the selected baseline but keeps its profile/anchor. `/mg profile detach` unbinds the live ship and suppresses automatic selection for it until session unload or `/mg auto retry`. `/mg profile delete ID` deletes that saved profile. `/mg recover` explicitly restores the database backup after a load problem; it clears live bindings so you can reselect.
+`/mg clear` removes the selected baseline but keeps its profile/anchor. `/mg profile detach` unbinds the live ship and suppresses automatic selection for it until session unload or `/mg auto retry`. `/mg profile delete ID` deletes that saved profile and frees its recovery slot.
+
+After a load error, `/mg recover` or **Restore backup** restores one pending backup at a time. Marigold checks saved ships first, then the selected ship’s saved versions, then recovery alignments. Restoring saved ships clears live bindings so you can reselect. To restore a specific ship’s version history without selecting it, use `/mg recover versions NUMBER` with its number from `/mg profiles`. Damaged originals are kept separately.
 
 ## Import a blueprint baseline
 
@@ -166,7 +168,7 @@ Coarse wireframe detail may merge small gaps. Outer extents still follow the act
 
 ## Data location
 
-Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.29.2](../README.md#install-a-local-package).
+Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.29.3](../README.md#install-a-local-package).
 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
 

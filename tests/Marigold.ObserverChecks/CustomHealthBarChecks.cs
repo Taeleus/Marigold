@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Marigold;
 
-internal static class CustomHealthBarChecks
+internal static partial class CustomHealthBarChecks
 {
     private static int checks;
 
@@ -355,6 +355,7 @@ internal static class CustomHealthBarChecks
         try
         {
             VerifyIntegrity(directory);
+            VerifyStabilization(Path.Combine(directory, "stabilization"));
             var profile = Profile(baseline);
             profile.CustomBars.Add(bar);
             profile.CustomBars.Add(CustomHealthBars.Create("Coilgun – proa", "", new[] { baseline[5] }));

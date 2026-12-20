@@ -10,7 +10,7 @@
 
 ## Experimental development
 
-[feature-complete](https://github.com/Taeleus/Marigold/tree/feature-complete) includes all work through **0.29.2**. These changes are separate from the 0.18.0 submission.
+**0.29.3** focuses on reliable warnings, blueprint search and backup recovery. These changes are separate from the 0.18.0 submission.
 
 - **Layouts** — reorganized menus, first-use guidance, named layouts, HUD editing, duplicate bar previews and group matching across ships.
 - **Combat** — temporary layouts, conditional bars, integrity warnings and brief flashes for hits and repairs.

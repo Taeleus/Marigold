@@ -25,31 +25,17 @@ namespace Marigold
         private GridObservation observation;
         private int observationRevision = -1;
         private Point3[] points = new Point3[0];
-        private double nextCriticalAlert;
+        private readonly IntegrityAlerts alerts = new IntegrityAlerts();
 
-        private void ReportCriticalSystems(ShipHealth before, CustomBarView[] previousBars, double now)
+        private void ObserveAlerts(BlockSample[] reference)
         {
-            if (before == null || health == null || !before.HasBaseline || !health.HasBaseline) return;
-            var names = new List<string>();
-            if (controls.CriticalAlerts)
-                for (int i = 1; i < ShipHealth.Names.Length; i++)
-                    if (before.Integrity[i].KnownFraction >= .25 && health.Integrity[i].KnownFraction < .25)
-                        names.Add(UiText.Get(controls.Language, ShipHealth.Names[i]) + " <25%");
-            foreach (var current in customBarViews)
-            {
-                var layout = current.Bar.Layout;
-                if (layout.AlertPercent == 0) continue;
-                foreach (var prior in previousBars)
-                {
-                    if (prior.Bar.Id != current.Bar.Id || prior.Aligned != current.Aligned) continue;
-                    if (layout.CrossedThreshold(prior.Health.Integrity.KnownFraction, current.Health.Integrity.KnownFraction))
-                        names.Add(current.Bar.Name + " <" + layout.AlertPercent + "%");
-                    break;
-                }
-            }
-            if (names.Count == 0) return;
-            nextCriticalAlert = now + 5;
-            commandUtilities?.ShowMessage("Marigold", string.Join(", ", names));
+            alerts.Begin(reference);
+            if (reference == null || !health.HasBaseline) return;
+            for (int i = 1; i < ShipHealth.Names.Length; i++)
+                alerts.Observe(ShipHealth.Names[i], UiText.Get(controls.Language, ShipHealth.Names[i]),
+                    controls.CriticalAlerts ? 25 : 0, health.Integrity[i]);
+            foreach (var view in customBarViews)
+                alerts.Observe(view.Bar.Id, view.Bar.Name, view.Bar.Layout.AlertPercent, view.Health.Integrity);
         }
 
         private readonly DamagePulse damagePulse = new DamagePulse();
@@ -165,6 +151,7 @@ namespace Marigold
         {
             if (target == grid)
             {
+                alerts.Reset();
                 CancelRecovery();
                 CancelBlueprintPreview();
             }
@@ -176,6 +163,8 @@ namespace Marigold
         private void DeleteProfiles(HashSet<string> ids)
         {
             profileStore.DeleteMany(ids);
+            if (recoveryBindingStore == null) RecoveryBindings();
+            else PruneRecoveryBindings();
             if (recoveryProfile != null && ids.Contains(recoveryProfile.Id))
                 CancelRecovery();
             stationBaselines.Clear();
@@ -327,7 +316,19 @@ namespace Marigold
 
             if (action == "recover")
             {
-                profileStore.Recover();
+                ProfileStore versions = null;
+                if (controls.ProfileArgument != null)
+                    versions = Revisions(profileStore.Find(controls.ProfileArgument));
+                else if (!profileStore.CanRecover && grid != null && references.ContainsKey(grid))
+                    versions = Revisions(SelectedProfile());
+
+                var target = controls.ProfileArgument != null ? versions
+                    : ProfileStore.PendingBackup(profileStore, versions, RecoveryBindings());
+                target.Recover();
+                if (target == recoveryBindingStore) PruneRecoveryBindings();
+                if (target != profileStore)
+                    return target.StoreName + " backup restored.";
+                PruneRecoveryBindings();
                 ClearReferences();
                 RefreshReference("Select a restored profile.");
                 return "Backup restored. Use /mg profile select ID from the matching cockpit.";
@@ -890,18 +891,8 @@ namespace Marigold
             {
                 MyLog.Default.WriteLineAndConsole("[Marigold] Display settings: " + e.Message);
             }
-            try
-            {
-                DisplaySettings.LoadTexturedShipRenderer(settingsPath, controls);
-                controls.GpuPreviewHz = DisplaySettings.LoadGpuRate(settingsPath);
-                controls.GpuWireframe = DisplaySettings.LoadGpuWireframe(settingsPath);
-                DisplaySettings.LoadCombat(settingsPath, controls);
-                combatLayout = DisplaySettings.LoadCombatLayout(settingsPath);
-            }
-            catch (Exception e)
-            {
-                MyLog.Default.WriteLineAndConsole("[Marigold] Textured Ship renderer preference: " + e.Message);
-            }
+            combatLayout = DisplaySettings.LoadPreferences(settingsPath, controls,
+                message => MyLog.Default.WriteLineAndConsole("[Marigold] " + message));
 
             if (profileStore.Warning != null)
                 MyLog.Default.WriteLineAndConsole("[Marigold] " + profileStore.Warning);
@@ -939,6 +930,7 @@ namespace Marigold
             lastObservation = null;
             lastObservationGeneration = -1;
             Array.Clear(faultUntil, 0, faultUntil.Length);
+            alerts.Reset();
             damagePulse.Reset();
             pulseStarts = new double[0];
             grid = next;
@@ -1133,21 +1125,21 @@ namespace Marigold
                                 };
                         }
                         controls.Page = result.Page;
-                        var previousHealth = health;
                         health = result.Health;
                         healthPreview = result.Preview;
-                        var previousBars = customBarViews;
                         customBarViews = result.CustomBars;
                         pulseStarts = new double[result.Kinds.Length];
                         for (int i = 0; i < pulseStarts.Length; i++)
                             pulseStarts[i] = double.NegativeInfinity;
                         if (result.Preview)
+                        {
+                            alerts.Reset();
                             damagePulse.Reset();
+                        }
                         else
                         {
                             damagePulse.Observe(result.Reference, result.Snapshot, now);
-                            if (damagePulse.LastHit == now && now >= nextCriticalAlert)
-                                ReportCriticalSystems(previousHealth, previousBars, now);
+                            ObserveAlerts(result.Reference);
                             for (int i = 0; i < result.Regions.Count; i++)
                             {
                                 double start = damagePulse.Start(result.Regions[i]);
@@ -1206,6 +1198,13 @@ namespace Marigold
                         drawSamples = 0;
                         drawTotalMs = drawMaxMs = 0;
                     }
+                }
+
+                if (controls.Visible && commandUtilities != null && previewBlocks == null && recoveryPreview == null
+                    && pending == null)
+                {
+                    string warning = alerts.Drain(now);
+                    if (warning != null) commandUtilities.ShowMessage("Marigold", warning);
                 }
 
                 if (++reconcile >= (references.ContainsKey(grid) || stationModeActive ? 60 : 600))

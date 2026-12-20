@@ -1,0 +1,168 @@
+using System;
+using System.IO;
+using System.Linq;
+using Marigold;
+
+internal static partial class CustomHealthBarChecks
+{
+    private static void VerifyStabilization(string root)
+    {
+        Directory.CreateDirectory(root);
+        VerifyCooldown();
+        VerifyBackupRouting(root);
+        VerifyFormatSix(Path.Combine(root, "upgrade"));
+
+        var workshop = Directory.CreateDirectory(Path.Combine(root, "workshop")).FullName;
+        for (int i = 0; i < 2001; i++)
+            Directory.CreateDirectory(Path.Combine(workshop, "mod", i.ToString()));
+        var ship = Directory.CreateDirectory(Path.Combine(workshop, "ship")).FullName;
+        File.WriteAllText(Path.Combine(ship, "bp.sbc"), "<Definitions/>");
+        var listing = BlueprintCatalog.Scan(workshop);
+        Check(listing.Paths.Length == 1 && listing.Partial, "Workshop roots win over nested mod folders");
+        Check(BlueprintCatalog.Merge(new[] { listing }, "absent").Partial, "Empty search still reports truncation");
+        Check(!BlueprintCatalog.Scan(ship).Partial, "Complete search has no truncation warning");
+
+        string layout = DisplaySettings.NamedLayoutPath(root, "hauler");
+        Directory.CreateDirectory(Path.GetDirectoryName(layout));
+        File.WriteAllText(layout, "original");
+        DisplaySettings.ChangeNamedLayout(root, "hauler", "Hauler", false);
+        Check(DisplaySettings.SavedLayoutNames(root).Single() == "Hauler"
+            && File.ReadAllText(DisplaySettings.NamedLayoutPath(root, "Hauler")) == "original", "Case-only rename");
+        Reject(() => DisplaySettings.ChangeNamedLayout(root, "Hauler", "hauler", true), "Reject case-only duplicate");
+
+        string[] keys = { "F6" }, next = { "F7" };
+        Check(!KeyNames.TrySave(Path.Combine(root, "presets", "Hauler.txt", "keys"), keys, next, out string error)
+            && !string.IsNullOrEmpty(error) && keys[0] == "F6", "Failed shortcut write preserves binding");
+        Check(KeyNames.TrySave(Path.Combine(root, "keys"), keys, next, out _) && keys[0] == "F7", "Retry shortcut");
+
+        string display = Path.Combine(root, "display.txt");
+        var settings = new SchematicControls();
+        File.WriteAllText(Path.Combine(root, "textured-renderer.txt"), "invalid");
+        DisplaySettings.SaveGpuRate(display, 15);
+        DisplaySettings.SaveGpuWireframe(display, true);
+        DisplaySettings.SaveCombat(display, settings, 60, true, true);
+        DisplaySettings.SaveCombatLayout(display, settings);
+        var loaded = new SchematicControls();
+        int errors = 0;
+        var combat = DisplaySettings.LoadPreferences(display, loaded, _ => errors++);
+        Check(errors == 1 && loaded.GpuPreviewHz == 15 && loaded.GpuWireframe
+            && loaded.CombatSeconds == 60 && loaded.CriticalAlerts && combat != null, "Independent preferences");
+
+        foreach (string key in new[] { "Healthy", "Zoom -", "Zoom +", "Block or terminal group", "Load or capture a profile first." })
+            Check(UiText.Get("es", key) != key, "Spanish label " + key);
+    }
+
+    private static void VerifyCooldown()
+    {
+        var alerts = new IntegrityAlerts();
+        var baseline = new object();
+        void Observe(string id, int value, int unknown = 0)
+        {
+            var totals = new IntegrityTotals { Maximum = 100, Unknown = unknown };
+            totals.Remaining[0] = value;
+            alerts.Begin(baseline);
+            alerts.Observe(id, id, 25, totals);
+        }
+        foreach (string id in new[] { "Power", "Armor", "Drives", "Repair" }) Observe(id, 100);
+        Observe("Power", 24);
+        Check(alerts.Drain(1).Contains("Power"), "First warning");
+        Observe("Armor", 20);
+        Observe("Repair", 0);
+        Observe("Repair", 25);
+        Observe("Drives", 10, 20);
+        Check(alerts.Drain(5.99) == null, "Respect cooldown");
+        Check(alerts.Drain(6) == "Armor <25%", "Deliver queued crossing without new hit, omit repaired or uncertain");
+        Observe("Drives", 10, 5);
+        Observe("Power", 25);
+        Observe("Power", 24);
+        string batch = alerts.Drain(11);
+        Check(batch.Contains("Drives") && batch.Contains("Power") && alerts.Drain(16) == null, "Batch and rearm");
+        Observe("Armor", 60);
+        Observe("Armor", 0);
+        alerts.Begin(new object());
+        Check(alerts.Drain(21) == null, "Discard previous ship warnings");
+        foreach (var mode in new[] { BarVisibility.Below25, BarVisibility.Below50, BarVisibility.Below75 })
+        {
+            var bar = new HealthBarLayout { Visibility = mode };
+            Check(bar.ShouldShow(false, false, double.NaN, false, false, true)
+                && !bar.ShouldShow(false, false, double.NaN, false, false), "Unknown vs empty bar");
+        }
+    }
+
+    private static void VerifyBackupRouting(string root)
+    {
+        var ship = Profile(new[] { Block(0) });
+        ProfileStore Damage(string name, bool versions = false, bool recovery = false)
+        {
+            string folder = Path.Combine(root, name);
+            var store = new ProfileStore(folder, versions, recovery);
+            store.Put(ship.Copy());
+            store.Put(ship.Copy());
+            File.WriteAllBytes(Path.Combine(folder, "profiles.bin"), new byte[] { 0 });
+            return new ProfileStore(folder, versions, recovery);
+        }
+        var main = Damage("main");
+        var history = Damage("history", versions: true);
+        var alignments = Damage("alignments", recovery: true);
+        foreach (var store in new[] { main, history, alignments })
+        {
+            Check(ProfileStore.PendingBackup(main, history, alignments) == store && store.CanRecover, "Backup priority");
+            Reject(() => ProfileStore.EnsureWritable(main, history, alignments), "Preflight damaged store");
+            store.Recover();
+            store.Put(ship.Copy());
+            Check(store.Warning == null && store.Find(ship.Id) != null, "Restored writable backup");
+        }
+        Check(Directory.GetFiles(root, "*.unreadable-*", SearchOption.AllDirectories).Length == 3, "Keep damaged originals");
+        var controls = new SchematicControls();
+        controls.Execute("/mg recover versions 4");
+        Check(controls.ReferenceAction == "recover" && controls.ProfileArgument == "4", "Recover unbound versions");
+        var other = Profile(new[] { Block(1) });
+        alignments.Put(other);
+        alignments.PruneOrphans(main);
+        Check(alignments.Profiles.Count == 1 && alignments.Find(ship.Id) != null, "Keep matching recovery only");
+        main.Delete(ship.Id);
+        alignments.PruneOrphans(main);
+        Check(alignments.Profiles.Count == 0, "Deleted ship releases recovery slot");
+        for (int i = 1; i < ProfileStore.MaxProfiles; i++) history.Put(Profile(new[] { Block(i) }));
+        try
+        {
+            history.Put(other);
+            throw new Exception("Full history accepted extra entry");
+        }
+        catch (InvalidOperationException e)
+        {
+            Check(e.Message.Contains("Ships > Saved versions") && history.Find(ship.Id) != null, "Explain full history safely");
+        }
+    }
+
+    private static void VerifyFormatSix(string root)
+    {
+        // Actual 0.23.1 test data. Keep independent of the current profile writer.
+        byte[] original = Convert.FromBase64String(
+            "RlBHTQYAAAABAAAAAgAAAAEAAAAAIAAAADhhZTNiNTU5Yzc1MjQ3NDViYjRmMDllMWQ3OTZlMzNiFAAAAEN1c3RvbS1iYXIgdGVz" +
+            "dCBzaGlwAAAAAAAABEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+            "APA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8eAAAATXlPYmplY3RCdWlsZGVyX0NvY2twaXQvQnJpZGdlBgAAAEJy" +
+            "aWRnZSAAAABlMzZiZjlmYTQ4ZDU0NDFmODE5ODYxZmNkM2Q2OWY2ORwAAABCYXNlbGluZSAyMDI2LTEyLTIwIDE1OjE5OjM5BwAA" +
+            "AGNhcHR1cmUAAAAAW3V3qqxe3wgDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4L8AAAAAAADgvwAAAAAAAOC/AAAA" +
+            "AAAA4D8AAAAAAADgPwAAAAAAAOA/HQAAAE15T2JqZWN0QnVpbGRlcl9SZWFjdG9yL0xhcmdlAAAAAAQAAAABAQAAAAAAwHJAAAAA" +
+            "AADAckAAAAAAAMByQAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAOA/AAAAAAAA4L8AAAAAAADgvwAAAAAAAPg/AAAAAAAA" +
+            "4D8AAAAAAADgPyIAAABNeU9iamVjdEJ1aWxkZXJfQmF0dGVyeUJsb2NrL0xhcmdlAAAAAAQAAAABAQAAAAAAAFlAAAAAAAAAWUAA" +
+            "AAAAAABZQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPg/AAAAAAAA4L8AAAAAAADgvwAAAAAAAARAAAAAAAAA4D8AAAAA" +
+            "AADgPyAAAABNeU9iamVjdEJ1aWxkZXJfU29sYXJQYW5lbC9MYXJnZQAAAAAEAAAAAQEAAAAAAABZQAAAAAAAAFlAAAAAAAAAWUAB" +
+            "AAAAIAAAAGUzZDIyMmFiZDBjYTQ0MjU5ODQ3N2Y3OTFmMzM4NGY2BQAAAFBvd2VyCwAAAFBvd2VyIGdyb3VwNAAAAFRydWUsVHJ1" +
+            "ZSwwLjc1LDAuOCwwLjIyLDAuMDE0LDEsMCxGYWxzZSwzLFRydWUsMC4wMTIBAAAAAAAAAAMAAABBZnQDAAAAAQAAAAAAAAACAAAA");
+        Directory.CreateDirectory(root);
+        string file = Path.Combine(root, "profiles.bin");
+        File.WriteAllBytes(file, original);
+        var store = new ProfileStore(root);
+        var profile = store.Profiles[0].Copy();
+        var bar = profile.CustomBars[0];
+        Check(bar.Caption(0) == "Aft" && bar.Layout.Horizontal && bar.Layout.Mode == BarMode.Individual
+            && bar.Layout.Gap == .012 && bar.Layout.AlertPercent == 0, "Format 6 group metadata");
+        bar.Layout.AlertPercent = 25;
+        store.Put(profile);
+        store.Put(profile.Copy());
+        Check(File.ReadAllBytes(file + ".v6.bak").SequenceEqual(original)
+            && new ProfileStore(root).Find(profile.Id).CustomBars[0].Layout.AlertPercent == 25, "Format 6 to 7 backup");
+    }
+}
