@@ -79,4 +79,4 @@ foreach ($framework in $frameworks) {
 }
 
 Write-Output "PASS: $($sourceFiles.Count) manifest-selected source files compiled without LOCAL_BUILD or generated assembly attributes."
-Write-Output 'This checks source compilation; live Pulsar loading still requires the in-game checklist.'
+Write-Output 'Source compilation is complete. Verify loading in Pulsar separately as described in docs/RELEASE.md.'

@@ -1,6 +1,6 @@
 # Performance results
 
-The current PluginHub release is 0.17.15 for Pulsar Legacy. The newer results below cover specific rendering checks on Legacy. The October results document the older 0.14 renderer. Neither set establishes current frame-time costs on Interim or a performance threshold across grid sizes.
+These Legacy results describe the specific builds and scenarios below. They do not establish current frame times for either launcher. For new measurements, use the [paired trial procedure](PERFORMANCE-TEST.md) and record the exact build.
 
 ## Textured Ship and GPU checks on Legacy
 

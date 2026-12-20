@@ -1,8 +1,10 @@
 # Marigold
 
-Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare your ship with a saved layout, spot damaged or missing blocks, and track individual systems.
+Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare your ship with a saved baseline, spot damaged or missing blocks, and track individual systems.
 
-**Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted.
+**Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Both launchers support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
+
+**Check your version in `/mg ui`.** This guide covers 0.18.0 in development. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers 0.17.17 with Monochrome Ship and block-state bars. Integrity bars and the expanded saved-ship manager are in development.
 
 ## Get started
 
@@ -60,13 +62,23 @@ Enable health bars under **Health bars** for **Overall, Armor, Power, Thrusters,
 
 In **Arrange HUD**, **Show label** controls whether a bar shows text. With it on, enable **Simple label** to show just the title. The Power bar still shows captions for its enabled sections.
 
-**Block states** counts healthy, damaged, non-functional, missing and unreadable blocks. Switch a system bar to **Combined integrity** for a percentage based on remaining integrity divided by total maximum integrity. Larger blocks with more hit points contribute more. Fill shows remaining integrity and color shows the block’s state. Missing blocks contribute zero. A question mark means a reading is unavailable. Choose a healthy bar color under **Bar colors**, or match it to the schematic outline. Power can also be split into **Reactors**, **Batteries** and **Solar** sections.
+Use **Bar colors** to choose a healthy color or match the schematic outline. Split **Power** into Reactors, Batteries and Solar to see each source separately. Unselected sources stay in Other.
+
+| Display type | What you see | Available for |
+| --- | --- | --- |
+| **Block states** | How many blocks are healthy, damaged, nonfunctional, missing or unreadable | All bars |
+| **Integrity** | One block’s remaining health | Single block |
+| **Combined integrity** | Total remaining integrity divided by total maximum integrity | Systems and groups |
+| **Segmented integrity** | One equal slot per block, each filled independently | Groups up to 512 blocks |
+| **Individual integrity** | A separate bar for each block | Groups up to 32 blocks |
+
+In integrity modes, fill shows remaining health and color shows the block’s state. A missing drive contributes zero. A question mark means a reading is unavailable. Higher-capacity blocks contribute more to the combined percentage.
 
 ### Custom health bars
 
 Want to watch one coilgun, a group of drives or a bank of PDCs? Open **Health bars > Custom bars > Add custom bar**, then find a named block or terminal group. Custom bars track blocks from the main ship's baseline and save with that ship and its baseline versions.
 
-New single-block bars start in **Integrity** mode. New groups default to **Segmented integrity**, with one equal slot per block. Existing bars keep **Block states** until you change them. Choose **Combined integrity** for one weighted total or **Individual integrity** for a separate bar per member (up to 32). Segmented bars support up to 512 members and show a combined value when fewer than four pixels per member are available.
+New single blocks start in **Integrity** and groups in **Segmented integrity**. Choose **Combined integrity** for groups over 512. If each segment has fewer than four pixels, the bar temporarily shows the combined value. Widen it in **Arrange HUD** to see the segments again. Existing bars keep **Block states** until you change them.
 
 For three drives, use **Edit bar** to put them in port, center and starboard order. Set a HUD name for each individual bar without renaming blocks in the terminal. In **Arrange HUD**, drag the stack as one unit, adjust bar size and spacing, or switch to horizontal.
 
@@ -76,7 +88,7 @@ Use **Save bar** to keep custom-bar edits before leaving the editor. Capturing o
 
 ## Return to your ship
 
-Open **Baselines > Saved ships** to search up to 64 profiles by name or sort by last use. Select one ship to rename or load it. Select several to review and confirm a batch deletion. Each ship can keep up to 64 saved baseline versions. Storage limits also apply to total blocks and file size.
+Open **Baselines > Saved ships** to search up to 64 profiles by name or sort by last use. Select one ship to rename or load it. Select several to review and confirm a batch deletion. Each ship can keep up to 64 saved baseline versions. The ship library and each ship’s version library have separate limits of 250,000 blocks and 64 MiB. A library can fill before it reaches 64 entries.
 
 Saved ships survive restarts and reconnects. Automatic matching tries to match your ship to its saved baseline, including after server transfers. Identical ships or major refits may need manual selection under **Baselines > Saved ships**.
 
@@ -92,17 +104,19 @@ Workshop search uses blueprints already cached on your computer. Plain or gzip-c
 
 ## Performance and connected ships
 
-Filled displays can cost more FPS on large, heavily damaged ships. Choose **Outlines only** under **Ship display > Rendering mode** for lighter rendering. Health-bar counts stay the same. Damage pulse settings are under **Preferences**.
+Filled displays can cost more FPS on large, heavily damaged ships. Choose **Outlines only** under **Ship display > Rendering mode** for lighter rendering. This leaves bar readings unchanged. Damage pulse settings are under **Preferences**.
 
 **Monochrome Ship** uses the same models in your healthy block/wireframe color, with depth shading and separate damage colors. Choose it in the rendering menu and adjust the healthy block color in the color settings.
 
 **Textured Ship** uses **GPU (experimental)** when you have no saved renderer preference. Choose **CPU** under **Preferences > Performance > Textured Ship renderer** to save a different preference. Use `/mg stats` to check the active renderer, preview resolution and update rate.
 
-**Show connector-docked ships** in Preferences is off by default. Docked ships can show damage against their own saved baselines. The station's baseline and health bars cover the station itself. In **0.17.16**, the controlled grid must be static and each grid in the connector chain must pass a [personal or faction ownership check](docs/COMMANDS.md#station-mode-and-automatic-association).
+**Show connector-docked ships** in Preferences is off by default. Docked ships can show damage against their own saved baselines. The station's baseline and health bars cover the station itself. The controlled grid must be static and each grid in the connector chain must pass a [personal or faction ownership check](docs/COMMANDS.md#station-mode-and-automatic-association).
 
 Wireframe modes draw from block bounds. **Textured Ship** uses available models, paint and textures, with simpler shapes where needed.
 
 ## Install a local package
+
+**Before testing 0.18.0**, close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. This build reads older profiles. Once it saves a profile database, 0.17.x cannot read that database. To go back, close the game and restore your pre-test copy. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 

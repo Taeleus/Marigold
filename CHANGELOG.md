@@ -2,22 +2,24 @@
 
 Changes to Marigold, newest first. This log includes local development builds and PluginHub releases. Early entries were reconstructed from development and test records.
 
-The published PluginHub release is **0.17.16 for Pulsar Legacy and Interim on Windows and Proton**. [PluginHub release PR](https://github.com/StarCpt/PluginHub/pull/362)
+See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
-## 0.18.0 — Integrity bars
+## 0.18.0 — Integrity bars (development)
 
 - New custom groups start with one integrity segment per block. Single blocks start with a percentage. Existing bars keep their display type.
 - Choose combined integrity on system or custom bars. The fill tracks remaining hit points and colors follow your existing block states.
 - Show up to 32 individual bars in a group. Edit member names and order, then arrange the stack vertically or horizontally in Arrange HUD.
 - Older profiles load in this build. Back up your profiles before testing if you plan to return to 0.17.x. Older builds cannot read the new profile format.
 
-## 0.17.18 — Profile and editor fixes
+## 0.17.18 — Profile and editor fixes (development)
 
-- Manage up to 64 saved ships and 64 versions per ship. Search, sort, rename or delete multiple profiles from Saved ships.
+- Manage up to 64 saved ships and 64 versions per ship. Search or sort in Saved ships, rename one ship or delete several after confirmation.
 - Fixed a crash when typing in group search. Saving or canceling a custom bar returns to the list.
 - Named layouts can contain periods. Flight.1 and Flight1 remain separate.
 
 ## 0.17.17 — Monochrome Ship
+
+[Published through PluginHub on November 29, 2026 (UTC)](https://github.com/StarCpt/PluginHub/pull/413)
 
 - Added **Monochrome Ship** to the rendering choices. It shows ship models in your configurable healthy block/wireframe color, with depth shading.
 - Supports CPU and GPU rendering, existing opacity controls, and separate damage colors.
@@ -25,7 +27,7 @@ The published PluginHub release is **0.17.16 for Pulsar Legacy and Interim on Wi
 
 ## 0.17.16 — November 18, 2026
 
-- Earlier local Windows packages for Legacy and Interim passed in-game testing. Installation from the published PluginHub listing remains unverified. [Release status](ROADMAP.md#01716-release-status)
+- Earlier local Windows packages for Legacy and Interim passed in-game testing. Installation from the published PluginHub listing remains unverified. [Merged release](https://github.com/StarCpt/PluginHub/pull/362)
 - Station mode is available on static grids. It shows owned or faction-shared docked ships and updates when access changes or grids merge. It keeps a matched baseline through ordinary undocking so redocking a damaged ship can still show its missing blocks.
 - Station mode pauses ownership scans while the HUD is hidden and refreshes access before showing docked ships again or reporting on them. When the HUD returns, it rebuilds docked ship positions and damage markers, including ships that moved to another berth while hidden.
 - HD Wireframe limits pulse-only redraws to 30 Hz. Ship rotation, damage changes and layout edits still update as they happen.

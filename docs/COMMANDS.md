@@ -1,6 +1,6 @@
 # Marigold commands
 
-All Marigold commands are handled locally. Use `/mg` or `/marigold`. Space Engineers uses `/m` for whispers. This guide covers the PluginHub 0.17.15 Legacy release and the 0.17.16 development build. The [station access rules](#station-mode-and-automatic-association) apply to 0.17.16.
+All Marigold commands are handled locally. Use `/mg` or `/marigold`. Space Engineers uses `/m` for whispers. This reference follows the development build. Check your version in `/mg ui` and see the [roadmap](../ROADMAP.md) for release status.
 
 ## Start and save a baseline
 
@@ -51,7 +51,7 @@ States: `all faults missing damaged broken added replaced unknown`. `broken` mea
 
 Yellow is faint damage, orange is non-functional, pulsing red is absent from the observed grid, green is added, purple is replaced, and gray is unreadable integrity data. Reference/preview data never changes the game world.
 
-To keep the bars and hide only the model, turn off **Ship display → Show ship schematic**. Use **Ship display → Rendering mode** to select **HD Wireframe**, **SD Wireframe**, **Outlines only**, or **Textured Ship**. Wireframe displays block bounds, while Textured Ship uses available models, paint, and textures with simpler shapes where needed. Under **Preferences → Performance → Textured Ship renderer**, choose **CPU** if the experimental GPU view cannot draw your ship. Your renderer choice saves for all ships. If a GPU frame is still loading or unavailable, the wireframe and damage marks remain visible.
+To keep the bars and hide only the model, turn off **Ship display → Show ship schematic**. Use **Ship display → Rendering mode** to select **HD Wireframe**, **SD Wireframe**, **Outlines only**, **Textured Ship** or **Monochrome Ship**. Monochrome uses the healthy block color with depth shading. Both model views share a renderer preference. Wireframe displays block bounds, while Textured Ship uses available models, paint, and textures with simpler shapes where needed. Under **Preferences → Performance → Textured Ship renderer**, choose **CPU** if the experimental GPU view cannot draw your ship. Your renderer choice saves for all ships. If a GPU frame is still loading or unavailable, the wireframe and damage marks remain visible.
 
 Display preferences live in `display.txt` under the [Marigold data folder](#data-location). Saving retains the previous file as `.bak`. Marigold logs unreadable preferences and uses defaults at startup. View angle, spin, and marker page reset each launch.
 
@@ -89,25 +89,31 @@ Capture/clear/delete/recover and blueprint acceptance require a second identical
 
 Focusing on selected systems shows the others as faint outlines. **Ship > Systems and filters > Other systems opacity** adjusts their visibility. Set it to zero to hide them.
 
-**Arrange HUD** supports dragging, corner resizing, and typed percentages for position, size, background dimensions, and opacity. Enable **Scale background with ship** to link background size to **Ship scale**. **Preferences** contains the missing-block and fresh-damage pulse toggles. In **Save & share**, use **Save as my default**, **Save for this ship**, named layouts, or clipboard import/export. Loading a layout preserves language, automatic matching, and station settings. In Arrange HUD, **Apply layout** saves custom bars with the ship profile. Layout names support up to 40 letters, digits, spaces, hyphens, or underscores.
+**Arrange HUD** supports dragging, corner resizing, and typed percentages for position, size, background dimensions, and opacity. Enable **Scale background with ship** to link background size to **Ship scale**. **Preferences** contains the missing-block and fresh-damage pulse toggles. In **Save & share**, use **Save as my default**, **Save for this ship**, named layouts, or clipboard import/export. Loading a layout preserves language, automatic matching, and station settings. In Arrange HUD, **Apply layout** saves custom bars with the ship profile. Named layouts accept up to 40 letters, digits, spaces, periods, hyphens or underscores. Names made entirely of spaces and periods and Windows device names are reserved. Ship and version names still exclude periods.
 
 In **Ship display > State colors**, **Choose color visually...** opens a hue strip and a saturation/brightness square for the selected state. The swatches show the draft and original colors. **Set RGB** updates the picker from an exact six-digit value; **Use color** applies the selection, while Back/Cancel discards it. **Save display** keeps an applied color. The same picker is available under **Health bars > Bar colors**; applying an independent bar color disables outline matching.
 
-**Baselines → Saved versions** holds independent named copies and shows their source and date. Capture, import, or loading a baseline archives the previous reference when needed. Restoring a version with a different anchor opens a recovery preview before changing the active baseline. Each ship's version library supports up to 16 revisions and 250,000 blocks in total.
+**Baselines → Saved versions** holds independent named copies and shows their source and date. Capture, import, or loading a baseline archives the previous reference when needed. Restoring a version with a different anchor opens a recovery preview before changing the active baseline. Each ship can have up to 64 saved versions.
 
+**Baselines → Saved ships** holds up to 64 profiles. Search by name or sort by last use. Select one ship to load or rename it. To remove several, select them across pages, choose **Delete selected**, review the names and choose **Confirm delete**. Searching clears the selection. Deleting a profile detaches it from live ships.
+
+The main profile database and each ship’s version database each hold up to 250,000 saved blocks and 64 MiB.
 
 ## Health bars
 
 **Health bars** offers independent bars for Overall, Armor, Power, Thrusters, Utility, Cargo, Offensive, and Tools. They are off by default. Turn them on one at a time, choose which labels to show, and use **Arrange HUD** to position or resize them. Default, per-ship, and named layouts include system bar layouts. Older layouts keep their existing bars and leave newer bars off.
 
-Bars count baseline block states: healthy blue, damaged yellow, non-functional orange, missing/replaced expected blocks red, and unreadable gray. This is not summed integrity. New blocks are excluded; replacements retain the original system category. Tools includes welders, grinders, drills and ToolCore blocks; Utility covers categories without a dedicated bar. Filters/pagination and docked-grid context do not affect these controlled-grid totals. Preview baselines are labeled. No baseline or an empty system is shown as unavailable, never 100% healthy. Global Show/hide and normal HUD suppression also hide the bars.
+**Block states** counts baseline blocks by condition. Default colors are blue for healthy, yellow for damaged, orange for non-functional, red for missing or replaced and gray for unreadable. New blocks are excluded; replacements retain the original system category. Tools includes welders, grinders, drills and ToolCore blocks; Utility covers categories without a dedicated bar. Filters/pagination and docked-grid context do not affect these controlled-grid totals. Preview baselines are labeled. No baseline or an empty system is shown as unavailable, never 100% healthy. Global Show/hide and normal HUD suppression also hide the bars.
+
+Choose **Combined integrity** for a system or group to show the percentage of maximum integrity remaining. The calculation includes missing and replaced blocks at zero. Unknown readings show `?`. State colors still distinguish a functional damaged block from a non-functional one.
 
 **Health bars → Bar colors** changes the healthy segment color or links it to the healthy schematic outline. Other segments use the state colors. Select **Power** to give reactors, batteries, or solar panels their own sections. Unchecked sources stay in **Other**, so every expected power block still counts. Save the display to keep these settings.
 
 **Health bars > Custom bars** creates up to 16 bars for a named terminal block or an existing main-grid terminal group. Find selections by name; only currently present blocks matching the saved baseline become members. Damage and repairs update automatically: destroyed/replaced blocks stay red, and repaired blocks return healthy even if the terminal group disappears. Use **Update tracked blocks** only after adding/removing blocks in a terminal group and wanting this bar to follow the changed list. It requires confirmation and replaces the tracked list with the group's current matching baseline blocks; former members absent from that list stop counting.
 
-Custom-bar edits preview immediately and use **Save bar**, independently from Save display. Leaving the editor discards unsaved edits. Members, names and layouts belong to the ship and its saved baseline versions, not shared display presets/clipboard layouts. Recovery and changing the main cockpit preserve the coordinate alignment. A new capture/import starts new custom-bar selections, while the previous ones remain in the archived baseline.
+New single blocks use **Integrity**. New groups start with **Segmented integrity**. A group can have up to 512 segments. Below four pixels per member the display switches to a combined total until the bar is widened. Select **Individual integrity** for up to 32 members. In **Edit bar**, use **Move earlier** or **Move later** to order members and **HUD name** to label individual bars. **Arrange HUD** moves the whole stack. Width and height apply to each bar. Spacing is a percentage of screen height in both orientations.
 
+Custom-bar edits preview immediately and use **Save bar**, independently from Save display. Leaving the editor discards unsaved edits. Members, names and layouts belong to the ship and its saved baseline versions, not shared display presets/clipboard layouts. Recovery and changing the main cockpit preserve the coordinate alignment. A new capture/import starts new custom-bar selections, while the previous ones remain in the archived baseline.
 
 ## Version controls and remembered matching
 
@@ -117,10 +123,9 @@ Remembered recovery can accept partial repairs when its remnant and expected-lay
 
 Coarse wireframe detail may merge small gaps. Outer extents still follow the actual hull. Docked grid outlines have a 768-line hull budget per grid, and their damage markers retain the state colors.
 
-
 ## Data location
 
-Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a previous-version backup.
+Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.18.0](../README.md#install-a-local-package).
 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
 

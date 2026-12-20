@@ -19,8 +19,9 @@ Prepare named saves for approximately 1k, 10k and 50k baseline blocks. For each 
 
 ## Compare display settings
 
-- Keep view and scale fixed while comparing **HD Wireframe**, **SD Wireframe**, and **Outlines only**. For the 0.17.16 redraw change, stop rotation on a grid with missing blocks and run the same test with **Pulse missing blocks** on and off.
-- Compare **Textured Ship** with **CPU** and **GPU (experimental)** under **Preferences → Performance → Textured Ship renderer**. Match preview dimensions and compact or expanded layout. Check the renderer reported by `/mg stats` and record if the display stays on wireframe while a textured frame loads or cannot draw. Compare the first frame and rotation separately.
+- Keep view and scale fixed while comparing **HD Wireframe**, **SD Wireframe**, and **Outlines only**. To measure pulse redraws, stop rotation on a grid with missing blocks and run the same test with **Pulse missing blocks** on and off.
+- For a bars-only comparison, keep the schematic hidden. Use the same three damaged drives for Block states, Combined, Segmented and Individual integrity. Record group size, label visibility, bar width and the displayed mode. Narrow segmented bars may show a combined total. Repeat with 32 members to measure a full stack.
+- Compare **Textured Ship** and **Monochrome Ship** with **CPU** and **GPU (experimental)** under **Preferences → Performance → Textured Ship renderer**. Match preview dimensions and compact or expanded layout. Check the renderer reported by `/mg stats` and record if the display stays on wireframe while a textured frame loads or cannot draw. Compare the first frame and rotation separately.
 - Compare station mode on and off in the same static station with eligible connector-docked grids. Repeat with the HUD hidden if measuring the cost of tracking connections. Record the number of docked grids and whether they have active baselines.
 
 ## Read `/mg stats`

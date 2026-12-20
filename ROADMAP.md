@@ -1,17 +1,22 @@
 # Marigold roadmap
 
-**Published** · 0.17.16 for Pulsar Legacy and Interim on Windows and Proton. [PluginHub entry](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) · [Changelog](CHANGELOG.md)
+## Published
 
-## 0.17.16 release status
+[PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) lists **0.17.17** for Pulsar Legacy and Interim on Windows and Proton. [PR #413](https://github.com/StarCpt/PluginHub/pull/413) added Monochrome Ship. Native Linux Interim remains unsupported.
 
-| Work | Status |
-| --- | --- |
-| Station mode access and lifecycle | Earlier local station-mode checks passed. The station-visibility fixes passed 48 offline checks. Performance at a busy multiplayer dock remains unmeasured on this build. |
-| HUD performance fixes | Local checks passed for the HD Wireframe pulse and CPU/GPU renderer transitions. |
-| Pulsar Interim | The local Windows package passed in-game testing before the station-visibility fixes. |
-| PluginHub publication | Published November 18, 2026. The XML check and offline source compilation for both runtimes passed. Installation and in-game loading from the live listing remain unverified. [Merged PR](https://github.com/StarCpt/PluginHub/pull/362) |
+## In development
 
-The [release guide](docs/RELEASE.md) covers local source testing and publication. [Performance results](docs/PERFORMANCE-RESULTS.md) records in-game measurements from earlier builds.
+**0.17.18** expands saved ships and versions to 64 each and addresses group search, custom bar navigation and layout names containing periods.
+
+**0.18.0** includes those fixes and adds integrity bars, member names and ordering, and adjustable stacks in Arrange HUD. Both local packages build and the automated checks pass. In-game behavior on both launchers, loading from the exact source pin and installation from the listing still need separate verification.
+
+See the [changelog](CHANGELOG.md), [backup instructions](README.md#install-a-local-package) and [release guide](docs/RELEASE.md).
+
+## Reported display issues
+
+- Investigate why expanded ship scale appears to stop increasing around 34.66%.
+- Check solar panel flicker and rounded corner blocks that appear as boxes on the Eclipse.
+- Check the Armor wireframe override in Textured Ship when armor appears hidden.
 
 ## Ideas for later
 
