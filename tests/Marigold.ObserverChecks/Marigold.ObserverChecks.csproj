@@ -18,6 +18,7 @@
     <Compile Include="../../src/Marigold.Plugin/HealthBarSettings.cs" Link="HealthBarSettings.cs" />
     <Compile Include="../../src/Marigold.Plugin/CustomHealthBars.cs" Link="CustomHealthBars.cs" />
     <Compile Include="../../src/Marigold.Plugin/HudAppearance.cs" Link="HudAppearance.cs" />
+    <Compile Include="../../src/Marigold.Plugin/InspectionMap.cs" Link="InspectionMap.cs" />
     <Compile Include="../../src/Marigold.Plugin/HudLayoutGeometry.cs" Link="HudLayoutGeometry.cs" />
     <Compile Include="../../src/Marigold.Plugin/ColorPickerState.cs" Link="ColorPickerState.cs" />
     <Compile Include="../../src/Marigold.Plugin/KeyNames.cs" Link="KeyNames.cs" />

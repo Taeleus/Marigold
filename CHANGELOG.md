@@ -4,6 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.23.0 — Ship inspection (development)
+
+- Open Overview → Inspect blocks for an orthographic snapshot of your controlled ship against its baseline. Pick, isolate, highlight or track a block. Rotate, pan, zoom and step through X/Y/Z layers here only.
+- Views above 6,000 visible blocks prompt for a slice or zoom before drawing. Reopen to refresh damage.
+
 ## 0.22.0 — Conditional health bars (development)
 
 - Set visibility per bar, including each member in an individual stack. Choose damage, disabled or missing blocks, integrity thresholds, a five-second repair grace period or a combat timer. Arrange HUD keeps enabled bars visible.

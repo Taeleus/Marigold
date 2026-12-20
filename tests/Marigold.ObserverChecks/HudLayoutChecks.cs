@@ -169,7 +169,7 @@ internal static class HudLayoutChecks
             var middle = HudLayoutGeometry.Bar(screen, layout, false, count);
             Check(middle.Width > small.Width && middle.Width < left.Width, "Intermediate widths resize the row");
         }
-        Console.WriteLine("PASS: 98 HUD layout checks for background scaling, anchoring, stacks, drag and captions.");
+        Console.WriteLine("PASS: HUD layout checks for background scaling, anchoring, stacks, drag and captions.");
     }
 }
 
@@ -178,6 +178,11 @@ namespace VRageMath
     internal readonly struct Vector2
     {
         public readonly float X, Y;
+
+        public static Vector2 Zero => default;
+        public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.X + b.X, a.Y + b.Y);
+        public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.X - b.X, a.Y - b.Y);
+        public static Vector2 operator *(Vector2 a, float k) => new Vector2(a.X * k, a.Y * k);
 
         public Vector2(float x, float y)
         {
@@ -189,6 +194,7 @@ namespace VRageMath
     internal readonly struct RectangleF
     {
         public readonly float X, Y, Width, Height;
+        public float Right => X + Width;
         public float Bottom => Y + Height;
 
         public RectangleF(float x, float y, float width, float height)

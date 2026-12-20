@@ -11,7 +11,7 @@ namespace Marigold
         public string Name = "Custom bar";
         public string GroupName = "";
         // Transient, indexed by display slot. Never persisted or copied into a draft.
-        public double[] FaultUntil;
+        public double[] FaultUntil = null;
         public HealthBarLayout Layout = new HealthBarLayout
         {
             Enabled = true,

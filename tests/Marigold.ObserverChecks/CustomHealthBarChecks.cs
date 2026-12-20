@@ -168,6 +168,21 @@ internal static class CustomHealthBarChecks
 
     public static void Run()
     {
+        var map = new InspectionMap(new[] { Block(0), Block(1) }, new[] { Block(0) });
+        var viewport = new VRageMath.RectangleF(0, 0, 200, 200);
+        var middle = new VRageMath.Vector2(100, 100);
+        map.SetAxis(0);
+        map.Project(viewport);
+        Check(map.Visible[map.Pick(middle)].Health.State == 3, "Front missing block wins depth picking");
+        map.Slice = true;
+        map.Layer = 0;
+        map.Turns = 1;
+        map.Project(viewport);
+        Check(map.Visible.Count == 1 && map.Visible[map.Pick(middle)].Block.Position.X == 0,
+            "Slicing removes the front block from both drawing and picking");
+        map.Pan = new VRageMath.Vector2(300, 0);
+        map.Project(viewport);
+        Check(map.Pick(middle) == -1, "Off-screen blocks cannot be picked");
         var baseline = new BlockSample[6];
         for (int i = 0; i < baseline.Length; i++)
             baseline[i] = Block(i);

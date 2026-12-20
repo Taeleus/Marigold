@@ -33,6 +33,8 @@ namespace Marigold
                 CheckField("Show Marigold HUD", owner.controls.Visible, visible => Run(visible ? "show" : "hide"));
 
                 Heading("Inspect damage");
+                ActionRow("Inspect blocks", OpenInspection);
+                Note("Select a block or slice through a deck. This view uses a snapshot of your ship.");
                 string[] states = DisplayFilter.States.Split(' ');
                 var labels = Array.ConvertAll(states, state => state == "all" ? "All states"
                     : state == "faults" ? "Damage and missing" : state == "broken" ? "Non-functional"
