@@ -178,7 +178,9 @@ If Windows blocks a trusted downloaded package with error **0x80131515**, unbloc
 
 Profiles and settings live in **`<game user data>/Storage/Marigold`**. Normally this is **`%APPDATA%/SpaceEngineers/Storage/Marigold`**. A custom `-appdata` location has its own data. Back up this folder before upgrading or moving computers.
 
-Deleting a ship moves its saved versions and display settings into `deleted-ships/<profile ID>`. Restoring a profile database that contains that ID brings the files back without replacing newer copies. Keep the archive if you might need to restore a backup.
+Deleting a ship moves its saved versions and display settings into `deleted-ships/<profile ID>`. Restoring a profile database that contains that ID brings the files back without replacing newer copies. Marigold sets no age or size limit on this archive, so it can grow over time.
+
+**To free disk space**, close the game and back up the entire Marigold folder. Remove only the folders inside `deleted-ships` whose layouts and saved versions you no longer need. If you’re unsure which ID belongs to a ship, keep it. Restoring `profiles.bin` alone cannot bring back files you removed.
 
 ## Help and feedback
 
