@@ -135,11 +135,16 @@ namespace Marigold
                 Note("Shortcuts save immediately. Escape cancels key recording. The game still receives bound keys, so choose combinations that suit your controls.");
             }
 
-            private void ChangeCombat(int seconds, bool alerts, bool? useLayout = null)
+            private bool showCombatTriggers;
+
+            private void ChangeCombat(int seconds, bool alerts, bool? useLayout = null,
+                bool? expand = null, CombatTrigger? triggers = null)
             {
                 try
                 {
-                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts, useLayout);
+                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts, useLayout, expand, triggers);
+                    if (useLayout.HasValue || expand.HasValue || triggers.HasValue)
+                        RecreateControls(false);
                     if (!alerts)
                         foreach (string name in ShipHealth.Names)
                             owner.alerts.Remove(name);
@@ -166,7 +171,13 @@ namespace Marigold
                 else
                     Note(StationModeRequirement);
 
-                Heading("Combat");
+                Heading("Combat HUD");
+                var settings = owner.controls;
+                CheckField("Expand schematic during combat", settings.ExpandInCombat,
+                    value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, expand: value));
+                CheckField("Use combat layout", settings.UseCombatLayout && owner.combatLayout != null,
+                    value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, useLayout: value))
+                    .Enabled = owner.combatLayout != null;
                 ActionControl("Save current HUD as combat layout", () =>
                 {
                     if (confirm != "combat-layout")
@@ -180,19 +191,44 @@ namespace Marigold
                     RecreateControls(false);
                     Status(T("Combat layout saved. Enable it here, then return to your normal HUD."));
                 });
-                if (owner.combatLayout != null)
+                if (owner.combatLayout == null)
+                    Note("Save a combat layout to enable switching. Leave both options off to keep your usual HUD.");
+                if (settings.ExpandInCombat || (settings.UseCombatLayout && owner.combatLayout != null)
+                    || owner.HasCombatBars())
                 {
-                    CheckField("Use combat layout on damage", owner.controls.UseCombatLayout,
-                        value => ChangeCombat(owner.controls.CombatSeconds, owner.controls.CriticalAlerts, value));
-                    Note("Replaces expansion with saved ship placement and system bars. Off uses 30 seconds. Custom bars stay with the ship.");
+                    int[] durations = { 15, 30, 60, 120 };
+                    ChoiceField("Return to normal after", new[] { "15 s", "30 s", "60 s", "120 s" },
+                        Array.IndexOf(durations, settings.CombatSeconds), index =>
+                        ChangeCombat(durations[index], settings.CriticalAlerts));
+                    ActionControl(showCombatTriggers ? "Hide advanced triggers" : "Advanced triggers", () =>
+                    {
+                        showCombatTriggers = !showCombatTriggers;
+                        RecreateControls(false);
+                    });
+                    bool hasFocus = CombatMonitor.HasTargetQuery(owner.weaponDefinitions.WeaponApi);
+                    if (showCombatTriggers)
+                    {
+                        void Trigger(string label, CombatTrigger flag)
+                        {
+                            CheckField(label, (settings.CombatTriggers & flag) != 0, enabled =>
+                                ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts,
+                                    triggers: enabled ? settings.CombatTriggers | flag : settings.CombatTriggers & ~flag));
+                        }
+                        if (hasFocus)
+                        {
+                            Trigger("WeaponCore target lock", CombatTrigger.Target);
+                            Note("A shared target keeps combat active until the lock is released.");
+                        }
+                        Trigger("Weapons firing", CombatTrigger.Weapons);
+                        Trigger("Automatic turret fire", CombatTrigger.Turrets);
+                        Trigger("Taking damage", CombatTrigger.Damage);
+                        Note("The timer restarts with each selected trigger. Combat-only bars use the same timer.");
+                    }
+                    if ((settings.CombatTriggers & (hasFocus ? CombatTrigger.All : ~CombatTrigger.Target)) == 0)
+                        Note("No active triggers. Choose one under Advanced triggers.");
                 }
-                int[] durations = { 0, 15, 30, 60 };
-                ChoiceField("Expand on damage", new[] { "Off", "15 s", "30 s", "60 s" },
-                    Array.IndexOf(durations, owner.controls.CombatSeconds), index =>
-                    ChangeCombat(durations[index], owner.controls.CriticalAlerts));
                 CheckField("Warn when a system falls below 25%", owner.controls.CriticalAlerts, enabled =>
                     ChangeCombat(owner.controls.CombatSeconds, enabled));
-                Note("Each hit restarts the timer. Your saved layout stays unchanged.");
                 Heading("Language");
                 ChoiceField("Interface language", new[] { "English", "Español" },
                     owner.controls.Language == "es" ? 1 : 0, i =>

@@ -9,7 +9,7 @@ using VRage.Utils;
 namespace Marigold
 {
     // All API calls run on the game update thread. The optional WeaponCore handshake
-    // is local mod messaging, and only its read-only definition query is consumed.
+    // uses local mod messaging. Combat monitoring reads focus and listens for firing events.
     internal sealed class OffensiveDefinitions : IDisposable
     {
         private const long Channel = 67549756549;
@@ -18,6 +18,8 @@ namespace Marigold
         private readonly HashSet<string> vanilla = new HashSet<string>(StringComparer.Ordinal);
         private IMyUtilities utilities;
         private volatile Action<ICollection<MyDefinitionId>> getWeapons;
+        private volatile IReadOnlyDictionary<string, Delegate> weaponApi;
+        public IReadOnlyDictionary<string, Delegate> WeaponApi => weaponApi;
         private bool loaded, loggedFailure;
         private int ticks;
 
@@ -119,7 +121,10 @@ namespace Marigold
             var endpoints = message as IReadOnlyDictionary<string, Delegate>;
             Delegate query;
             if (endpoints != null && endpoints.TryGetValue("GetCoreWeapons", out query))
+            {
                 getWeapons = query as Action<ICollection<MyDefinitionId>>;
+                weaponApi = endpoints;
+            }
         }
 
         public void Dispose()
@@ -133,6 +138,7 @@ namespace Marigold
             getTools = null;
             DisplayFilter.SetToolSubtypes(new string[0]);
             utilities = null;
+            weaponApi = null;
             getWeapons = null;
             loaded = false;
             ticks = 0;

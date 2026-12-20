@@ -27,6 +27,37 @@ namespace Marigold
         private Point3[] points = new Point3[0];
         private readonly IntegrityAlerts alerts = new IntegrityAlerts();
 
+        private readonly OffensiveDefinitions weaponDefinitions;
+        private readonly CombatMonitor combatMonitor = new CombatMonitor();
+        private readonly CombatActivity combatActivity = new CombatActivity();
+
+        public SchematicOverlay(OffensiveDefinitions definitions)
+        {
+            weaponDefinitions = definitions;
+        }
+
+        private bool HasCombatBars()
+        {
+            foreach (var bar in controls.HealthBars.Bars)
+                if (bar.Enabled && bar.Visibility == BarVisibility.Combat) return true;
+            foreach (var view in customBarViews)
+                if (view.Bar.Layout.Enabled && view.Bar.Layout.Visibility == BarVisibility.Combat) return true;
+            return false;
+        }
+
+        private void UpdateCombat(double now, bool visible)
+        {
+            var triggers = controls.CombatTriggers & ~CombatTrigger.Damage;
+            if (!visible || triggers == CombatTrigger.None || previewBlocks != null || recoveryPreview != null
+                || !(controls.ExpandInCombat || (controls.UseCombatLayout && combatLayout != null) || HasCombatBars()))
+            {
+                combatMonitor.Stop();
+                combatActivity.Reset();
+                return;
+            }
+            combatActivity.Observe(now, combatMonitor.Sample(grid, weaponDefinitions.WeaponApi, triggers, now));
+        }
+
         private void ObserveAlerts(BlockSample[] reference)
         {
             if (reference == null || !health.HasBaseline)
@@ -925,6 +956,8 @@ namespace Marigold
             ReleaseTexturedShip();
             schematicBounds = null;
             mainHullLines = 0;
+            combatMonitor.Stop();
+            combatActivity.Reset();
             observation?.Dispose();
             observation = null;
             observationRevision = -1;
@@ -1103,6 +1136,7 @@ namespace Marigold
                 cockpitBackward = new Point3(orientation.Backward.X, orientation.Backward.Y, orientation.Backward.Z);
                 double now = clock.Elapsed.TotalSeconds, elapsed = Math.Min(0.1, now - lastTime);
                 lastTime = now;
+                UpdateCombat(now, updateHud);
                 if (!updateHud)
                     return;
                 if (controls.Spin && !(panel?.RecoveryFocus ?? false))
@@ -1336,8 +1370,7 @@ namespace Marigold
                 bool editingPanel = layout == null && panel != null && !panel.PreviewingHud;
                 bool recoveryFocus = editingPanel && panel.RecoveryFocus;
                 var view = recoveryFocus ? panel.RecoveryView : controls;
-                bool expanded = layout?.Expanded ?? flightOverride?.Expanded ?? (controls.Expanded ||
-                    (controls.CombatSeconds > 0 && InCombat && !recoveryFocus && !healthPreview));
+                bool expanded = layout?.Expanded ?? controls.ExpandedForFlight(InCombat && !recoveryFocus && !healthPreview);
                 if ((layout?.ShipVisible ?? flightOverride?.SchematicVisible ?? controls.SchematicVisible) || recoveryFocus)
                 {
                     var appearance = DrawingAppearance;

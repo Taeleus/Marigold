@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Both launchers support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-**Check your version in `/mg ui`.** This guide covers the **0.29.6 release candidate** in [draft PR #522](https://github.com/StarCpt/PluginHub/pull/522). [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as interactive inspection, combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
+**Check your version in `/mg ui`.** This guide covers **0.29.7 on dev**. The **0.29.6 release candidate** remains in [draft PR #522](https://github.com/StarCpt/PluginHub/pull/522). [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as interactive inspection, combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
 
 ## Get started
 
@@ -84,9 +84,11 @@ Open **Overview → Inspect blocks** with a baseline loaded. The snapshot shows 
 
 ### Combat layouts and alerts
 
-Under **Settings → Combat**, optionally expand the schematic for 15, 30 or 60 seconds after a new hit. Each hit restarts the timer. With expansion off, combat bars use 30 seconds. Optional system warnings trigger when integrity drops below 25%. For custom bars, set **Warn below total integrity** to 25%, 50% or 75%. Warnings that arrive during the five-second cooldown appear together when it ends. Repairs cancel pending warnings. If a block’s integrity is unreadable, threshold bars stay visible and warnings wait until the group is definitely below the threshold.
+In **Settings → Combat HUD**, leave both options off to keep your usual HUD. Enable **Expand schematic during combat**, **Use combat layout**, or both. Switching layouts alone keeps your current compact or expanded view.
 
-To switch layouts automatically, save your normal layout first. Arrange and apply the HUD you want during combat. In Settings, confirm **Save current HUD as combat layout** and enable **Use combat layout on damage**. Reload your normal layout. Combat temporarily changes the ship display and system bars. Your custom bars, renderer and filters stay in place. Opening the panel shows your normal layout.
+On 0.29.7, new setups respond to a shared WeaponCore target lock, weapons fire or a new hit. Automatic turret fire is off by default. **Advanced triggers** lets you choose which events count. Combat-only bars use the same timer even if both HUD options are off. [Set up a combat layout](docs/COMMANDS.md#combat-layouts-and-alerts).
+
+Optional system warnings trigger when integrity drops below 25%. For custom bars, set **Warn below total integrity** to 25%, 50% or 75%. Warnings that arrive during the five-second cooldown appear together when it ends. Repairs cancel pending warnings. If a block’s integrity is unreadable, threshold bars stay visible and warnings wait until the group is definitely below the threshold.
 
 ### System bars
 

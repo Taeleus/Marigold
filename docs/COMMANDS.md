@@ -96,9 +96,20 @@ Choose **Axis** to change the viewing direction and **Rotate** for a quarter tur
 
 ## Combat layouts and alerts
 
-Save your normal layout first. Arrange and apply the combat HUD, then go to **Settings → Combat**. Confirm **Save current HUD as combat layout**, enable **Use combat layout on damage** and reload the normal layout from **Save & share**.
+On **0.29.7**, open **Settings → Combat HUD**. Leave both boxes unchecked for a fixed HUD. **Expand schematic during combat** works on its own. To switch layouts without changing your compact or expanded view, enable only **Use combat layout**.
 
-A new hit activates the combat layout for the **Expand on damage** duration, or 30 seconds if expansion is off. Further hits restart the timer. The saved layout replaces automatic expansion. Custom bars, filters and the rendering mode stay with the active ship. Opening the panel shows the normal layout.
+1. Save your normal layout, then arrange and apply the HUD you want in combat.
+2. Confirm **Save current HUD as combat layout** and enable **Use combat layout**.
+3. Reload your normal layout from **Save & share**. Combat temporarily changes ship placement and system bars. Custom bars, filters and rendering mode stay with the active ship. Opening the panel shows the normal layout.
+
+With either option or an **In combat** bar enabled, choose **Return to normal after** (15, 30, 60 or 120 seconds). The timer restarts with each trigger. Under **Advanced triggers**, choose any combination.
+
+- **WeaponCore target lock** appears when supported. A crewmate’s shared lock also counts. The countdown starts when the lock ends.
+- **Weapons firing** watches fixed guns and directly controlled turrets on the grid you are piloting. Scripted fixed guns can also count.
+- **Automatic turret fire** is off by default. Enable it to include turrets the game reports as unattended.
+- **Taking damage** reacts to a new hit. Earlier automatic expansion or layout setups keep this as their only trigger until you change it.
+
+In **0.29.6**, new hits trigger **Use combat layout on damage**, which takes priority over **Expand on damage**.
 
 Enable **Warn when a system falls below 25%** for system alerts. For a custom bar, open **Edit bar → Warn below total integrity** and select Off, 25%, 50% or 75%. This checks the whole group even when each member has its own bar. Alerts share a five-second cooldown.
 

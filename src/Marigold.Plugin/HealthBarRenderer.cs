@@ -49,8 +49,7 @@ namespace Marigold
         }
 
         private readonly double[] faultUntil = new double[ShipHealth.Names.Length];
-        private bool InCombat => clock.Elapsed.TotalSeconds - damagePulse.LastHit
-            < (controls.CombatSeconds > 0 ? controls.CombatSeconds : 30);
+        private bool InCombat => combatActivity.Active(controls, clock.Elapsed.TotalSeconds, damagePulse.LastHit);
 
         private bool ShowBar(HealthBarLayout layout, bool fault, bool disabled, double fraction, ref double until, bool unreadable)
         {

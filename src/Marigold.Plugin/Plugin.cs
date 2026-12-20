@@ -16,7 +16,7 @@ namespace Marigold
 {
     public sealed class Plugin : IPlugin
     {
-        internal const string Version = "0.29.6";
+        internal const string Version = "0.29.7";
 
         private readonly OffensiveDefinitions offensiveDefinitions = new OffensiveDefinitions();
         private MySession session;
@@ -34,7 +34,7 @@ namespace Marigold
             MySession.OnUnloading += OnUnloading;
             try
             {
-                schematic = new SchematicOverlay();
+                schematic = new SchematicOverlay(offensiveDefinitions);
                 schematic.Init();
             }
             catch (Exception exception)

@@ -117,6 +117,7 @@ internal static class Program
         MonochromeChecks.Run();
         ColorPickerChecks.Run();
         OffensiveChecks.Run();
+        CombatChecks.Run();
         ReferenceLifecycleChecks.Run();
     }
 }
@@ -134,6 +135,7 @@ namespace Marigold
 {
     internal sealed class SchematicOverlay : IDisposable
     {
+        public SchematicOverlay(OffensiveDefinitions definitions) { }
         public static SchematicOverlay Last;
         public MyCubeGrid Grid;
         public bool CommandsBound, ThrowOnUpdate, Disposed;
@@ -189,8 +191,6 @@ namespace Sandbox.Game.Entities
     {
         public string DisplayName;
         public int BlocksCount;
-        public bool Closed;
-        public bool MarkedForClose;
     }
 }
 

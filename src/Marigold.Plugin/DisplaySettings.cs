@@ -166,26 +166,48 @@ namespace Marigold
 
         private static string CombatPath(string path) => Path.Combine(Path.GetDirectoryName(path), "combat.txt");
 
-        public static void LoadCombat(string path, SchematicControls controls)
+        public static void LoadCombat(string path, SchematicControls controls, SchematicControls savedLayout = null)
         {
             string file = CombatPath(path);
-            if (!File.Exists(file) || new FileInfo(file).Length > 32) return;
-            var parts = File.ReadAllText(file).Split(',');
-            if ((parts.Length != 2 && parts.Length != 3) || !int.TryParse(parts[0], out int seconds)
-                || !bool.TryParse(parts[1], out bool alerts) || !ValidDuration(seconds)) return;
-            controls.UseCombatLayout = parts.Length == 3 && parts[2] == "True";
+            if (!File.Exists(file) || new FileInfo(file).Length > 64) return;
+            var parts = File.ReadAllText(file).Trim().Split(',');
+            bool layout = false;
+            if ((parts.Length != 2 && parts.Length != 3 && parts.Length != 5)
+                || !int.TryParse(parts[0], out int seconds) || !bool.TryParse(parts[1], out bool alerts)
+                || (parts.Length >= 3 && !bool.TryParse(parts[2], out layout))) return;
+
+            // Older files used zero for no expansion and the saved layout took priority.
+            bool expand = layout ? savedLayout?.Expanded == true : seconds > 0;
+            var triggers = (layout || expand) ? CombatTrigger.Damage : CombatTrigger.Default;
+            if (parts.Length == 5)
+            {
+                if (!bool.TryParse(parts[3], out expand) || !int.TryParse(parts[4], out int mask)
+                    || (mask & ~(int)CombatTrigger.All) != 0) return;
+                triggers = (CombatTrigger)mask;
+            }
+            else if (seconds == 0) seconds = 30;
+            if (!ValidDuration(seconds)) return;
+            controls.ExpandInCombat = expand;
+            controls.UseCombatLayout = layout;
             controls.CombatSeconds = seconds;
+            controls.CombatTriggers = triggers;
             controls.CriticalAlerts = alerts;
         }
 
-        private static bool ValidDuration(int seconds) => seconds == 0 || seconds == 15 || seconds == 30 || seconds == 60;
+        private static bool ValidDuration(int seconds) => seconds == 15 || seconds == 30 || seconds == 60 || seconds == 120;
 
-        public static void SaveCombat(string path, SchematicControls controls, int seconds, bool alerts, bool? useLayout = null)
+        public static void SaveCombat(string path, SchematicControls controls, int seconds, bool alerts,
+            bool? useLayout = null, bool? expand = null, CombatTrigger? triggers = null)
         {
             if (!ValidDuration(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
             bool enabled = useLayout ?? controls.UseCombatLayout;
-            SaveText(CombatPath(path), seconds + "," + alerts + "," + enabled);
+            bool enlarge = expand ?? controls.ExpandInCombat;
+            var mask = triggers ?? controls.CombatTriggers;
+            if ((mask & ~CombatTrigger.All) != 0) throw new ArgumentOutOfRangeException(nameof(triggers));
+            SaveText(CombatPath(path), seconds + "," + alerts + "," + enabled + "," + enlarge + "," + (int)mask);
             controls.UseCombatLayout = enabled;
+            controls.ExpandInCombat = enlarge;
+            controls.CombatTriggers = mask;
             controls.CombatSeconds = seconds;
             controls.CriticalAlerts = alerts;
         }
@@ -251,8 +273,8 @@ namespace Marigold
             Read("Textured Ship renderer", () => LoadTexturedShipRenderer(path, controls));
             Read("GPU preview rate", () => controls.GpuPreviewHz = LoadGpuRate(path));
             Read("GPU wireframe", () => controls.GpuWireframe = LoadGpuWireframe(path));
-            Read("Combat settings", () => LoadCombat(path, controls));
             Read("Combat layout", () => layout = LoadCombatLayout(path));
+            Read("Combat settings", () => LoadCombat(path, controls, layout));
             return layout;
         }
 

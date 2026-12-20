@@ -9,7 +9,7 @@ namespace Marigold
                 ChoiceField("Show when", new[] { "Always", "Damaged or missing", "Non-functional or missing",
                     "Below 75%", "Below 50%", "Below 25%", "Until 5 s after repair", "In combat" },
                     (int)layout.Visibility, index => layout.Visibility = (BarVisibility)index);
-                Note("Combat follows the expansion timer or lasts 30 seconds if expansion is off. Arrange HUD shows enabled bars.");
+                Note("Combat-only bars use the triggers and timer in Settings. Arrange HUD shows enabled bars.");
             }
 
             private void HealthBars()

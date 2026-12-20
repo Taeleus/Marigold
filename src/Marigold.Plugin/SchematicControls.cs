@@ -3,6 +3,47 @@ using System.Globalization;
 
 namespace Marigold
 {
+    [Flags]
+    internal enum CombatTrigger
+    {
+        None = 0,
+        Damage = 1,
+        Target = 2,
+        Weapons = 4,
+        Turrets = 8,
+        Default = Damage | Target | Weapons,
+        All = Default | Turrets
+    }
+
+    internal sealed class CombatActivity
+    {
+        private double lastTarget, lastWeapons, lastTurrets;
+
+        public CombatActivity() => Reset();
+
+        public void Reset()
+        {
+            lastTarget = lastWeapons = lastTurrets = double.NegativeInfinity;
+        }
+
+        public void Observe(double now, CombatTrigger active)
+        {
+            if ((active & CombatTrigger.Target) != 0) lastTarget = now;
+            if ((active & CombatTrigger.Weapons) != 0) lastWeapons = now;
+            if ((active & CombatTrigger.Turrets) != 0) lastTurrets = now;
+        }
+
+        public bool Active(SchematicControls settings, double now, double lastDamage)
+        {
+            var enabled = settings.CombatTriggers;
+            double cutoff = now - settings.CombatSeconds;
+            return ((enabled & CombatTrigger.Damage) != 0 && lastDamage > cutoff)
+                || ((enabled & CombatTrigger.Target) != 0 && lastTarget > cutoff)
+                || ((enabled & CombatTrigger.Weapons) != 0 && lastWeapons > cutoff)
+                || ((enabled & CombatTrigger.Turrets) != 0 && lastTurrets > cutoff);
+        }
+    }
+
     internal sealed class SchematicControls
     {
         public bool Visible = true, SchematicVisible = true, Spin = true;
@@ -47,7 +88,11 @@ namespace Marigold
         public bool Expanded;
         public bool Station = false, AutoAssociate = true;
         public bool UseGpuTexturedShip = true;
-        public int CombatSeconds;
+        public int CombatSeconds = 30;
+        public CombatTrigger CombatTriggers = CombatTrigger.Default;
+        public bool ExpandInCombat;
+
+        public bool ExpandedForFlight(bool combat) => Expanded || (ExpandInCombat && combat);
         public bool UseCombatLayout;
         public bool CriticalAlerts;
         public bool GpuWireframe;

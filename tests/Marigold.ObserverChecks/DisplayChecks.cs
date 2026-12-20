@@ -373,6 +373,23 @@ internal static class DisplayChecks
         var restarted = new SchematicControls();
         DisplaySettings.LoadCombat(defaultsPath, restarted);
         Check(restarted.CombatSeconds == 60 && restarted.CriticalAlerts && restarted.UseCombatLayout, "Combat preferences survive restart");
+        string preference = Path.Combine(Path.GetDirectoryName(defaultsPath), "combat.txt");
+        File.WriteAllText(preference, "0,True");
+        DisplaySettings.LoadCombat(defaultsPath, restarted);
+        Check(!restarted.ExpandInCombat && !restarted.UseCombatLayout && restarted.CombatSeconds == 30,
+            "Old disabled layout stays disabled");
+        File.WriteAllText(preference, "60,False,True");
+        DisplaySettings.LoadCombat(defaultsPath, restarted, alternate);
+        Check(restarted.ExpandInCombat && restarted.UseCombatLayout && restarted.CombatTriggers == CombatTrigger.Damage,
+            "Old saved expanded layout retains damage-only activation");
+        DisplaySettings.SaveCombat(defaultsPath, restarted, 120, false, true, false, CombatTrigger.Weapons);
+        restarted = new SchematicControls();
+        DisplaySettings.LoadCombat(defaultsPath, restarted, alternate);
+        Check(restarted.UseCombatLayout && !restarted.ExpandedForFlight(true) && restarted.CombatSeconds == 120
+            && restarted.CombatTriggers == CombatTrigger.Weapons, "Switching layouts need not expand the schematic");
+        File.WriteAllText(preference, "15,True,False,True,16");
+        DisplaySettings.LoadCombat(defaultsPath, restarted);
+        Check(restarted.CombatSeconds == 120 && restarted.UseCombatLayout, "Reject unknown flags without partial changes");
         Check(!DisplaySettings.LoadGpuWireframe(defaultsPath), "GPU wireframe is opt-in");
         DisplaySettings.SaveGpuWireframe(defaultsPath, true);
         restarted.GpuWireframe = DisplaySettings.LoadGpuWireframe(defaultsPath);
