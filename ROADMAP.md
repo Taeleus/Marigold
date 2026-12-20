@@ -12,6 +12,36 @@
 
 See the [changelog](CHANGELOG.md), [backup instructions](README.md#install-a-local-package) and [release guide](docs/RELEASE.md).
 
+## Feature freeze and next releases
+
+**0.18.0** is frozen on dev at d3d96ba for [PluginHub #522](https://github.com/StarCpt/PluginHub/pull/522). Keep stabilization separate from the feature-complete branch. The sequence below is a plan, not a list of shipped features.
+
+### 0.19 — Find and manage layouts
+
+Organize the panel around Overview, Display, Health bars, Ships and Settings. Keep everyday actions visible and put specialist controls in context. Add first-use capture, blueprint import, dismissal and contextual help. Manage named layouts separately from active, default and per-ship settings. Support confirmed deletion (#7), duplication, rename, preview, file exchange, starter presets and opt-in group matching. Protect older profile files before format upgrades.
+
+### 0.20 — Arrange HUD
+
+Use one draft and one undo history for numeric edits, dragging and resizing. Add redo, element locking, optional grid snapping, alignment guides, multi-select, matching sizes and spacing, appearance copying, duplication and right-click properties. Keep Cancel reversible and Apply separate from saving.
+
+### 0.21 — Rendering and feedback
+
+Investigate the display issues below. Improve edge quality, prioritize recognizable models, offer GPU refresh controls and evaluate GPU wireframe. Use damage transitions for new hits, fading losses and repairs. Keep permanent state colors legible. Measure costs on large grids before changing budgets.
+
+### 0.22 — Combat controls
+
+Use the same damage transitions for optional per-bar visibility, integrity thresholds, disabled systems, seated-only display and healthy delays. Add opt-in cruise and combat layouts with a quiet period, plus rate-limited critical system alerts. Keep transient overrides out of saved layouts.
+
+### 0.23 — Interactive inspection
+
+Rotate, pan and pick blocks from the current permitted snapshot. Show integrity, condition, function, system and group. Offer isolate, highlight and create tracked bar. Cross-sections belong **only inside inspection**. Share the picking and clipping model for X/Y/Z depth, deck isolation and an optional hull silhouette. Discard inspection state on exit or grid change.
+
+### 1.0 — Reliability and onboarding
+
+Add sanitized diagnostics, automated upgrade fixtures and dual-runtime release checks. Profile allocations, full-grid comparisons and GPU recovery during sustained damage and on grids near 50,000 blocks. Split large files at tested boundaries. Verify translations, installation, reconnect and first capture on both launchers before release.
+
+Build both runtimes at every version checkpoint and publish each checkpoint to feature-complete. Track partial work in the changelog. In-game validation stays distinct from compiler and offline checks.
+
 ## Reported display issues
 
 - Investigate why expanded ship scale appears to stop increasing around 34.66%.
