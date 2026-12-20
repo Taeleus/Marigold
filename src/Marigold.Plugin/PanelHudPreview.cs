@@ -55,10 +55,13 @@ namespace Marigold
             {
                 private readonly Panel editor;
 
-                public HudPreviewScreen(Panel editor)
+                private readonly HudLayoutDraft placement;
+
+                public HudPreviewScreen(Panel editor, HudLayoutDraft placement = null)
                     : base(new Vector2(.5f, .5f), null, new Vector2(1, 1))
                 {
                     this.editor = editor;
+                    this.placement = placement;
                     CanHideOthers = true;
                     EnabledBackgroundFade = false;
                     RecreateControls(true);
@@ -80,7 +83,10 @@ namespace Marigold
 
                 public override bool Draw()
                 {
-                    editor.owner.DrawSafely();
+                    if (placement == null)
+                        editor.owner.DrawSafely();
+                    else
+                        editor.owner.DrawHudLayout(placement);
                     return base.Draw();
                 }
             }

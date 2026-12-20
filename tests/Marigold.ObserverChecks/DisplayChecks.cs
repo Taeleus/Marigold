@@ -26,6 +26,17 @@ internal static class DisplayChecks
             DisplaySettings.Load(DisplaySettings.NamedLayoutPath(folder, name), loaded);
             Check(loaded.Zoom == (name == "Flight1" ? 1 : 2), "Independent saved layout " + name);
         }
+        DisplaySettings.ChangeNamedLayout(folder, "Flight.1", "Copy", true);
+        DisplaySettings.ChangeNamedLayout(folder, "Copy", "Backup", false);
+        bool collision = false;
+        try { DisplaySettings.ChangeNamedLayout(folder, "Backup", "Flight1", false); }
+        catch (InvalidOperationException) { collision = true; }
+        Check(collision, "Rename cannot overwrite a layout");
+        DisplaySettings.DeleteNamedLayout(folder, "Flight.1");
+        var copy = new SchematicControls();
+        DisplaySettings.Load(DisplaySettings.NamedLayoutPath(folder, "Backup"), copy);
+        Check(copy.Zoom == 2 && DisplaySettings.SavedLayoutNames(folder).Length == 2,
+            "Delete affects only the selected layout and duplicate retains original settings");
         foreach (string invalid in new[] { ".", "..", "../Flight", @"..\Flight", "NUL.1", new string('A', 41) })
         {
             bool rejected = false;

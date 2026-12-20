@@ -4,6 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.19.0 — Layout library (development)
+
+- Find capture and import on Overview. Use the five main pages or open Save & share directly.
+- Preview placement, rename, duplicate or confirm deletion of a named layout without changing your current display.
+
 ## 0.18.0 — Integrity bars (development)
 
 - New custom groups start with one integrity segment per block. Single blocks start with a percentage. Existing bars keep their display type.

@@ -6,6 +6,8 @@ namespace Marigold
     {
         private sealed partial class Panel
         {
+            private bool dismissedCaptureHint;
+
             private void Display()
             {
                 if (owner.grid == null)
@@ -13,7 +15,21 @@ namespace Marigold
                     Intro("Sit in a cockpit to inspect a ship. You can still change display preferences here.");
                 }
                 else
+                {
                     Intro(owner.grid.DisplayName);
+                    if (owner.references.TryGetValue(owner.grid, out var binding))
+                        TextRow(T("Current baseline: ") + owner.profileStore.Find(binding.ProfileId)?.Name);
+                    else if (!dismissedCaptureHint)
+                    {
+                        Note("No baseline selected. Capture this ship or import a blueprint to get started.");
+                        ActionRow("Capture this ship", CaptureBaseline, "Import blueprint", () => Switch(2));
+                        ActionRow("Saved ships", () => Switch(10), "Dismiss", () =>
+                        {
+                            dismissedCaptureHint = true;
+                            RecreateControls(false);
+                        });
+                    }
+                }
                 CheckField("Show Marigold HUD", owner.controls.Visible, visible => Run(visible ? "show" : "hide"));
 
                 Heading("Inspect damage");

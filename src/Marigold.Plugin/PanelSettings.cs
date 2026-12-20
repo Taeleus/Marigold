@@ -247,6 +247,21 @@ namespace Marigold
 
             private void NamedLayouts()
             {
+                if (confirm == "delete-layout" && selectedNamedLayout != null)
+                {
+                    string target = selectedNamedLayout;
+                    Heading(string.Format(T("Delete layout {0}?"), target));
+                    Note("Your current HUD, default and ship layouts will stay unchanged.");
+                    ActionRow("Delete layout", () =>
+                    {
+                        DisplaySettings.DeleteNamedLayout(owner.DataRoot, target);
+                        selectedNamedLayout = null;
+                        confirm = null;
+                        RecreateControls(false);
+                        Status(T("Layout deleted."));
+                    }, "Cancel", () => { confirm = null; RecreateControls(false); });
+                    return;
+                }
                 Intro("Keep layouts you can load on any ship. Custom bar positions stay with their ship.");
                 Heading("Save a named copy");
                 var name = TextField("Layout name", "", 40);
@@ -259,7 +274,7 @@ namespace Marigold
                 });
                 Note("Saving with an existing name replaces that copy.");
 
-                Heading("Load a named layout");
+                Heading("Manage saved layouts");
                 string[] layouts;
                 try
                 {
@@ -278,13 +293,39 @@ namespace Marigold
 
                 int selected = Array.FindIndex(layouts, layout =>
                     string.Equals(layout, selectedNamedLayout, StringComparison.OrdinalIgnoreCase));
-                var list = ChoiceField("Saved layout", layouts, selected,
+                var list = ChoiceField("Saved layout", layouts, Math.Max(0, selected),
                     i => selectedNamedLayout = layouts[i], translateItems: false);
                 ActionRow("Load selected layout", () =>
                 {
                     string message = owner.DisplayProfileAction("preset-load", layouts[(int)list.GetSelectedKey()]);
                     RecreateControls(false);
                     Status(message);
+                }, "Preview placement", () =>
+                {
+                    var saved = new SchematicControls();
+                    string source = layouts[(int)list.GetSelectedKey()];
+                    DisplaySettings.Load(DisplaySettings.NamedLayoutPath(owner.DataRoot, source), saved);
+                    var draft = owner.CaptureHudLayout();
+                    draft.Appearance = saved.Appearance;
+                    draft.Bars = saved.HealthBars;
+                    draft.ShipVisible = saved.SchematicVisible;
+                    OpenHudChild(new HudPreviewScreen(this, draft));
+                });
+                Note("Use Layout name above for a new name or a duplicate.");
+                Action<bool> change = duplicate =>
+                {
+                    string source = layouts[(int)list.GetSelectedKey()];
+                    DisplaySettings.ChangeNamedLayout(owner.DataRoot, source, name.Text, duplicate);
+                    selectedNamedLayout = name.Text.Trim();
+                    RecreateControls(false);
+                    Status(T(duplicate ? "Layout duplicated." : "Layout renamed."));
+                };
+                ActionRow("Rename", () => change(false), "Duplicate", () => change(true));
+                ActionRow("Delete layout", () =>
+                {
+                    selectedNamedLayout = layouts[(int)list.GetSelectedKey()];
+                    confirm = "delete-layout";
+                    RecreateControls(false);
                 });
                 Note("Loading applies the layout now. Use Save display to keep it as your default or for this ship.");
             }

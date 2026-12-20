@@ -254,8 +254,8 @@ namespace Marigold
             // Page IDs are also used by navigation history and child-screen state.
             private static readonly string[] PageNames =
             {
-                "Ship",
-                "Baselines",
+                "Overview",
+                "Ships",
                 "Import a blueprint",
                 "", // View controls moved to Ship.
                 "Ship display",

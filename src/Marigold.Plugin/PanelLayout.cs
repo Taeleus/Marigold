@@ -63,15 +63,15 @@ namespace Marigold
             {
                 get
                 {
-                    if (tab == 0 || tab == 5)
+                    if (tab == 0)
                         return 0;
                     if (tab == 1 || tab == 2 || tab == 6 || tab == 7 || tab == 10 || tab == 15 || tab == 18)
                         return 1;
                     if (tab == 8 || tab == 20 || tab == 21 || tab == 22 || tab == 25 || (tab == 26 && pickingBarColor))
-                        return 3;
+                        return 8;
                     if (tab == 11 || tab == 12)
-                        return 4;
-                    return tab == 13 || tab == 17 || tab == 27 ? 5 : 2;
+                        return 12;
+                    return tab == 13 || tab == 17 || tab == 27 ? -1 : 4;
                 }
             }
 
@@ -98,8 +98,8 @@ namespace Marigold
 
             private void CreateWorkspace()
             {
-                string[] titles = { "Ship", "Baselines", "Ship display", "Health bars", "Preferences", "Save & share" };
-                int[] routes = { 0, 1, 4, 8, 12, 13 };
+                string[] titles = { "Overview", "Display", "Health bars", "Ships", "Settings" };
+                int[] routes = { 0, 4, 8, 1, 12 };
                 Label(-.44f, -.425f, "Marigold " + Plugin.Version);
                 for (int i = 0; i < routes.Length; i++)
                 {
@@ -107,7 +107,7 @@ namespace Marigold
                     var item = MakeAction(titles[i], () => Switch(route), .19f);
                     item.Position = new Vector2(-.35f, -.285f + i * .066f);
                     item.Size = new Vector2(.19f, .052f);
-                    item.Checked = NavigationGroup == i;
+                    item.Checked = NavigationGroup == route;
                     Controls.Add(item);
                 }
                 var separators = new MyGuiControlSeparatorList();
@@ -132,6 +132,10 @@ namespace Marigold
                     advanced.SetToolTip(T("Show detailed controls and diagnostics."));
                     Controls.Add(advanced);
                 }
+                var layouts = MakeAction("Save & share", () => Switch(13), .19f);
+                layouts.Position = new Vector2(-.35f, .055f);
+                layouts.Checked = tab == 13 || tab == 17 || tab == 27;
+                Controls.Add(layouts);
                 var inspect = MakeAction("Preview HUD", InspectHud, .19f);
                 inspect.Position = new Vector2(-.35f, .115f);
                 inspect.Size = new Vector2(.19f, .044f);

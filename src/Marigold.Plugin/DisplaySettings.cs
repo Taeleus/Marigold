@@ -27,6 +27,23 @@ namespace Marigold
             return Path.Combine(root, "presets", name + ".txt");
         }
 
+        public static void ChangeNamedLayout(string root, string current, string destination, bool duplicate)
+        {
+            string from = NamedLayoutPath(root, current);
+            string to = NamedLayoutPath(root, destination);
+            if (File.Exists(to))
+                throw new InvalidOperationException("Choose an unused layout name.");
+            if (duplicate)
+                File.Copy(from, to);
+            else
+                File.Move(from, to);
+        }
+
+        public static void DeleteNamedLayout(string root, string name)
+        {
+            File.Delete(NamedLayoutPath(root, name));
+        }
+
         public static string[] SavedLayoutNames(string root)
         {
             string directory = Path.Combine(root, "presets");
