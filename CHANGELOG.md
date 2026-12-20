@@ -4,6 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.23.1 — Starter bars and inspection controls (development)
+
+- Try Cruise or Combat system bars in Save & share. Click the same preset twice to replace system bars. Save the result to keep it.
+- Scroll through layers in Slice mode. Hold Shift to move ten layers at once.
+
 ## 0.23.0 — Ship inspection (development)
 
 - Open Overview → Inspect blocks for an orthographic snapshot of your controlled ship against its baseline. Pick, isolate, highlight or track a block. Rotate, pan, zoom and step through X/Y/Z layers here only.

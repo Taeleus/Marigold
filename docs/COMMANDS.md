@@ -4,7 +4,7 @@ All Marigold commands are handled locally. Use `/mg` or `/marigold`. Space Engin
 
 ## Start and save a baseline
 
-Sit in the cockpit you want as the alignment anchor. Run `/mg capture` to create a profile and record the blocks currently present as a full-health baseline. If you already have a profile, capture preserves its anchor and archives its previous baseline in **Saved versions** before replacing it. Use **Baselines → Recovery tools → Set main cockpit**, or `/mg anchor`, to change the anchor without recapturing. See [Data location](#data-location) for profile files and backups.
+Sit in the cockpit you want as the alignment anchor. Run `/mg capture` to create a profile and record the blocks currently present as a full-health baseline. If you already have a profile, capture preserves its anchor and archives its previous baseline in **Saved versions** before replacing it. Use **Ships → Recovery tools → Set main cockpit**, or `/mg anchor`, to change the anchor without recapturing. See [Data location](#data-location) for profile files and backups.
 
 Automatic matching is enabled by default. After reconnecting or transferring worlds, control the ship and allow a few seconds. If you are sitting in a cockpit, Marigold checks that one. Otherwise it considers up to 16 cockpits. Automatic selection needs at least eight blocks, 75% structural overlap, stable observations, and a lead of at least eight percentage points over the next candidate. Marigold announces the selected profile. If it cannot choose, sit in the corresponding cockpit, run `/mg profiles` or `/mg profile suggest`, then `/mg profile load NUMBER`. Identical builds can tie or match the same saved layout across sessions. Matching uses the ship's blocks and cockpit layout and is independent of the ship's name and Nexus identity.
 
@@ -41,6 +41,7 @@ Import uses installed block definitions for multi-cell bounds and cockpit orient
 | `/mg layout compact`, `expanded` | Small side panel or larger centered panel |
 | `/mg detail low`, `medium`, `high` | Outline geometry budget |
 | `/mg report` | Baseline status, all change counts and visible marker page |
+| `/mg diagnostics` | Copy version, renderer preference and HUD timings to your clipboard. |
 | `/mg stats` | Geometry and HUD CPU timings, plus renderer, preview size and update rate for Textured Ship |
 | `/mg settings save`, `load`, `reset` | Explicitly save/reload preferences, or reset in-memory defaults |
 | `/mg help display`, `profiles`, `blueprint` | Topic-specific help |
@@ -51,7 +52,7 @@ States: `all faults missing damaged broken added replaced unknown`. `broken` mea
 
 Yellow is faint damage, orange is non-functional, pulsing red is absent from the observed grid, green is added, purple is replaced, and gray is unreadable integrity data. Reference/preview data never changes the game world.
 
-To keep the bars and hide only the model, turn off **Ship display → Show ship schematic**. Use **Ship display → Rendering mode** to select **HD Wireframe**, **SD Wireframe**, **Outlines only**, **Textured Ship** or **Monochrome Ship**. Monochrome uses the healthy block color with depth shading. Both model views share a renderer preference. Wireframe displays block bounds, while Textured Ship uses available models, paint, and textures with simpler shapes where needed. Under **Preferences → Performance → Textured Ship renderer**, choose **CPU** if the experimental GPU view cannot draw your ship. Your renderer choice saves for all ships. If a GPU frame is still loading or unavailable, the wireframe and damage marks remain visible.
+To keep the bars and hide only the model, turn off **Display → Show ship schematic**. Use **Display → Rendering mode** to select **HD Wireframe**, **SD Wireframe**, **Outlines only**, **Textured Ship** or **Monochrome Ship**. Monochrome uses the healthy block color with depth shading. Both model views share a renderer preference. Wireframe displays block bounds, while Textured Ship uses available models, paint, and textures with simpler shapes where needed. Under **Settings → Performance → Textured Ship renderer**, choose **CPU** if the experimental GPU view cannot draw your ship. Your renderer choice saves for all ships. If a GPU frame is still loading or unavailable, the wireframe and damage marks remain visible.
 
 Display preferences live in `display.txt` under the [Marigold data folder](#data-location). Saving retains the previous file as `.bak`. Marigold logs unreadable preferences and uses defaults at startup. View angle, spin, and marker page reset each launch.
 
@@ -71,13 +72,13 @@ Station changes save to the selected ship profile, or remain session-local until
 
 ## Graphical interface
 
-Use `/mg ui` for **Ship**, **Baselines**, **Ship display**, **Health bars**, **Preferences**, and **Save & share**. Switch to **Advanced** on a section for more controls. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
+Use `/mg ui` for **Overview**, **Ships**, **Display**, **Health bars**, **Settings**, and **Save & share**. Switch to **Advanced** on a section for more controls. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
 
-To browse blueprints, open **Baselines → Import blueprint → Find blueprint**. Select any combination of Local, Workshop, and Cloud, enter part of a name, and select a search result to load it. Prepare the target grid, choose the corresponding cockpit, and preview before choosing **Use baseline**. To locate a specific file, enter its full path under **Import blueprint** instead.
+To browse blueprints, open **Ships → Import blueprint → Find blueprint**. Select any combination of Local, Workshop, and Cloud, enter part of a name, and select a search result to load it. Prepare the target grid, choose the corresponding cockpit, and preview before choosing **Use baseline**. To locate a specific file, enter its full path under **Import blueprint** instead.
 
 Capture/clear/delete/recover and blueprint acceptance require a second identical panel click. Chat commands execute directly. Ship changes close the panel.
 
-**Preferences → Keyboard shortcuts** lets you assign shortcuts for cycling systems or block states, toggling the expanded layout, showing or hiding the HUD, and opening the panel. Record a combination or type a binding such as `Ctrl+Shift+F6`. Escape cancels recording. **Remove shortcut** or a blank binding clears it. Bindings start empty and save immediately in `hotkeys.txt`. The game still receives these keys, so choose unused combinations. Marigold ignores shortcuts while chat or an interactive menu is open.
+**Settings → Keyboard shortcuts** lets you assign shortcuts for cycling systems or block states, toggling the expanded layout, showing or hiding the HUD, and opening the panel. Record a combination or type a binding such as `Ctrl+Shift+F6`. Escape cancels recording. **Remove shortcut** or a blank binding clears it. Bindings start empty and save immediately in `hotkeys.txt`. The game still receives these keys, so choose unused combinations. Marigold ignores shortcuts while chat or an interactive menu is open.
 
 `/mg language en|es` changes UI label language. Controls, headings and menu descriptions are translated; dynamic diagnostic messages may remain English.
 
@@ -87,15 +88,15 @@ Capture/clear/delete/recover and blueprint acceptance require a second identical
 
 `/mg isolate thrusters,power,tanks` combines categories; legacy `gas` settings/commands migrate to `tanks`, and `mechanical` migrates to `other`. `none` hides all. Systems offers hidden/wireframe/faint/highlighted hull styles. Damage markers retain state colors; station hulls use the same category visibility and brightness styles.
 
-Focusing on selected systems shows the others as faint outlines. **Ship > Systems and filters > Other systems opacity** adjusts their visibility. Set it to zero to hide them.
+Focusing on selected systems shows the others as faint outlines. **Overview > Systems and filters > Other systems opacity** adjusts their visibility. Set it to zero to hide them.
 
-**Arrange HUD** supports dragging, corner resizing, and typed percentages for position, size, background dimensions, and opacity. Enable **Scale background with ship** to link background size to **Ship scale**. **Preferences** contains the missing-block and fresh-damage pulse toggles. In **Save & share**, use **Save as my default**, **Save for this ship**, named layouts, or clipboard import/export. Loading a layout preserves language, automatic matching, and station settings. In Arrange HUD, **Apply layout** saves custom bars with the ship profile. Named layouts accept up to 40 letters, digits, spaces, periods, hyphens or underscores. Names made entirely of spaces and periods and Windows device names are reserved. Ship and version names still exclude periods.
+**Arrange HUD** supports dragging, corner resizing, and typed percentages for position, size, background dimensions, and opacity. Enable **Scale background with ship** to link background size to **Ship scale**. **Settings** contains the missing-block and fresh-damage pulse toggles. In **Save & share**, use **Save as my default**, **Save for this ship**, named layouts, or clipboard import/export. Loading a layout preserves language, automatic matching, and station settings. In Arrange HUD, **Apply layout** saves custom bars with the ship profile. Named layouts accept up to 40 letters, digits, spaces, periods, hyphens or underscores. Names made entirely of spaces and periods and Windows device names are reserved. Ship and version names still exclude periods.
 
-In **Ship display > State colors**, **Choose color visually...** opens a hue strip and a saturation/brightness square for the selected state. The swatches show the draft and original colors. **Set RGB** updates the picker from an exact six-digit value; **Use color** applies the selection, while Back/Cancel discards it. **Save display** keeps an applied color. The same picker is available under **Health bars > Bar colors**; applying an independent bar color disables outline matching.
+In **Display > State colors**, **Choose color visually...** opens a hue strip and a saturation/brightness square for the selected state. The swatches show the draft and original colors. **Set RGB** updates the picker from an exact six-digit value; **Use color** applies the selection, while Back/Cancel discards it. **Save display** keeps an applied color. The same picker is available under **Health bars > Bar colors**; applying an independent bar color disables outline matching.
 
-**Baselines → Saved versions** holds independent named copies and shows their source and date. Capture, import, or loading a baseline archives the previous reference when needed. Restoring a version with a different anchor opens a recovery preview before changing the active baseline. Each ship can have up to 64 saved versions.
+**Ships → Saved versions** holds independent named copies and shows their source and date. Capture, import, or loading a baseline archives the previous reference when needed. Restoring a version with a different anchor opens a recovery preview before changing the active baseline. Each ship can have up to 64 saved versions.
 
-**Baselines → Saved ships** holds up to 64 profiles. Search by name or sort by last use. Select one ship to load or rename it. To remove several, select them across pages, choose **Delete selected**, review the names and choose **Confirm delete**. Searching clears the selection. Deleting a profile detaches it from live ships.
+**Ships → Saved ships** holds up to 64 profiles. Search by name or sort by last use. Select one ship to load or rename it. To remove several, select them across pages, choose **Delete selected**, review the names and choose **Confirm delete**. Searching clears the selection. Deleting a profile detaches it from live ships.
 
 The main profile database and each ship’s version database each hold up to 250,000 saved blocks and 64 MiB.
 
@@ -119,7 +120,7 @@ Custom-bar edits preview immediately and use **Save bar**, independently from Sa
 
 ## Version controls and remembered matching
 
-Baselines > Saved versions: **Save new version** creates a named copy of the active baseline. **Rename version** uses the name input to rename the selected copy without changing its blocks. **Replace version** copies the active baseline into the selected slot and preserves the overwritten copy in another slot. Use/rename/replace/delete require a second click. A full library refuses replacement before overwriting anything; remove an unwanted version first.
+Ships > Saved versions: **Save new version** creates a named copy of the active baseline. **Rename version** uses the name input to rename the selected copy without changing its blocks. **Replace version** copies the active baseline into the selected slot and preserves the overwritten copy in another slot. Use/rename/replace/delete require a second click. A full library refuses replacement before overwriting anything; remove an unwanted version first.
 
 Remembered recovery can accept partial repairs when its remnant and expected-layout checks meet the 75% automatic threshold, with eight exact matches in each comparison. A changed cockpit type can match on surrounding structure. Ambiguity, auto-off, manual-detach and stable-observation safeguards remain. The original baseline and missing-block denominator never shrink to fit the remnant.
 
@@ -127,7 +128,7 @@ Coarse wireframe detail may merge small gaps. Outer extents still follow the act
 
 ## Data location
 
-Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.18.0](../README.md#install-a-local-package).
+Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.23.1](../README.md#install-a-local-package).
 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
 

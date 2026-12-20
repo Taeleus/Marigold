@@ -42,9 +42,19 @@ Add sanitized diagnostics, automated upgrade fixtures and dual-runtime release c
 
 Build both runtimes at every version checkpoint and publish each checkpoint to feature-complete. Track partial work in the changelog. In-game validation stays distinct from compiler and offline checks.
 
+## Branch progress
+
+The [feature-complete branch](https://github.com/Taeleus/Marigold/tree/feature-complete) has experimental builds through 0.23.1. These milestones are partial. See the [changelog](CHANGELOG.md) for implemented controls. In-game testing is outstanding.
+
+- **Layouts and editor** — finish automatic group matching, live panel onboarding outside the menu, and custom bar duplication. Named layouts can already be exchanged as files.
+- **Rendering** — verify expanded sizing and GPU limits on both launchers. Investigate the remaining reports below, GPU wireframe, edge quality, model budgets and repair highlights.
+- **Combat** — expansion and conditional bars are available. Independent automatic layout switching and per-equipment alert rules are still planned.
+- **Inspection** — snapshot picking, rotation, layers and tracking are available. Add a hull silhouette, terminal group details and larger-grid performance work.
+- **Reliability** — finish runtime validation, profiling and automated release checks before considering 1.0.
+
 ## Reported display issues
 
-- Investigate why expanded ship scale appears to stop increasing around 34.66%.
+- Verify expanded ship scale continues increasing above 34.66% on different aspect ratios.
 - Check solar panel flicker and rounded corner blocks that appear as boxes on the Eclipse.
 - Check the Armor wireframe override in Textured Ship when armor appears hidden.
 

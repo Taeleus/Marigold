@@ -14,7 +14,7 @@ namespace Marigold
             private void OpenInspection()
             {
                 var context = owner.CaptureHudLayout();
-                if (context.Binding == null || owner.lastObservation == null)
+                if (context.Binding?.Blocks == null || owner.lastObservation == null)
                     throw new InvalidOperationException(T("Load or capture a profile first."));
                 var map = new InspectionMap(context.Binding.Blocks, owner.lastObservation);
                 OpenHudChild(new InspectionScreen(this, context, map));
@@ -168,6 +168,9 @@ namespace Marigold
                         var cursor = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(MyGuiManager.MouseCursorPosition);
                         bool inside = cursor.X >= viewport.X && cursor.X <= viewport.Right &&
                             cursor.Y >= viewport.Y && cursor.Y <= viewport.Bottom;
+                        int wheel = input.DeltaMouseScrollWheelValue();
+                        if (inside && wheel != 0 && map.Slice)
+                            Step(Math.Sign(wheel) * (input.IsAnyShiftKeyPressed() ? 10 : 1));
                         if (inside && input.IsNewRightMousePressed()) { panning = true; drag = cursor; }
                         if (!input.IsRightMousePressed()) panning = false;
                         if (panning && cursor != drag)
@@ -196,6 +199,8 @@ namespace Marigold
                 public override bool Draw()
                 {
                     if (!Current()) { CloseScreen(); return false; }
+                    var screen = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(new Vector2(.055f, .155f));
+                    if (screen.X != viewport.X || screen.Y != viewport.Y) Project();
                     var rect = viewport;
                     MyRenderProxy.DrawSprite(Texture, ref rect, null, new Color(6, 16, 22, 248), 0, false, false);
                     if (map.Visible.Count <= MaxSprites)

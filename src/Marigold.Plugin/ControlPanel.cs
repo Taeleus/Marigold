@@ -258,7 +258,7 @@ namespace Marigold
                 "Ships",
                 "Import a blueprint",
                 "", // View controls moved to Ship.
-                "Ship display",
+                "Display",
                 "Systems and filters",
                 "Baseline versions",
                 "Recovery alignment",
@@ -266,7 +266,7 @@ namespace Marigold
                 "",
                 "Saved ships",
                 "Keyboard shortcuts",
-                "Preferences",
+                "Settings",
                 "Save and share",
                 "", // Damage report and diagnostics moved to Ship.
                 "Recovery tools",

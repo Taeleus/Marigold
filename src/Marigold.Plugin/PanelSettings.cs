@@ -135,6 +135,19 @@ namespace Marigold
                 Note("Shortcuts save immediately. Escape cancels key recording. The game still receives bound keys, so choose combinations that suit your controls.");
             }
 
+            private void ChangeCombat(int seconds, bool alerts)
+            {
+                try
+                {
+                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts);
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                {
+                    RecreateControls(false);
+                    Status(error.Message);
+                }
+            }
+
             private void Preferences()
             {
                 Heading("Ships and connections");
@@ -154,9 +167,9 @@ namespace Marigold
                 int[] durations = { 0, 15, 30, 60 };
                 ChoiceField("Expand on damage", new[] { "Off", "15 s", "30 s", "60 s" },
                     Array.IndexOf(durations, owner.controls.CombatSeconds), index =>
-                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, durations[index], owner.controls.CriticalAlerts));
+                    ChangeCombat(durations[index], owner.controls.CriticalAlerts));
                 CheckField("Warn when a system falls below 25%", owner.controls.CriticalAlerts, enabled =>
-                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, owner.controls.CombatSeconds, enabled));
+                    ChangeCombat(owner.controls.CombatSeconds, enabled));
                 Note("Each hit restarts the timer. Your saved layout stays unchanged.");
                 Heading("Language");
                 ChoiceField("Interface language", new[] { "English", "Español" },
@@ -214,6 +227,30 @@ namespace Marigold
                 DamagePulses();
             }
 
+            private void StarterBars(bool combat)
+            {
+                string key = combat ? "starter-combat" : "starter-cruise";
+                if (confirm != key)
+                {
+                    confirm = key;
+                    Status(T("Click the same action again to confirm. No changes yet."));
+                    return;
+                }
+                confirm = null;
+                var bars = new HealthBarSettings();
+                for (int i = 0; i < bars.Bars.Length; i++)
+                {
+                    var bar = bars.Bars[i];
+                    bar.Enabled = true;
+                    bar.Mode = BarMode.Combined;
+                    bar.TitleOnly = !combat && i != 0;
+                    if (i != 0 && (!combat || (i != 2 && i != 3 && i != 6)))
+                        bar.Visibility = BarVisibility.RecentFault;
+                }
+                owner.controls.HealthBars = bars;
+                Status(T("Starter bars applied. Save display to keep them."));
+            }
+
             private void SavedDisplays()
             {
                 bool hasDefault = File.Exists(owner.settingsPath);
@@ -246,6 +283,10 @@ namespace Marigold
                         hasDefault ? "Load my default now" : null, () => ChangeDefault("settings load"));
                 else if (hasDefault)
                     ActionRow("Reload saved layout", () => ChangeDefault("settings load"));
+
+                Heading("Starter bars");
+                Note("Replace system bars only. Your schematic and custom bars stay as they are. Save to keep changes.");
+                ActionRow("Cruise bars", () => StarterBars(false), "Combat bars", () => StarterBars(true));
 
                 Heading("Reuse or share");
                 ActionRow("Named layouts", () => Switch(27), "Copy or paste layout", () => Switch(17));

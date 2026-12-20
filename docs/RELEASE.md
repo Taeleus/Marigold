@@ -21,7 +21,7 @@ Each package contains `plugin.dll`, `plugin.pdb`, and `plugin.xml` for its launc
 
 ## Profile compatibility
 
-Before running 0.18.0 against existing data, close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The version 5 profile writer replaces older files on save. To test 0.17.x again, use the untouched copy in a separate game data folder or restore it with the game closed.
+Before running a feature-complete build against existing data, close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The version 6 profile writer preserves a versioned backup on first upgrade. To test an older build again, use the untouched copy in a separate game data folder or restore it with the game closed.
 
 ## Test the pinned source
 

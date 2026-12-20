@@ -17,7 +17,7 @@ namespace Marigold
                 else
                 {
                     Intro(owner.grid.DisplayName);
-                    if (owner.references.TryGetValue(owner.grid, out var binding))
+                    if (owner.references.TryGetValue(owner.grid, out var binding) && binding.Blocks != null)
                         TextRow(T("Current baseline: ") + owner.profileStore.Find(binding.ProfileId)?.Name);
                     else if (!dismissedCaptureHint)
                     {

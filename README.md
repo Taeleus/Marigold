@@ -4,12 +4,12 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Both launchers support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-**Check your version in `/mg ui`.** This guide covers 0.18.0 in development. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers 0.17.17 with Monochrome Ship and block-state bars. Integrity bars and the expanded saved-ship manager are in development.
+**Check your version in `/mg ui`.** This guide covers 0.23.1 in development. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers 0.17.17 with Monochrome Ship and block-state bars. Integrity bars and the expanded saved-ship manager are in development.
 
 ## Get started
 
 1. Sit in the cockpit you want to use as the ship's orientation reference.
-2. Type **`/mg capture`** in chat to save a **baseline** for missing-block detection. From **`/mg ui`**, you can also use **Baselines > Capture this ship** and click again to confirm.
+2. Type **`/mg capture`** in chat to save a **baseline** for missing-block detection. From **`/mg ui`**, you can also use **Ships > Capture this ship** and click again to confirm.
 3. Use **`/mg ui`** to configure the schematic and health bars.
 
 A baseline is the layout your ship should have. Capture records the blocks currently present, including damaged ones. If sections are already missing, use a saved baseline or import a blueprint of the complete ship.
@@ -29,24 +29,24 @@ The baseline stays fixed while you take damage and make repairs. Capture again w
 
 Detached blocks count as missing, even when they are floating nearby. Switching equipment off or losing power does not make it orange.
 
-Fresh orange and red faults can pulse together briefly. Yellow stays steady. Use **Pulse missing blocks** and **Emphasize fresh damage** in **Preferences** to control the two effects.
+Fresh orange and red faults can pulse together briefly. Yellow stays steady. Use **Pulse missing blocks** and **Emphasize fresh damage** in **Settings** to control the two effects.
 
 ## Make it yours
 
 Use **`/mg ui`** to open the control panel.
 
-- **Ship** lets you show or hide the HUD, choose views, pause rotation, focus on systems or damage states, and read a damage report.
-- **Baselines** covers capture, blueprint import, saved ships and versions, and recovering alignment after cockpit loss.
-- **Ship display** controls the rendering mode, compact or expanded view, and state colors.
+- **Overview** lets you show or hide the HUD, choose views, pause rotation, focus on systems or damage states, and read a damage report.
+- **Ships** covers capture, blueprint import, saved ships and versions, and recovering alignment after cockpit loss.
+- **Display** controls the rendering mode, compact or expanded view, and state colors.
 - **Health bars** lets you enable system bars or create bars for particular blocks and groups.
-- **Preferences** covers rendering performance, pulses, automatic matching, language, and shortcuts.
+- **Settings** covers rendering performance, pulses, automatic matching, language, and shortcuts.
 - **Save & share** lets you save a default or a layout for this ship, reuse a named layout, or share a layout through the clipboard.
 
-Views follow the cockpit you're using. Marigold uses the saved cockpit to align the baseline. Under **Ship > Systems and filters**, choose a system or a quick preset and hide or dim the rest of the ship. Open **Advanced** to combine systems, set an exact opacity for other systems, or style them individually.
+Views follow the cockpit you're using. Marigold uses the saved cockpit to align the baseline. Under **Overview > Systems and filters**, choose a system or a quick preset and hide or dim the rest of the ship. Open **Advanced** to combine systems, set an exact opacity for other systems, or style them individually.
 
-Under **Ship display > State colors**, choose a state and open **Choose color visually...**. The color square and hue strip let you pick by eye, with original and selected swatches to compare. Exact RGB entry is available too. **Use color** applies your choice. **Cancel** or **Back** discards the selection.
+Under **Display > State colors**, choose a state and open **Choose color visually...**. The color square and hue strip let you pick by eye, with original and selected swatches to compare. Exact RGB entry is available too. **Use color** applies your choice. **Cancel** or **Back** discards the selection.
 
-Open **Advanced** on Ship, Ship display, Systems and filters, or Health bars for detailed controls. Use **Arrange HUD** to drag elements, resize bars, or type exact percentages. Set the schematic's background width and height, then enable **Scale background with ship** if you want both dimensions to follow **Ship scale**. Choose **Preview HUD** to inspect the layout at its actual size and **Return to editor** to keep editing.
+Open **Advanced** on Overview, Display, Systems and filters, or Health bars for detailed controls. Use **Arrange HUD** to drag elements, resize bars, or type exact percentages. Set the schematic's background width and height, then enable **Scale background with ship** if you want both dimensions to follow **Ship scale**. Choose **Preview HUD** to inspect the layout at its actual size and **Return to editor** to keep editing.
 
 In **Arrange HUD**, **Apply layout** saves custom bar changes with their ship. To keep the schematic and system bar layout, open **Save & share** or choose **Save display**. **Save as my default** sets your layout for other ships. **Save for this ship** keeps a separate layout for the ship you're in.
 
@@ -56,7 +56,34 @@ Under **Named layouts**, enter a **Layout name** to save a reusable copy. Select
 
 Shortcuts are optional and start unbound. English and Spanish are available, with English fallback for some messages.
 
+### Arrange and reuse your HUD
+
+Right-click an element in **Arrange HUD** to select its properties without moving it. Hold Ctrl and click other elements to move them together. Hover over the element list for shortcuts.
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+Z / Ctrl+Y | Undo or redo up to 50 edits |
+| G / L | Toggle snapping or lock dragging for the selected element during this session |
+| M | Match selected bars to the primary bar’s size |
+| H / V | Space three or more elements horizontally or vertically |
+| Ctrl+C / Ctrl+V | Copy and paste a bar’s dimensions, labels and opacity |
+
+Use **Save & share** to try starter bars. Cruise keeps Overall visible. Combat also keeps Power, Thrusters and Offensive visible. Other system bars appear during faults and briefly after repair. Both presets replace only system bars after confirmation.
+
+Under **Named layouts**, preview placement or select a saved layout and enter an unused name to rename or duplicate it. Deleting a named layout leaves your current, default and ship layouts alone. To share a file, copy its text file from the `presets` folder inside [your saved data](#your-saved-data). The recipient can place it there under an unused name and reopen Named layouts.
+
+### Inspect a deck
+
+Open **Overview → Inspect blocks** with a baseline loaded. The snapshot shows the controlled ship against its baseline. Click a block to see its definition, system, condition and integrity. **Track block** saves a custom bar immediately. Use **Isolate** to focus on that system.
+
+**Axis** changes the viewing direction. **Rotate** turns the view a quarter turn. Right-drag to pan. **Slice** isolates a layer. Scroll to change layers or hold Shift to skip ten. Use a slice or zoom in if more than 6,000 blocks are in view. Reopen inspection to refresh. These controls do not alter the flight HUD.
+
 ## Watch your systems
+
+**Show when** lets you hide healthy bars, show only disabled or missing blocks, set an integrity threshold, wait five seconds after repair or show bars only in combat. Individual bars keep their slots when hidden. Arrange HUD shows all enabled bars.
+
+Under **Settings → Combat**, optionally expand the schematic for 15, 30 or 60 seconds after a new hit. Each hit restarts the timer. With expansion off, combat bars use 30 seconds. System warnings trigger on crossing below 25% integrity and are limited to one message per five seconds.
+
 
 Enable health bars under **Health bars** for **Overall, Armor, Power, Thrusters, Utility, Cargo, Offensive and Tools**. They start hidden, and each can be moved, resized or faded independently. You can hide the ship schematic and keep only the bars.
 
@@ -88,35 +115,38 @@ Use **Save bar** to keep custom-bar edits before leaving the editor. Capturing o
 
 ## Return to your ship
 
-Open **Baselines > Saved ships** to search up to 64 profiles by name or sort by last use. Select one ship to rename or load it. Select several to review and confirm a batch deletion. Each ship can keep up to 64 saved baseline versions. The ship library and each ship’s version library have separate limits of 250,000 blocks and 64 MiB. A library can fill before it reaches 64 entries.
+Open **Ships > Saved ships** to search up to 64 profiles by name or sort by last use. Select one ship to rename or load it. Select several to review and confirm a batch deletion. Each ship can keep up to 64 saved baseline versions. The ship library and each ship’s version library have separate limits of 250,000 blocks and 64 MiB. A library can fill before it reaches 64 entries.
 
-Saved ships survive restarts and reconnects. Automatic matching tries to match your ship to its saved baseline, including after server transfers. Identical ships or major refits may need manual selection under **Baselines > Saved ships**.
+Saved ships survive restarts and reconnects. Automatic matching tries to match your ship to its saved baseline, including after server transfers. Identical ships or major refits may need manual selection under **Ships > Saved ships**.
 
-**Baselines > Saved versions** keeps layouts such as Original or Before refit. You can save, rename, restore or replace versions. Capture and blueprint import preserve the previous baseline automatically.
+**Ships > Saved versions** keeps layouts such as Original or Before refit. You can save, rename, restore or replace versions. Capture and blueprint import preserve the previous baseline automatically.
 
 If the original cockpit is gone, open **Recovery tools**. Drag the preview to look around and scroll to zoom; these affect only your inspection view. The X/Y/Z controls adjust the baseline alignment. Inspect it before accepting. Back, Close or Escape ends an unaccepted preview.
 
 ## Import a blueprint
 
-Open **Baselines > Import blueprint > Find blueprint**. Search any combination of **Local, Workshop and Cloud**, load a result, choose its grid and cockpit, then preview the alignment before accepting it. Press **Escape** or choose **Close** to discard the draft and return to your previous baseline.
+Open **Ships > Import blueprint > Find blueprint**. Search any combination of **Local, Workshop and Cloud**, load a result, choose its grid and cockpit, then preview the alignment before accepting it. Press **Escape** or choose **Close** to discard the draft and return to your previous baseline.
 
 Workshop search uses blueprints already cached on your computer. Plain or gzip-compressed XML `bp.sbc` files are supported; protobuf-only and archived formats are not. You can also provide an XML file path. See [blueprint formats](docs/BLUEPRINT-FORMATS.md) for details.
 
 ## Performance and connected ships
 
-Filled displays can cost more FPS on large, heavily damaged ships. Choose **Outlines only** under **Ship display > Rendering mode** for lighter rendering. This leaves bar readings unchanged. Damage pulse settings are under **Preferences**.
+Set **GPU preview limit** in Settings to 15, 24 or 30 FPS. Use `/mg diagnostics` to copy renderer settings, version and HUD timings to your clipboard. It excludes names, paths and raw log messages.
+
+
+Filled displays can cost more FPS on large, heavily damaged ships. Choose **Outlines only** under **Display > Rendering mode** for lighter rendering. This leaves bar readings unchanged. Damage pulse settings are under **Settings**.
 
 **Monochrome Ship** uses the same models in your healthy block/wireframe color, with depth shading and separate damage colors. Choose it in the rendering menu and adjust the healthy block color in the color settings.
 
-**Textured Ship** uses **GPU (experimental)** when you have no saved renderer preference. Choose **CPU** under **Preferences > Performance > Textured Ship renderer** to save a different preference. Use `/mg stats` to check the active renderer, preview resolution and update rate.
+**Textured Ship** uses **GPU (experimental)** when you have no saved renderer preference. Choose **CPU** under **Settings > Performance > Textured Ship renderer** to save a different preference. Use `/mg stats` to check the active renderer, preview resolution and update rate.
 
-**Show connector-docked ships** in Preferences is off by default. Docked ships can show damage against their own saved baselines. The station's baseline and health bars cover the station itself. The controlled grid must be static and each grid in the connector chain must pass a [personal or faction ownership check](docs/COMMANDS.md#station-mode-and-automatic-association).
+**Show connector-docked ships** in Settings is off by default. Docked ships can show damage against their own saved baselines. The station's baseline and health bars cover the station itself. The controlled grid must be static and each grid in the connector chain must pass a [personal or faction ownership check](docs/COMMANDS.md#station-mode-and-automatic-association).
 
 Wireframe modes draw from block bounds. **Textured Ship** uses available models, paint and textures, with simpler shapes where needed.
 
 ## Install a local package
 
-**Before testing 0.18.0**, close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. This build reads older profiles. Once it saves a profile database, 0.17.x cannot read that database. To go back, close the game and restore your pre-test copy. Keep newer data separately.
+**Before testing 0.23.1**, close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. This build reads older profiles. Once it saves a profile database, earlier releases cannot read that database. To go back, close the game and restore your pre-test copy. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 
