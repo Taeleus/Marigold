@@ -13,7 +13,7 @@ namespace Marigold
             private bool customGroupSource;
             private string customSearch = "";
             private string customName = "My custom bar";
-            private int customSourceIndex;
+            private Action pendingSourceRefresh;
             private List<CustomBarSource> customSources;
 
             public CustomHealthBar CustomBarPreview
@@ -63,7 +63,7 @@ namespace Marigold
                     if (profile.CustomBars.Count >= CustomHealthBars.MaximumBars)
                         throw new InvalidOperationException("Limit: 16 custom bars per ship.");
                     customSources = null;
-                    customSourceIndex = 0;
+                    customSearch = "";
                     customName = T("My custom bar");
                     Switch(21);
                 });
@@ -126,41 +126,56 @@ namespace Marigold
             {
                 Intro("Choose what to watch, then give the bar a name. Only blocks present in your saved baseline can be tracked.");
                 var name = TextField("Bar name", customName, 128);
-                MyGuiControlTextbox search = null;
-                ChoiceField("Track", new[] { "Single block", "Terminal group" }, customGroupSource ? 1 : 0, i =>
+                name.TextChanged += box => customName = box.Text;
+                var track = ChoiceField("Track", new[] { "Single block", "Terminal group" }, customGroupSource ? 1 : 0);
+                var search = TextField("Find by name", customSearch, 128);
+                var choice = ChoiceField("Block or terminal group", Array.Empty<string>(), 0);
+                var result = TextRow("");
+
+                List<CustomBarSource> available = null;
+                // Input callbacks run while the game enumerates the form. Only queue work here.
+                Action refresh = () =>
                 {
-                    customName = name.Text;
-                    customSearch = search == null ? customSearch : search.Text;
-                    customGroupSource = i == 1;
+                    choice.ClearItems();
+                    choice.Enabled = false;
                     customSources = null;
-                    customSourceIndex = 0;
-                    RecreateControls(false);
-                });
-                search = TextField("Find by name", customSearch, 128);
-                Action find = () =>
-                {
-                    customName = name.Text;
-                    customSearch = search.Text;
-                    customSources = null;
-                    customSourceIndex = 0;
-                    RecreateControls(false);
+                    result.Text = "";
+                    if (available == null)
+                        available = owner.CustomBarSources(customGroupSource, "");
+                    string query = customSearch.Trim();
+                    var matches = available.FindAll(item => item.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                    for (int i = 0; i < matches.Count; i++)
+                        choice.AddItem(i, matches[i].Name, sort: false);
+                    customSources = matches;
+                    if (matches.Count == 0)
+                        result.Text = T("No matching blocks or groups. Try another name or check your baseline.");
+                    else
+                    {
+                        choice.SelectItemByKey(0, false);
+                        choice.Enabled = true;
+                    }
                 };
-                search.EnterPressed += box => find();
-                ActionControl("Find", find);
-                if (customSources == null)
-                    customSources = owner.CustomBarSources(customGroupSource, customSearch);
-                var names = new string[customSources.Count];
-                for (int i = 0; i < names.Length; i++)
-                    names[i] = customSources[i].Name;
-                var choice = ChoiceField(customGroupSource ? "Terminal group" : "Block", names,
-                    customSourceIndex, i => customSourceIndex = i);
-                if (names.Length == 0)
-                    Note("No matching blocks or groups. Try another name or check your baseline.");
+                Action queueSearch = () =>
+                {
+                    customSearch = search.Text;
+                    customGroupSource = track.GetSelectedKey() == 1;
+                    pendingSourceRefresh = refresh;
+                };
+                Action reload = () =>
+                {
+                    available = null;
+                    queueSearch();
+                };
+                track.ItemSelected += () => reload();
+                search.TextChanged += box => queueSearch();
+                search.EnterPressed += box => queueSearch();
+                ActionControl("Find", reload);
+                queueSearch();
                 Note("Damage and repairs update automatically. The tracked block list stays fixed until you choose to update it.");
                 PrimaryAction("Create bar", () =>
                 {
                     int index = (int)choice.GetSelectedKey();
-                    if (index < 0 || index >= customSources.Count)
+                    if (pendingSourceRefresh != null || customSources == null || index < 0 || index >= customSources.Count)
                         throw new InvalidOperationException("Choose a block or terminal group first.");
                     if (string.IsNullOrWhiteSpace(name.Text))
                         throw new InvalidOperationException("Enter a name for this bar.");
@@ -170,11 +185,10 @@ namespace Marigold
                     bar.Layout.Y = .20 + owner.SelectedProfile().CustomBars.Count * .045;
                     string message = owner.SaveCustomBar(bar);
                     customBarId = bar.Id;
-                    customBarDraft = bar.Copy();
-                    Switch(22);
+                    Back();
                     Status(message);
                 });
-                ActionControl("Cancel", () => Switch(20));
+                ActionControl("Cancel", Back);
             }
 
             private void CustomBarLayout()
@@ -190,8 +204,11 @@ namespace Marigold
                 PrimaryAction("Save bar", () =>
                 {
                     draft.Name = draft.Name.Trim();
-                    Status(owner.SaveCustomBar(draft));
+                    string message = owner.SaveCustomBar(draft);
+                    Back();
+                    Status(message);
                 });
+                ActionControl("Cancel", Back);
                 ActionControl("Reset layout", () =>
                 {
                     int index = owner.SelectedProfile().CustomBars.FindIndex(bar => bar.Id == draft.Id);
@@ -203,7 +220,7 @@ namespace Marigold
                     };
                     RecreateControls(false);
                 });
-                Note("Go back to use Arrange HUD. Save bar first to keep your edits.");
+                Note("Use Arrange HUD to move or resize this bar.");
             }
         }
     }

@@ -1,12 +1,46 @@
 using System;
-using System.IO;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Marigold
 {
     // Explicit save avoids disk writes on animation frames or transient view commands.
     internal static class DisplaySettings
     {
+        private static bool IsLayoutName(string name)
+        {
+            // Only the final .txt is a file extension. Keep periods in the display name.
+            return !string.IsNullOrEmpty(name) && name == name.Trim()
+                && Regex.IsMatch(name, @"\A[a-zA-Z0-9 _.-]{1,40}\z")
+                && name.Trim('.', ' ').Length > 0
+                && !Regex.IsMatch(name, @"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(?:\.|$)",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        public static string NamedLayoutPath(string root, string name)
+        {
+            name = name?.Trim();
+            if (!IsLayoutName(name))
+                throw new InvalidOperationException("Use 1–40 letters, digits, spaces, periods, hyphens or underscores. Avoid reserved file names.");
+            return Path.Combine(root, "presets", name + ".txt");
+        }
+
+        public static string[] SavedLayoutNames(string root)
+        {
+            string directory = Path.Combine(root, "presets");
+            if (!Directory.Exists(directory))
+                return Array.Empty<string>();
+
+            return Directory.EnumerateFiles(directory, "*.txt")
+                .Where(path => string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase))
+                .Select(Path.GetFileNameWithoutExtension)
+                .Where(IsLayoutName)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
         public static void Reset(SchematicControls c)
         {
             ApplyLayout(new SchematicControls(), c);

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Marigold
@@ -52,22 +51,9 @@ namespace Marigold
         private bool HasSavedShipLayout => File.Exists(ActiveShipSettingsPath);
         private bool UsesSavedShipLayout => DisplaySettings.UsesShipLayout(ActiveShipSettingsPath);
 
-        private string[] SavedLayoutNames()
-        {
-            string directory = Path.Combine(DataRoot, "presets");
-            if (!Directory.Exists(directory))
-                return Array.Empty<string>();
-
-            return Directory.EnumerateFiles(directory, "*.txt")
-                .Where(path => string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase))
-                .Select(Path.GetFileNameWithoutExtension)
-                .Where(name => IsSafeName(name) && name == name.Trim())
-                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-        }
-
         private void LoadShipSettings(string id)
         {
+            profileStore.MarkUsed(id);
             try
             {
                 DisplaySettings.LoadShipLayout(settingsPath, ShipSettingsPath(id), controls);
@@ -99,7 +85,7 @@ namespace Marigold
                 return message;
             }
 
-            string path = Path.Combine(DataRoot, "presets", SafeName(name) + ".txt");
+            string path = DisplaySettings.NamedLayoutPath(DataRoot, name);
             if (verb == "preset-save")
             {
                 DisplaySettings.Save(path, controls);
@@ -120,7 +106,7 @@ namespace Marigold
 
         private ProfileStore Revisions(ShipProfile p)
         {
-            return new ProfileStore(Path.Combine(DataRoot, "revisions", p.Id));
+            return new ProfileStore(Path.Combine(DataRoot, "revisions", p.Id), revisions: true);
         }
 
         private ProfileStore recoveryBindingStore;

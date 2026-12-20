@@ -13,6 +13,28 @@ internal static class DisplayChecks
         count++;
     }
 
+    private static void CheckNamedLayouts(string folder)
+    {
+        DisplaySettings.Save(DisplaySettings.NamedLayoutPath(folder, "Flight1"), new SchematicControls { Zoom = 1 });
+        DisplaySettings.Save(DisplaySettings.NamedLayoutPath(folder, "Flight.1"), new SchematicControls { Zoom = 2 });
+        var names = DisplaySettings.SavedLayoutNames(folder);
+        Check(names.Length == 2 && Array.IndexOf(names, "Flight1") >= 0 && Array.IndexOf(names, "Flight.1") >= 0,
+            "Named layout list preserves periods");
+        foreach (string name in names)
+        {
+            var loaded = new SchematicControls();
+            DisplaySettings.Load(DisplaySettings.NamedLayoutPath(folder, name), loaded);
+            Check(loaded.Zoom == (name == "Flight1" ? 1 : 2), "Independent saved layout " + name);
+        }
+        foreach (string invalid in new[] { ".", "..", "../Flight", @"..\Flight", "NUL.1", new string('A', 41) })
+        {
+            bool rejected = false;
+            try { DisplaySettings.NamedLayoutPath(folder, invalid); }
+            catch (InvalidOperationException) { rejected = true; }
+            Check(rejected, "Invalid layout name rejected: " + invalid);
+        }
+    }
+
     public static void Run()
     {
         foreach (var pair in new[]
@@ -141,6 +163,7 @@ internal static class DisplayChecks
                 restored.Mode == "compare" && restored.Category == "all" && restored.Zoom == .85 && !restored.Expanded,
                 "Defaults restored"
             );
+            CheckNamedLayouts(folder);
             CheckDisplaySources(folder);
         }
         finally

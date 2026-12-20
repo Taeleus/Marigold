@@ -101,6 +101,46 @@ internal static class ProfileChecks
             };
             store.Put(first);
             Check(first.Number == 1 && store.Find("1").Id == first.Id, "Short numeric ID assigned");
+            var fleetDir = Path.Combine(directory, "fleet");
+            var fleet = new ProfileStore(fleetDir);
+            for (int i = 1; i <= 64; i++)
+            {
+                var twin = first.Copy();
+                twin.Id = Guid.NewGuid().ToString("N");
+                fleet.Put(twin);
+            }
+            var last = fleet.Find("64");
+            fleet.MarkUsed(last.Id);
+            var renamed = last.Copy();
+            renamed.Name = "Hauler";
+            fleet.Put(renamed);
+            fleet = new ProfileStore(fleetDir);
+            Check(fleet.Search("HAUL", false)[0].Id == last.Id && fleet.Search("", false)[0].Name == "Hauler",
+                "Search and rename preserve identity at capacity");
+            fleet.MarkUsed(fleet.Find("17").Id);
+            fleet = new ProfileStore(fleetDir);
+            Check(fleet.Search("", true)[0].Number == 17 && fleet.Search("", true)[1].Number == 64,
+                "Last used ordering survives restart");
+            var extra = first.Copy();
+            extra.Id = Guid.NewGuid().ToString("N");
+            bool full = false;
+            try { fleet.Put(extra); }
+            catch (InvalidOperationException e) { full = e.Message.Contains("64/64"); }
+            fleet = new ProfileStore(fleetDir);
+            Check(full && fleet.Profiles.Count == 64 && fleet.Find("64").Id == last.Id,
+                "Refuse the 65th ship without replacing twins");
+            var selectedIds = new System.Collections.Generic.HashSet<string> { last.Id, fleet.Find("17").Id };
+            var stale = new System.Collections.Generic.HashSet<string>(selectedIds) { extra.Id };
+            bool staleRejected = false;
+            try { fleet.DeleteMany(stale); }
+            catch (InvalidOperationException) { staleRejected = true; }
+            Check(staleRejected && fleet.Profiles.Count == 64, "Stale bulk selection removes nothing");
+            fleet.DeleteMany(selectedIds);
+            fleet = new ProfileStore(fleetDir);
+            Check(fleet.Profiles.Count == 62 && fleet.Search("Twin", false).TrueForAll(p => !selectedIds.Contains(p.Id)),
+                "Bulk delete removes only selected twins");
+            fleet.Put(extra);
+            Check(extra.Number == 17, "Reuses lowest available fleet number");
             var legacyDir = Path.Combine(directory, "legacy");
             Directory.CreateDirectory(legacyDir);
             var bytes = File.ReadAllBytes(Path.Combine(directory, "profiles.bin"));

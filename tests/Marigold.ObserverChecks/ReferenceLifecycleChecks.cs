@@ -67,7 +67,7 @@ internal static class ReferenceLifecycleChecks
                     && reloaded.BlueprintIdentity == p.BlueprintIdentity,
                 "Reference metadata persists"
             );
-            var history = new ProfileStore(Path.Combine(dir, "versions"));
+            var history = new ProfileStore(Path.Combine(dir, "versions"), revisions: true);
             ReferenceHistory.Archive(history, p);
             ReferenceHistory.Archive(history, p);
             Check(
@@ -260,7 +260,7 @@ internal static class ReferenceLifecycleChecks
             );
             var noHistory = AutoMatcher.Find(newRemnant, new[] { newSeat }, new[] { p }, 2.5);
             Check(noHistory.ProfileId == null, "No speculative recovery without explicit acceptance");
-            while (history.Profiles.Count < 16)
+            while (history.Profiles.Count < 64)
                 ReferenceHistory.SaveNamed(history, p, "Snapshot " + history.Profiles.Count);
             bool replaceRefused = false;
             try
@@ -289,7 +289,7 @@ internal static class ReferenceLifecycleChecks
             }
 
             Check(
-                refused && new ProfileStore(Path.Combine(dir, "versions")).Profiles.Count == 16,
+                refused && new ProfileStore(Path.Combine(dir, "versions"), revisions: true).Profiles.Count == 64,
                 "Full revision library rejects archival without deleting history"
             );
         }

@@ -7,7 +7,11 @@ namespace Marigold
 {
     internal sealed class ProfileStore
     {
-        private const int Version = 4, MaxProfiles = 16, MaxBlocks = 250000;
+        private const int Version = 4, MaxBlocks = 250000;
+        public const int MaxProfiles = 64;
+        private readonly bool revisions;
+        private readonly List<string> recent = new List<string>();
+        private readonly string recentPath;
         private readonly string path;
         private List<ShipProfile> profiles = new List<ShipProfile>();
 
@@ -24,8 +28,19 @@ namespace Marigold
         private bool canRecover;
         private int nextNumber = 1;
 
-        public ProfileStore(string directory)
+        public ProfileStore(string directory, bool revisions = false)
         {
+            this.revisions = revisions;
+            recentPath = Path.Combine(directory, "recent-profiles.txt");
+            try
+            {
+                if (!revisions && File.Exists(recentPath) && new FileInfo(recentPath).Length <= 4096)
+                    recent.AddRange(File.ReadAllLines(recentPath));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // Optional sort history must never prevent loading baselines.
+            }
             path = Path.Combine(directory, "profiles.bin");
             if (!File.Exists(path))
             {
@@ -149,9 +164,51 @@ namespace Marigold
 
         public void Delete(string id)
         {
+            DeleteMany(new HashSet<string> { id });
+        }
+
+        public void DeleteMany(HashSet<string> ids)
+        {
+            if (ids.Count == 0)
+                return;
             var next = new List<ShipProfile>(profiles);
-            next.RemoveAll(p => p.Id == id);
+            if (next.RemoveAll(p => ids.Contains(p.Id)) != ids.Count)
+                throw new InvalidOperationException("The selection changed. Select the ships again.");
             Save(next);
+        }
+
+        public void MarkUsed(string id)
+        {
+            if (Warning != null || (recent.Count > 0 && recent[0] == id) || !profiles.Exists(p => p.Id == id))
+                return;
+            recent.RemoveAll(key => key == id || !profiles.Exists(p => p.Id == key));
+            recent.Insert(0, id);
+            try
+            {
+                File.WriteAllLines(recentPath, recent);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // Keep the session order if the optional history cannot be written.
+            }
+        }
+
+        public List<ShipProfile> Search(string query, bool lastUsed)
+        {
+            var matches = profiles.FindAll(p => p.Name.IndexOf(query.Trim(), StringComparison.OrdinalIgnoreCase) >= 0);
+            matches.Sort((a, b) =>
+            {
+                if (lastUsed)
+                {
+                    int left = recent.IndexOf(a.Id), right = recent.IndexOf(b.Id);
+                    int order = (left < 0 ? int.MaxValue : left).CompareTo(right < 0 ? int.MaxValue : right);
+                    if (order != 0)
+                        return order;
+                }
+                int name = StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
+                return name == 0 ? a.Number.CompareTo(b.Number) : name;
+            });
+            return matches;
         }
 
         public void Recover()
@@ -257,10 +314,12 @@ namespace Marigold
             }
         }
 
-        private static void Validate(List<ShipProfile> list)
+        private void Validate(List<ShipProfile> list)
         {
             if (list.Count > MaxProfiles)
-                throw new InvalidOperationException("Limit: 16 profiles.");
+                throw new InvalidOperationException(!revisions
+                    ? "64/64 profiles saved. Open Baselines > Saved ships to free a slot."
+                    : "64/64 saved versions for this ship.");
             int total = 0, customMembers = 0;
             var ids = new HashSet<string>();
             var numbers = new HashSet<int>();
@@ -285,7 +344,7 @@ namespace Marigold
             }
         }
 
-        private static List<ShipProfile> Read(string file, out int next)
+        private List<ShipProfile> Read(string file, out int next)
         {
             next = 1;
             if (new FileInfo(file).Length > 64 * 1024 * 1024)

@@ -183,46 +183,131 @@ namespace Marigold
                 ActionRow("Restore backup", () => Run("recover", true), "Clear baseline", () => Run("clear", true));
             }
 
+            private readonly HashSet<string> markedShips = new HashSet<string>();
+            private string shipQuery = "";
+            private bool recentFirst, refreshShips, confirmShipDeletion;
+            private int shipPage;
+
+            private void ResetShipSelection()
+            {
+                markedShips.Clear();
+                confirmShipDeletion = false;
+                shipPage = 0;
+                refreshShips = true;
+            }
+
+            private ShipProfile SingleShip()
+            {
+                if (markedShips.Count != 1)
+                    throw new InvalidOperationException("Select exactly one ship.");
+                foreach (string id in markedShips)
+                    return owner.profileStore.Find(id);
+                throw new InvalidOperationException("Select a ship.");
+            }
+
             private void Profiles()
             {
-                Intro("Choose a saved ship to use as this grid's baseline.");
-                var profiles = new List<ShipProfile>(owner.profileStore.Profiles);
-                var names = new List<string>();
-                foreach (var profile in profiles)
-                    names.Add(profile.Name + " [" + profile.Number + "]");
-
-                if (profiles.Count == 0)
+                var store = owner.profileStore;
+                int count = store.Profiles.Count;
+                if (confirmShipDeletion)
                 {
-                    Note("No saved ships yet. Capture the ship you are piloting or import a blueprint.");
-                    ActionRow("Capture this ship", CaptureBaseline, "Import blueprint", () => Switch(2));
+                    Heading("Delete " + markedShips.Count + " saved ship(s)?");
+                    Note("This removes the selected profiles and detaches any ships using them.");
+                    ActionRow("Cancel", () =>
+                    {
+                        confirmShipDeletion = false;
+                        refreshShips = true;
+                    }, "Confirm delete", () =>
+                    {
+                        int removed = markedShips.Count;
+                        owner.DeleteProfiles(markedShips);
+                        ResetShipSelection();
+                        Status("Deleted " + removed + " saved ship(s).");
+                    });
+                    foreach (string id in markedShips)
+                    {
+                        var ship = store.Find(id);
+                        TextRow("[" + ship.Number + "] " + ship.Name);
+                    }
                     return;
                 }
 
-                var choice = ChoiceField("Saved ship", names.ToArray(), 0, i => confirm = null);
-                Func<string> selectedId = () =>
+                Heading(count + "/" + ProfileStore.MaxProfiles + " saved ships");
+                if (count == 0)
                 {
-                    int index = (int)choice.GetSelectedKey();
-                    if (index < 0 || index >= profiles.Count)
-                        throw new InvalidOperationException("Select a saved profile first.");
-                    return profiles[index].Id;
+                    ActionRow("Capture this ship", CaptureBaseline, "Import blueprint", () => Switch(2));
+                    return;
+                }
+                if (count == ProfileStore.MaxProfiles)
+                    Note("Select ships to delete to free up space for a new profile.");
+
+                var search = TextField("Search by ship name", shipQuery);
+                Action applySearch = () =>
+                {
+                    shipQuery = search.Text;
+                    ResetShipSelection();
+                    Status("");
                 };
-                PrimaryAction("Use selected ship", () => Run("profile load " + selectedId()));
-                ActionRow("Find matches", () => Run("profile suggest"));
-
-                Heading("Stop comparing this ship");
-                Note("Detach stops comparison without deleting your saved ship.");
-                ActionRow("Detach baseline", () => Run("profile detach"));
-
-                Heading("Delete a saved ship");
-                Note("Delete removes the selected ship profile. Click again to confirm.");
-                ActionRow("Delete selected", () =>
+                search.EnterPressed += box => applySearch();
+                ActionRow("Search", applySearch, "Clear search", () =>
                 {
-                    string command = "profile delete " + selectedId();
-                    bool confirmed = confirm == command;
-                    Run(command, true);
-                    if (confirmed && status.StartsWith("Deleted profile ", StringComparison.Ordinal))
-                        RecreateControls(false);
+                    shipQuery = "";
+                    ResetShipSelection();
+                    Status("");
                 });
+                ChoiceField("Sort by", new[] { "Name", "Last used" }, recentFirst ? 1 : 0, index =>
+                {
+                    recentFirst = index == 1;
+                    shipPage = 0;
+                    refreshShips = true;
+                });
+
+                const int perPage = 6;
+                var matches = store.Search(shipQuery, recentFirst);
+                int pages = Math.Max(1, (matches.Count + perPage - 1) / perPage);
+                shipPage = Math.Min(shipPage, pages - 1);
+                var summary = TextRow("");
+                Action updateCount = () => summary.Text = matches.Count + " matches   |   "
+                    + markedShips.Count + " selected   |   Page " + (shipPage + 1) + "/" + pages;
+                updateCount();
+                for (int i = shipPage * perPage; i < Math.Min(matches.Count, (shipPage + 1) * perPage); i++)
+                {
+                    var profile = matches[i];
+                    CheckField("[" + profile.Number + "] " + profile.Name, markedShips.Contains(profile.Id), value =>
+                    {
+                        if (value)
+                            markedShips.Add(profile.Id);
+                        else
+                            markedShips.Remove(profile.Id);
+                        updateCount();
+                    });
+                }
+                if (pages > 1)
+                    ActionRow("Previous", () => { shipPage = Math.Max(0, shipPage - 1); refreshShips = true; },
+                        "Next", () => { shipPage = Math.Min(pages - 1, shipPage + 1); refreshShips = true; });
+
+                ActionRow("Use selected ship", () => Run("profile load " + SingleShip().Id),
+                    "Clear selection", ResetShipSelection);
+                var name = TextField("New name for one selected ship", "", 40);
+                ActionRow("Rename", () =>
+                {
+                    var renamed = SingleShip().Copy();
+                    renamed.Name = SafeName(name.Text);
+                    store.Put(renamed);
+                    shipQuery = "";
+                    ResetShipSelection();
+                    Status("Renamed ship to " + renamed.Name);
+                }, "Delete selected", () =>
+                {
+                    if (markedShips.Count == 0)
+                    {
+                        Status("Select one or more ships first.");
+                        return;
+                    }
+                    confirmShipDeletion = true;
+                    refreshShips = true;
+                });
+                ActionRow("Find matches", () => Run("profile suggest"), "Detach baseline", () => Run("profile detach"));
             }
 
             private void BlueprintBrowser()

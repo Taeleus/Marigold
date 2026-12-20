@@ -145,6 +145,21 @@ namespace Marigold
                 target.OnGridSplit -= OnSplit;
         }
 
+        private void DeleteProfiles(HashSet<string> ids)
+        {
+            profileStore.DeleteMany(ids);
+            if (recoveryProfile != null && ids.Contains(recoveryProfile.Id))
+                CancelRecovery();
+            stationBaselines.Clear();
+            var detach = new List<MyCubeGrid>();
+            foreach (var pair in references)
+                if (ids.Contains(pair.Value.ProfileId))
+                    detach.Add(pair.Key);
+            foreach (var target in detach)
+                Detach(target);
+            RefreshReference("Profile deleted.");
+        }
+
         private void BindProfile(ShipProfile profile, AnchorFrame anchor)
         {
             CancelBlueprintPreview();
@@ -293,15 +308,7 @@ namespace Marigold
             if (action == "profile delete")
             {
                 var deleted = profileStore.Find(controls.ProfileArgument);
-                profileStore.Delete(deleted.Id);
-                stationBaselines.Clear();
-                var detach = new List<MyCubeGrid>();
-                foreach (var pair in references)
-                    if (pair.Value.ProfileId == deleted.Id)
-                        detach.Add(pair.Key);
-                foreach (var target in detach)
-                    Detach(target);
-                RefreshReference("Profile deleted.");
+                DeleteProfiles(new HashSet<string> { deleted.Id });
                 return "Deleted profile " + deleted.Name + ". Previous database retained in backup.";
             }
 

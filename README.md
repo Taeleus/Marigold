@@ -72,6 +72,8 @@ Use **Save bar** to keep custom-bar edits before leaving the editor. Capturing o
 
 ## Return to your ship
 
+Open **Baselines > Saved ships** to search up to 64 profiles by name or sort by last use. Select one ship to rename or load it. Select several to review and confirm a batch deletion. Each ship can keep up to 64 saved baseline versions. Storage limits also apply to total blocks and file size.
+
 Saved ships survive restarts and reconnects. Automatic matching tries to match your ship to its saved baseline, including after server transfers. Identical ships or major refits may need manual selection under **Baselines > Saved ships**.
 
 **Baselines > Saved versions** keeps layouts such as Original or Before refit. You can save, rename, restore or replace versions. Capture and blueprint import preserve the previous baseline automatically.

@@ -4,6 +4,12 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 The published PluginHub release is **0.17.16 for Pulsar Legacy and Interim on Windows and Proton**. [PluginHub release PR](https://github.com/StarCpt/PluginHub/pull/362)
 
+## 0.17.18 — Profile and editor fixes
+
+- Manage up to 64 saved ships and 64 versions per ship. Search, sort, rename or delete multiple profiles from Saved ships.
+- Fixed a crash when typing in group search. Saving or canceling a custom bar returns to the list.
+- Named layouts can contain periods. Flight.1 and Flight1 remain separate.
+
 ## 0.17.17 — Monochrome Ship
 
 - Added **Monochrome Ship** to the rendering choices. It shows ship models in your configurable healthy block/wireframe color, with depth shading.

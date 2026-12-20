@@ -209,6 +209,12 @@ namespace Marigold
                 if (next == tab)
                     return;
                 RememberScroll();
+                if (tab == 10)
+                {
+                    ResetShipSelection();
+                    refreshShips = false;
+                    shipQuery = "";
+                }
                 if (tab == 22)
                     customBarDraft = null;
                 if (RecoveryFocus)
@@ -227,6 +233,12 @@ namespace Marigold
                 if (history.Count == 0)
                     return;
                 RememberScroll();
+                if (tab == 10)
+                {
+                    ResetShipSelection();
+                    refreshShips = false;
+                    shipQuery = "";
+                }
                 if (tab == 22)
                     customBarDraft = null;
                 if (RecoveryFocus)
@@ -275,6 +287,7 @@ namespace Marigold
             public override void RecreateControls(bool constructor)
             {
                 RememberScroll();
+                pendingSourceRefresh = null;
                 base.RecreateControls(constructor);
                 scroll = null;
                 content = null;
@@ -501,6 +514,21 @@ namespace Marigold
             {
                 if (PreviewingHud)
                     return base.Update(false);
+                if (tab == 21 && pendingSourceRefresh != null)
+                {
+                    var refresh = pendingSourceRefresh;
+                    pendingSourceRefresh = null;
+                    try { refresh(); }
+                    catch (Exception e) { Status(e.Message); }
+                }
+                // Let the game finish iterating input controls before rebuilding the list.
+                if (refreshShips && tab == 10)
+                {
+                    refreshShips = false;
+                    pageScroll.Remove(tab);
+                    renderedTab = -1;
+                    RecreateControls(false);
+                }
                 if (!hasFocus)
                 {
                     saturationPicker?.CancelDrag();

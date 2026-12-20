@@ -263,7 +263,7 @@ namespace Marigold
                 string[] layouts;
                 try
                 {
-                    layouts = owner.SavedLayoutNames();
+                    layouts = DisplaySettings.SavedLayoutNames(owner.DataRoot);
                 }
                 catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
                 {
