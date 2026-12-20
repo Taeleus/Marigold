@@ -30,15 +30,26 @@ namespace Marigold
             return ShipLayout(screen, appearance, expanded).Bounds;
         }
 
+        // Keep the original default footprint. Above it, use the whole slider travel
+        // to reach the available screen edge instead of clipping half the range.
+        private static float Dimension(float height, float limit, double value, bool expanded)
+        {
+            if (!expanded) return Math.Min(limit, height * (float)value);
+            float normal = Math.Min(height * .7f, limit * .8f);
+            if (value <= .32) return normal * (float)(value / .32);
+            return normal + (limit - normal) * (float)Math.Min(1, (value - .32) / .38);
+        }
+
         public static ShipHudLayout ShipLayout(Vector2 screen, HudAppearance appearance, bool expanded)
         {
             float verticalInsets = ShipVerticalInsets(appearance);
             float horizontalInsets = expanded ? ExpandedHorizontalInsets : CompactHorizontalInsets;
             float limit = Math.Min(screen.X * .6f, Math.Max(1, screen.Y - verticalInsets));
-            float scale = expanded ? screen.Y * .7f / .32f : screen.Y;
-            float side = Math.Min(limit, scale * (float)appearance.Size);
-            float backgroundWidth = Math.Min(limit, scale * (float)appearance.BackgroundWidth);
-            float backgroundHeight = Math.Min(limit, scale * (float)appearance.BackgroundHeight);
+            if (expanded)
+                limit = Math.Min(Math.Max(1, screen.X - horizontalInsets), Math.Max(1, screen.Y - verticalInsets));
+            float side = Dimension(screen.Y, limit, appearance.Size, expanded);
+            float backgroundWidth = Dimension(screen.Y, limit, appearance.BackgroundWidth, expanded);
+            float backgroundHeight = Dimension(screen.Y, limit, appearance.BackgroundHeight, expanded);
             double x = expanded ? appearance.ExpandedX : appearance.X;
             // Anchor to the visible panel so unused space in the square projection can overhang the screen.
             float left = Inset + Travel(screen.X, backgroundWidth, horizontalInsets) * (float)x;

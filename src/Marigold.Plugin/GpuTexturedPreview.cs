@@ -64,7 +64,7 @@ namespace Marigold
                         opacity, GpuDepthTolerance(bounds, view, size), gpuFills, gpuLines);
                     gpuShipRenderer.Submit(frame);
                     requestedGpuFrame = frame;
-                    nextTexturedFrame = now + 1.0 / 30;
+                    nextTexturedFrame = now + 1.0 / controls.GpuPreviewHz;
                     nextGpuTextureRefresh = now + .25;
                     if (refreshTextures)
                         gpuTextureRefreshes++;

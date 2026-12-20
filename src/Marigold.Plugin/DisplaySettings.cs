@@ -136,6 +136,22 @@ namespace Marigold
             Save(path, defaults);
         }
 
+        private static string RatePath(string path) => Path.Combine(Path.GetDirectoryName(path), "gpu-preview-hz.txt");
+
+        public static int LoadGpuRate(string path)
+        {
+            string file = RatePath(path);
+            if (!File.Exists(file) || new FileInfo(file).Length > 8) return 30;
+            string value = File.ReadAllText(file).Trim();
+            return value == "15" ? 15 : value == "24" ? 24 : 30;
+        }
+
+        public static void SaveGpuRate(string path, int rate)
+        {
+            if (rate != 15 && rate != 24 && rate != 30) throw new ArgumentOutOfRangeException(nameof(rate));
+            SaveText(RatePath(path), rate.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         public static void LoadTexturedShipRenderer(string displaySettingsPath, SchematicControls c)
         {
             string path = TexturedShipRendererPath(displaySettingsPath);

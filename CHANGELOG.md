@@ -4,6 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.21.0 — Expanded display and diagnostics (development)
+
+- Expanded ship scale grows through 70%. Set a GPU preview limit of 15, 24 or 30 FPS under Settings.
+- Use /mg diagnostics to copy version, renderer settings and HUD timings without names, paths or log contents.
+
 ## 0.20.0 — Arrange HUD tools (development)
 
 - Undo and redo up to 50 edits. Right-click an element to select it without dragging.

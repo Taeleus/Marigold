@@ -184,6 +184,25 @@ namespace Marigold
                     Status(message);
                 };
                 Note("Switch to CPU here if the experimental GPU renderer cannot draw the ship.");
+                int[] rates = { 15, 24, 30 };
+                var rate = ChoiceField("GPU preview limit", new[] { "15 FPS", "24 FPS", "30 FPS" },
+                    Array.IndexOf(rates, owner.controls.GpuPreviewHz));
+                rate.ItemSelected += () =>
+                {
+                    int index = (int)rate.GetSelectedKey();
+                    if (index < 0 || index >= rates.Length) return;
+                    try
+                    {
+                        DisplaySettings.SaveGpuRate(owner.settingsPath, rates[index]);
+                        owner.controls.GpuPreviewHz = rates[index];
+                    }
+                    catch (Exception error)
+                    {
+                        rate.SelectItemByKey(Array.IndexOf(rates, owner.controls.GpuPreviewHz), false);
+                        Status(error.Message);
+                    }
+                };
+                Note("Limits GPU ship previews for all ships. Does not cap game FPS.");
                 DamagePulses();
             }
 

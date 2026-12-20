@@ -481,7 +481,7 @@ namespace Marigold
         private double buildMs, snapshotMs, drawTotalMs, drawMaxMs, cellSize;
         private int drawSamples;
 
-        private string Statistics()
+        private string Statistics(bool includeTextureDetails = true)
         {
             return (dirty || pending != null ? "Rebuild pending; displayed model: " : "") + "Requested detail " + controls.DetailName + "; " + points.Length / 2
                 + " geometry lines / " + renderedLines + " rendered / " + renderedFills
@@ -492,7 +492,7 @@ namespace Marigold
                 ? "no samples"
                 : (drawTotalMs / drawSamples).ToString("F2") + "/" + drawMaxMs.ToString("F2") + " ms (" + drawSamples + " draws)")
                 + ". HUD CPU only; excludes GPU and other game work."
-                + (controls.Appearance.UsesShipModel ? TexturedStatistics() : "");
+                + (includeTextureDetails && controls.Appearance.UsesShipModel ? TexturedStatistics() : "");
         }
 
         private Point3 cockpitRight = new Point3(1, 0, 0),
@@ -845,6 +845,7 @@ namespace Marigold
             try
             {
                 DisplaySettings.LoadTexturedShipRenderer(settingsPath, controls);
+                controls.GpuPreviewHz = DisplaySettings.LoadGpuRate(settingsPath);
             }
             catch (Exception e)
             {
@@ -963,6 +964,16 @@ namespace Marigold
                     }
                     else if (controls.ReferenceAction != null)
                         response = ReferenceCommand(controls.ReferenceAction);
+                    if (controls.CopyDiagnostics)
+                    {
+                        // Explicit fields only. Never export exception strings, paths or user data.
+                        string summary = "Marigold " + Plugin.Version + " / CLR " + Environment.Version
+                            + " / " + controls.Appearance.Rendering + " / textured preference "
+                            + (controls.UseGpuTexturedShip ? "GPU " + controls.GpuPreviewHz + " Hz" : "CPU")
+                            + " / " + (controls.Expanded ? "expanded" : "compact") + " / " + Statistics(false);
+                        new Sandbox.Graphics.MyClipboardService().SetText(summary);
+                        response = "Marigold diagnostics copied to clipboard.";
+                    }
                     if (controls.StatsRequested)
                     {
                         response = Statistics();

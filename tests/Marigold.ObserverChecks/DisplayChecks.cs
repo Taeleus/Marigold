@@ -362,6 +362,9 @@ internal static class DisplayChecks
         Check(renderer.UseGpuTexturedShip && renderer.Appearance.Rendering == defaults.Appearance.Rendering,
             "A saved display without a renderer preference defaults Textured Ship to GPU and retains its display mode");
         string defaultLayout = File.ReadAllText(defaultsPath);
+        Check(DisplaySettings.LoadGpuRate(defaultsPath) == 30, "Original preview rate by default");
+        DisplaySettings.SaveGpuRate(defaultsPath, 15);
+        Check(DisplaySettings.LoadGpuRate(defaultsPath) == 15, "Local GPU limit round trips");
         DisplaySettings.SaveTexturedShipRenderer(defaultsPath, true);
         DisplaySettings.LoadTexturedShipRenderer(defaultsPath, renderer);
         Check(renderer.UseGpuTexturedShip && File.ReadAllText(defaultsPath) == defaultLayout,

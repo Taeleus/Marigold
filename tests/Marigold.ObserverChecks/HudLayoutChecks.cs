@@ -20,6 +20,18 @@ internal static class HudLayoutChecks
         foreach (var screen in new[] { new Vector2(1920, 1080), new Vector2(3440, 1440) })
         foreach (bool expanded in new[] { false, true })
         {
+            if (expanded)
+            {
+                float previous = 0;
+                foreach (double scale in new[] { .32, .3466, .45, .55, .65, .70 })
+                {
+                    var large = new HudAppearance();
+                    large.ResizeShip(scale);
+                    var model = HudLayoutGeometry.ShipLayout(screen, large, true).Model;
+                    Check(model.Width > previous && model.Height <= screen.Y, "Expanded scale remains responsive");
+                    previous = model.Width;
+                }
+            }
             var appearance = new HudAppearance { Y = 1, ShowShipLabel = false };
             var square = HudLayoutGeometry.ShipLayout(screen, appearance, expanded);
             Check(Near(square.Bounds.Y, screen.Y - square.Model.Height), "Square layouts retain their bottom position");

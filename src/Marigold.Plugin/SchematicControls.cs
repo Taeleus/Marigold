@@ -47,6 +47,8 @@ namespace Marigold
         public bool Expanded;
         public bool Station = false, AutoAssociate = true;
         public bool UseGpuTexturedShip = true;
+        public int GpuPreviewHz = 30;
+        public bool CopyDiagnostics;
         public int Page = 1;
 
         public string GeometryOptions
@@ -124,6 +126,7 @@ namespace Marigold
         public string Execute(string text)
         {
             StatsRequested = false;
+            CopyDiagnostics = false;
             ReferenceAction = null;
             ProfileArgument = null;
             var args = CommandWords(text);
@@ -327,6 +330,9 @@ namespace Marigold
                 case "report":
                     ReferenceAction = args[1].ToLowerInvariant();
                     return "Reference command requested.";
+                case "diagnostics":
+                    CopyDiagnostics = true;
+                    return "Copying diagnostics.";
                 case "stats":
                     StatsRequested = true;
                     return "Statistics requested.";
