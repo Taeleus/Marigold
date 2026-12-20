@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Both launchers support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-**Check your version in `/mg ui`.** This guide covers the **0.29.6** development build. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as interactive inspection, combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
+**Check your version in `/mg ui`.** This guide covers the **0.29.6 release candidate** in [draft PR #522](https://github.com/StarCpt/PluginHub/pull/522). [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as interactive inspection, combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
 
 ## Get started
 

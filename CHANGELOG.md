@@ -4,7 +4,9 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
-## 0.29.6 — Recovery retry (development)
+## 0.29.6 — Release candidate
+
+This candidate includes the changes since 0.17.17, including integrity bars, saved ship management, interactive inspection and combat layouts. [Back up your saved data](README.md#your-saved-data) before testing. Saving upgrades older profile databases to format 7.
 
 - If a backup or reconnect preference file is temporarily locked during recovery, Marigold retries on the next load before activating the restored layout or version history.
 

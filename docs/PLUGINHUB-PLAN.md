@@ -12,9 +12,9 @@
 
 ## Review and submission
 
-[Draft PR #522](https://github.com/StarCpt/PluginHub/pull/522) covers **0.18.0** on `dev`, including the 0.17.18 fixes. Its scope includes saved ships, custom group search, named layouts and integrity bars.
+[Draft PR #522](https://github.com/StarCpt/PluginHub/pull/522) now proposes **0.29.6** from `dev` in place of 0.18.0. The comparison starts at the published 0.17.17 pin. The update includes integrity bars, saved ship management, interactive inspection, combat layouts and rendering changes.
 
-**0.29.6** is a separate development build. For a future submission, read the public descriptor again and compare the entire range from its current pin to the proposed commit. Include the [profile backup instructions](../README.md#install-a-local-package) and describe format 7 compatibility, inspection, combat layouts and rendering changes. Use the menu names from the build being submitted.
+Keep the PR in draft until in-game testing on Legacy and Interim is complete. [Back up the full data folder](../README.md#your-saved-data) before testing. Older releases cannot read profiles saved in format 7.
 
 Use the [release guide](RELEASE.md#test-the-pinned-source) to verify source loading. Keep local binary runs, source compilation and in-game source loading distinct in the review. Link the [changelog](../CHANGELOG.md) and summarize the changes that matter to players.
 
