@@ -3,6 +3,10 @@
 ## Play
 
 - [Get started and install Marigold](../README.md)
+- [Arrange and reuse your HUD](../README.md#arrange-and-reuse-your-hud)
+- [Inspect blocks and slice through decks](COMMANDS.md#inspect-blocks)
+- [Combat layouts and alerts](COMMANDS.md#combat-layouts-and-alerts)
+- [Custom bars and group matching](../README.md#custom-health-bars)
 - [Health bars and display types](../README.md#watch-your-systems)
 - [Saved ships and versions](../README.md#return-to-your-ship)
 - [Chat commands and detailed controls](COMMANDS.md)

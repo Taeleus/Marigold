@@ -1,5 +1,9 @@
 # Performance results
 
+## 0.29.2 offline retest
+
+The [0.29.2 build](https://github.com/Taeleus/Marigold/commit/f3bfe786e9f9ef18d0d1552ba48b70953f96b233) averaged **35.6 ms** and **15,479,760 bytes allocated** per batch on the test thread using the workload below. All 20 batches passed the integrity, combat and display-limit assertions. This measures the offline test workload only. Use the [in-game procedure](PERFORMANCE-TEST.md) to measure FPS.
+
 ## 0.29.1 offline inspection and health probe
 
 Run `./verify-candidate.ps1 -Stress`. The .NET 10 observer harness damages 1,000 more blocks in each of 20 batches on a synthetic 50,000-block grid. Each batch checks transitions, computes health and opens a new inspection overview.

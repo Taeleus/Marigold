@@ -19,11 +19,19 @@ Build from the repository root on Windows with the .NET 10 SDK, .NET Framework 4
 
 Each package contains `plugin.dll`, `plugin.pdb`, and `plugin.xml` for its launcher. The build runs the regression suite and refreshes the package in `artifacts`. Install it separately using the [local package instructions](../README.md#install-a-local-package). The source check compiles the files selected by the manifest without launching Space Engineers.
 
+For a single command that covers both launchers, run `./verify-candidate.ps1 -Stress` from PowerShell to build both packages, verify DLL versions and runtime tags, run the observer checks and compile the manifest sources for both targets. Pass `-Bin64` for a different game installation. Omit `-Stress` to skip the synthetic 50,000-block workload. This command leaves both packages in `artifacts`. Installation and in-game checks are separate.
+
+## Verification status
+
+Both 0.29.2 packages passed the build, runtime tag and observer checks. The installed Legacy and Interim compilers accepted all 71 selected sources in Debug and Release. The [offline stress test](PERFORMANCE-RESULTS.md) passed. The squash onto `feature-complete` preserved the tested file tree.
+
+Test the final source pin separately on each launcher. Fresh installation, in-game rendering, reconnects and loading from the public listing remain separate checks.
+
 ## Profile compatibility
 
-Run `./verify-candidate.ps1 -Stress` from PowerShell to build both packages, verify DLL versions and runtime tags, run the observer checks and compile the manifest sources for both targets. Pass `-Bin64` for a different game installation. Omit `-Stress` to skip the synthetic 50,000-block workload. This command leaves both packages in artifacts. Installation and in-game checks are separate.
+Close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The first save after upgrading an older profile database preserves a versioned copy alongside the rolling backup.
 
-Before running a pt2 build against existing data, close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The version 7 profile writer preserves a versioned backup on first upgrade. To test an older build again, use the untouched copy in a separate game data folder or restore it with the game closed.
+The offline upgrade test read a format 6 profile from 0.23.1, saved it in format 7 and confirmed the original backup remained byte-identical after two saves. Older builds that only read format 6 or earlier need their original data. Restore the full pre-test copy with the game closed or test in a separate game data folder.
 
 ## Test the pinned source
 

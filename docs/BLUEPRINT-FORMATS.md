@@ -1,6 +1,6 @@
 # Blueprint formats
 
-Marigold reads Space Engineers XML ship blueprints in plain or gzip-compressed `.sbc` files. **Baselines → Import blueprint → Find blueprint** searches any combination of Local, Workshop, and Cloud by part of the blueprint name. The browser uses these sources:
+Marigold reads Space Engineers XML ship blueprints in plain or gzip-compressed `.sbc` files. **Ships → Import blueprint → Find blueprint** searches any combination of Local, Workshop, and Cloud by part of the blueprint name. The browser uses these sources:
 
 - **Local** searches `Blueprints/local` under the active game data folder, including a custom `-appdata` location. It includes nested folders and skips directory links.
 - **Workshop** searches `bp.sbc` files already in the current game's Steam Workshop cache. It does not download Workshop items.

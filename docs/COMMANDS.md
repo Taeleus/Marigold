@@ -52,7 +52,11 @@ States: `all faults missing damaged broken added replaced unknown`. `broken` mea
 
 Yellow is faint damage, orange is non-functional, pulsing red is absent from the observed grid, green is added, purple is replaced, and gray is unreadable integrity data. Reference/preview data never changes the game world.
 
-To keep the bars and hide only the model, turn off **Display → Show ship schematic**. Use **Display → Rendering mode** to select **HD Wireframe**, **SD Wireframe**, **Outlines only**, **Textured Ship** or **Monochrome Ship**. Monochrome uses the healthy block color with depth shading. Both model views share a renderer preference. Wireframe displays block bounds, while Textured Ship uses available models, paint, and textures with simpler shapes where needed. Under **Settings → Performance → Textured Ship renderer**, choose **CPU** if the experimental GPU view cannot draw your ship. Your renderer choice saves for all ships. If a GPU frame is still loading or unavailable, the wireframe and damage marks remain visible.
+Turn off **Display → Show ship schematic** to keep only the bars. Under **Display → Rendering mode**, choose HD Wireframe, SD Wireframe, Outlines only, Textured Ship or Monochrome Ship.
+
+- **HD Wireframe** is the default. To try GPU rendering, enable **Settings → Performance → Use GPU for HD Wireframe (experimental)**. CPU wireframe remains available while waiting for GPU output.
+- **Textured Ship** shows available models, paint and textures. **Monochrome Ship** shades the models in the healthy block color. Both use **Settings → Performance → Textured Ship renderer**. GPU is the default for these views. Choose CPU to change both for all ships.
+- **GPU preview limit** sets the preview target to 15, 24 or 30 FPS. Use `/mg stats` to check the active renderer.
 
 Display preferences live in `display.txt` under the [Marigold data folder](#data-location). Saving retains the previous file as `.bak`. Marigold logs unreadable preferences and uses defaults at startup. View angle, spin, and marker page reset each launch.
 
@@ -82,17 +86,43 @@ Capture/clear/delete/recover and blueprint acceptance require a second identical
 
 `/mg language en|es` changes UI label language. Controls, headings and menu descriptions are translated; dynamic diagnostic messages may remain English.
 
+## Inspect blocks
+
+With a baseline loaded, open **Overview → Inspect blocks**. Click a block to see its condition, integrity, system and terminal groups. **Track block** immediately saves a custom bar for it. **Isolate** focuses on its system. **All systems** restores the other systems.
+
+Choose **Axis** to change the viewing direction and **Rotate** for a quarter turn. Right-drag to pan. Enable **Slice** to move through layers with the mouse wheel. Hold Shift to move ten at a time. **Hull context** shows the surrounding silhouette. Above 6,000 visible blocks, zoom or slice for individual footprints. Reopen inspection for a fresh snapshot.
+
+## Combat layouts and alerts
+
+Save your normal layout first. Arrange and apply the combat HUD, then go to **Settings → Combat**. Confirm **Save current HUD as combat layout**, enable **Use combat layout on damage** and reload the normal layout from **Save & share**.
+
+A new hit activates the combat layout for the **Expand on damage** duration, or 30 seconds if expansion is off. Further hits restart the timer. The saved layout replaces automatic expansion. Custom bars, filters and the rendering mode stay with the active ship. Opening the panel shows the normal layout.
+
+Enable **Warn when a system falls below 25%** for system alerts. For a custom bar, open **Edit bar → Warn below total integrity** and select Off, 25%, 50% or 75%. This checks the whole group even when each member has its own bar. Alerts share a five-second cooldown.
+
 ## Recovery, versions and customization
 
 `/mg profile force NUMBER` searches surviving blocks for an alignment when the original cockpit is gone. Wait for a preview, then use `/mg recovery next`, `/mg recovery accept`, or `/mg recovery cancel`. In **Recovery tools → Preview recovery**, drag the model or scroll to inspect it. The X/Y/Z buttons move the baseline by one cell or rotate it by 90 degrees around the baseline origin. If the search finds no alignment, the preview gives you an unverified starting point. Acceptance requires three exact matches and saves the alignment without recapturing. Closing an unaccepted preview discards its changes. Automatic matching can reuse the latest accepted alignment for that baseline when the remnant is still recognizable.
 
-`/mg isolate thrusters,power,tanks` combines categories; legacy `gas` settings/commands migrate to `tanks`, and `mechanical` migrates to `other`. `none` hides all. Systems offers hidden/wireframe/faint/highlighted hull styles. Damage markers retain state colors; station hulls use the same category visibility and brightness styles.
+`/mg isolate thrusters,power,tanks` combines categories; legacy `gas` settings/commands migrate to `tanks`, and `mechanical` migrates to `other`. `none` hides all. In **Overview → Systems and filters**, choose **Advanced** to style a system or all systems. **Normal** follows the selected rendering mode. **Wireframe** draws lines in place of a system’s model while keeping damage fills visible. Other choices are **Hidden**, **Faint outline** and **Highlighted**. Damage markers retain their state colors.
 
-Focusing on selected systems shows the others as faint outlines. **Overview > Systems and filters > Other systems opacity** adjusts their visibility. Set it to zero to hide them.
+Use **Other systems opacity** to dim systems outside the selection or set it to zero to hide them.
 
-**Arrange HUD** supports dragging, corner resizing, and typed percentages for position, size, background dimensions, and opacity. Enable **Scale background with ship** to link background size to **Ship scale**. **Settings** contains the missing-block and fresh-damage pulse toggles. In **Save & share**, use **Save as my default**, **Save for this ship**, named layouts, or clipboard import/export. Loading a layout preserves language, automatic matching, and station settings. In Arrange HUD, **Apply layout** saves custom bars with the ship profile. Named layouts accept up to 40 letters, digits, spaces, periods, hyphens or underscores. Names made entirely of spaces and periods and Windows device names are reserved. Ship and version names still exclude periods.
+### Arrange and save the HUD
 
-In **Display > State colors**, **Choose color visually...** opens a hue strip and a saturation/brightness square for the selected state. The swatches show the draft and original colors. **Set RGB** updates the picker from an exact six-digit value; **Use color** applies the selection, while Back/Cancel discards it. **Save display** keeps an applied color. The same picker is available under **Health bars > Bar colors**; applying an independent bar color disables outline matching.
+In **Arrange HUD**, drag elements, resize bars by their corners or enter exact percentages. Turn on **Scale background with ship** to link the background dimensions to **Ship scale**. **Apply layout** saves custom bar changes with the ship profile.
+
+For the schematic and system bars, open **Save & share** and choose **Save as my default** or **Save for this ship**. You can also save named layouts or share a layout through the clipboard. Loading one preserves language, automatic matching and station settings.
+
+Named layouts accept up to 40 letters, digits, spaces, periods, hyphens or underscores. Windows device names and names made entirely of spaces and periods are reserved. Ship and version names exclude periods.
+
+### Colors and damage effects
+
+Under **Settings → Damage pulses**, **Pulse missing blocks** controls the recurring pulse. **Flash new hits and repairs** briefly marks hits in their state color and repairs in green.
+
+Under **Display → State colors**, **Choose color visually...** opens a hue strip and a saturation and brightness square. Compare the draft and original swatches or use **Set RGB** to enter a six-digit hex value. **Use color** applies the selection. Back or Cancel discards it. Save your display to keep the color. The same picker under **Health bars → Bar colors** lets you choose an independent bar color.
+
+### Saved ships and baseline versions
 
 **Ships → Saved versions** holds independent named copies and shows their source and date. Capture, import, or loading a baseline archives the previous reference when needed. Restoring a version with a different anchor opens a recovery preview before changing the active baseline. Each ship can have up to 64 saved versions.
 
@@ -110,17 +140,25 @@ Choose **Combined integrity** for a system or group to show the percentage of ma
 
 **Health bars → Bar colors** changes the healthy segment color or links it to the healthy schematic outline. Other segments use the state colors. Select **Power** to give reactors, batteries, or solar panels their own sections. Unchecked sources stay in **Other**, so every expected power block still counts. Save the display to keep these settings.
 
-**Health bars > Custom bars** creates up to 16 bars for a named terminal block or an existing main-grid terminal group. Find selections by name; only currently present blocks matching the saved baseline become members. Damage and repairs update automatically: destroyed/replaced blocks stay red, and repaired blocks return healthy even if the terminal group disappears. Use **Update tracked blocks** only after adding/removing blocks in a terminal group and wanting this bar to follow the changed list. It requires confirmation and replaces the tracked list with the group's current matching baseline blocks; former members absent from that list stop counting.
+### Custom bars
 
-New single blocks use **Integrity**. New groups start with **Segmented integrity**. A group can have up to 512 segments. Below four pixels per member the display switches to a combined total until the bar is widened. Select **Individual integrity** for up to 32 members. In **Edit bar**, use **Move earlier** or **Move later** to order members and **HUD name** to label individual bars. **Arrange HUD** moves the whole stack. Width and height apply to each bar. Spacing is a percentage of screen height in both orientations.
+In **Health bars → Custom bars**, create up to 16 bars per ship. Search by block or terminal group name. Only blocks currently on the main grid that match the baseline can become members.
+
+Damage and repairs update automatically. Destroyed and replaced members stay red until restored, even if the terminal group disappears. Use **Update tracked blocks** only to change membership. Confirming replaces the tracked list with the group’s current matching blocks. Members absent from that list stop counting.
+
+**Duplicate** previews a copy using the original bar’s readings. **Save bar** creates an independent bar. Leaving without saving discards the copy.
+
+Under **Copy group bars from**, select a saved ship and confirm **Match groups**. Only exact group names on the current grid qualify. The new bars use the destination ship’s matching baseline members. Existing groups, unmatched groups and groups too large for their display type are skipped. Marigold fills the remaining slots in order and reports the results.
+
+New single blocks use **Integrity**. Groups of up to 512 members default to **Segmented integrity**. Use **Combined integrity** for larger groups. A group can have up to 512 segments. Below four pixels per member the display switches to a combined total until the bar is widened. Select **Individual integrity** for up to 32 members. In **Edit bar**, use **Move earlier** or **Move later** to order members and **HUD name** to label individual bars. **Arrange HUD** moves the whole stack. Width and height apply to each bar. Spacing is a percentage of screen height in both orientations.
 
 For horizontal stacks, the width range adjusts to the screen, member count and spacing. A wide row can use bars narrower than 5% so you can still move it. Reduce spacing to make more room for each bar.
 
-Custom-bar edits preview immediately and use **Save bar**, independently from Save display. Leaving the editor discards unsaved edits. Members, names and layouts belong to the ship and its saved baseline versions, not shared display presets/clipboard layouts. Recovery and changing the main cockpit preserve the coordinate alignment. A new capture/import starts new custom-bar selections, while the previous ones remain in the archived baseline.
+Use **Save bar** to keep edits to a custom bar. Saving a display layout is a separate action. Leaving the editor discards unsaved edits. Members, names and layouts belong to the ship and its saved baseline versions, not shared display presets/clipboard layouts. Recovery and changing the main cockpit preserve the coordinate alignment. A new capture/import starts new custom-bar selections, while the previous ones remain in the archived baseline.
 
 ## Version controls and remembered matching
 
-Ships > Saved versions: **Save new version** creates a named copy of the active baseline. **Rename version** uses the name input to rename the selected copy without changing its blocks. **Replace version** copies the active baseline into the selected slot and preserves the overwritten copy in another slot. Use/rename/replace/delete require a second click. A full library refuses replacement before overwriting anything; remove an unwanted version first.
+Under **Ships → Saved versions**, **Save new version** creates a named copy of the active baseline. **Rename version** uses the name input to rename the selected copy without changing its blocks. **Replace version** copies the active baseline into the selected slot and preserves the overwritten copy in another slot. Use/rename/replace/delete require a second click. A full library refuses replacement before overwriting anything; remove an unwanted version first.
 
 Remembered recovery can accept partial repairs when its remnant and expected-layout checks meet the 75% automatic threshold, with eight exact matches in each comparison. A changed cockpit type can match on surrounding structure. Ambiguity, auto-off, manual-detach and stable-observation safeguards remain. The original baseline and missing-block denominator never shrink to fit the remnant.
 
