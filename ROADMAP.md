@@ -10,7 +10,7 @@
 
 ## Experimental development
 
-**0.29.4** focuses on warning delivery, large blueprint searches, deleted ship recovery and layout errors. These changes are separate from the 0.18.0 submission.
+**0.29.5** keeps the latest deleted ship files with the rolling database backup and clears expired archives. These changes are separate from the 0.18.0 submission.
 
 - **Layouts** — reorganized menus, first-use guidance, named layouts, HUD editing, duplicate bar previews and group matching across ships.
 - **Combat** — temporary layouts, conditional bars, integrity warnings and brief flashes for hits and repairs.

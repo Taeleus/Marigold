@@ -151,7 +151,7 @@ namespace Marigold
             { "Delete selected", "Eliminar naves seleccionadas" },
             { "Confirm delete", "Confirmar eliminación" },
             { "Delete selected ships ({0})?", "¿Eliminar las naves seleccionadas ({0})?" },
-            { "Selected ships will be detached and deleted. Their layouts and saved versions will be archived.", "Se desvincularán y eliminarán las naves seleccionadas. Se archivarán sus diseños y versiones guardadas." },
+            { "Delete and detach these ships? Layouts and saved versions expire on the next profile save.", "¿Eliminar y desvincular estas naves? Los diseños y las versiones caducan al volver a guardar los perfiles." },
             { "Saved ships deleted: {0}.", "Naves guardadas eliminadas: {0}." },
             { "Saved ships ({0}/{1})", "Naves guardadas ({0}/{1})" },
             { "Select ships to delete to free up space for a new profile.", "Selecciona las naves que quieras eliminar para hacer sitio a un perfil nuevo." },

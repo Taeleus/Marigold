@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Both launchers support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-**Check your version in `/mg ui`.** This guide covers the **0.29.4** development build. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as interactive inspection, combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
+**Check your version in `/mg ui`.** This guide covers the **0.29.5** development build. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as interactive inspection, combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
 
 ## Get started
 
@@ -156,7 +156,7 @@ Wireframe modes draw from block bounds. **Textured Ship** uses available models,
 
 ## Install a local package
 
-**Back up before testing 0.29.4.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Saving a profile upgrades older databases to format 7. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your pre-test copy. Keep newer data separately.
+**Back up before testing 0.29.5.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Saving a profile upgrades older databases to format 7. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your pre-test copy. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 
@@ -178,9 +178,9 @@ If Windows blocks a trusted downloaded package with error **0x80131515**, unbloc
 
 Profiles and settings live in **`<game user data>/Storage/Marigold`**. Normally this is **`%APPDATA%/SpaceEngineers/Storage/Marigold`**. A custom `-appdata` location has its own data. Back up this folder before upgrading or moving computers.
 
-Deleting a ship moves its saved versions and display settings into `deleted-ships/<profile ID>`. Restoring a profile database that contains that ID brings the files back without replacing newer copies. Marigold sets no age or size limit on this archive, so it can grow over time.
+Deleting a ship moves its saved versions and display settings into `deleted-ships/<profile ID>`. Restoring its profile database brings those files back without replacing newer copies. Deleting the same ship again archives its latest settings.
 
-**To free disk space**, close the game and back up the entire Marigold folder. Remove only the folders inside `deleted-ships` whose layouts and saved versions you no longer need. If you’re unsure which ID belongs to a ship, keep it. Restoring `profiles.bin` alone cannot bring back files you removed.
+**Recovery lasts until the next successful save of the main profile database**, even if you save a different ship. That save replaces `profiles.bin.bak` and clears expired ship archives. Restarting the game or saving display settings alone does not expire them. For long-term recovery, back up the entire Marigold folder before deleting ships or upgrading from 0.29.4. An old copy of `profiles.bin` alone cannot restore expired files.
 
 ## Help and feedback
 

@@ -4,6 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.29.5 — Deleted ship cleanup (development)
+
+- Deleting a restored ship again now archives its latest layout and saved versions, including the correct reconnect setting.
+- Deleted ship files follow the rolling profile backup. The next successful save of the main profile database clears expired archives. Back up the full Marigold data folder before upgrading if you need older archives.
+
 ## 0.29.4 — Stabilization (development)
 
 - Queued integrity warnings disappear when a custom bar stops being tracked. Active bars still warn during sustained damage.

@@ -198,8 +198,72 @@ namespace Marigold
                 TransferShipFiles(profile.Id, true);
         }
 
-        // The rolling database backup can bring a deleted ID back. Keep its files separate
-        // from active data, and never replace a newer copy or follow a directory link.
+        private static readonly string[] DisplaySuffixes = { "", ".bak", ".default" };
+
+        private static bool IsRevisionFile(string name)
+        {
+            if (name == "profiles.bin" || name == "profiles.bin.bak") return true;
+            for (int v = 1; v < Version; v++)
+                if (name == "profiles.bin.v" + v + ".bak") return true;
+            return false;
+        }
+
+        private static void RemoveEmptyFolder(string folder)
+        {
+            if (Directory.Exists(folder) && !IsLink(folder) && Directory.GetFileSystemEntries(folder).Length == 0)
+                Directory.Delete(folder, false);
+        }
+
+        // Only the main database rotates the backup that can restore a deleted ship.
+        // Never recurse through an archive or remove files with unrecognized names.
+        private void PruneExpiredArchives(List<ShipProfile> previous)
+        {
+            if (revisions || recovery) return;
+            string archive = Path.Combine(Path.GetDirectoryName(path), "deleted-ships");
+            try
+            {
+                if (!Directory.Exists(archive) || IsLink(archive)) return;
+                var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var ship in previous) keep.Add(ship.Id);
+                foreach (var ship in profiles) keep.Add(ship.Id);
+                foreach (string saved in Directory.GetDirectories(archive))
+                {
+                    string id = Path.GetFileName(saved);
+                    if (id.Length != 32 || !Guid.TryParseExact(id, "N", out _) || keep.Contains(id) || IsLink(saved))
+                        continue;
+                    try
+                    {
+                        foreach (string suffix in DisplaySuffixes)
+                            DeleteRegularFile(Path.Combine(saved, "display.txt" + suffix));
+                        string versions = Path.Combine(saved, "revisions");
+                        if (Directory.Exists(versions) && !IsLink(versions))
+                        {
+                            foreach (string file in Directory.GetFiles(versions))
+                                if (IsRevisionFile(Path.GetFileName(file))) DeleteRegularFile(file);
+                            RemoveEmptyFolder(versions);
+                        }
+                        RemoveEmptyFolder(saved);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        reportFileError?.Invoke("Could not expire ship archive " + id + ": " + e.Message);
+                    }
+                }
+                RemoveEmptyFolder(archive);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                reportFileError?.Invoke("Could not check ship archives: " + e.Message);
+            }
+        }
+
+        private static void DeleteRegularFile(string file)
+        {
+            if (File.Exists(file) && !IsLink(file)) File.Delete(file);
+        }
+
+        // A manual database restore may leave an older archive alongside newer live files.
+        // Live data wins on restore. On deletion it replaces the previous archived generation.
         private void TransferShipFiles(string id, bool restore)
         {
             if (!Guid.TryParseExact(id, "N", out _) || id.Length != 32) return;
@@ -213,27 +277,49 @@ namespace Marigold
                 if (restore && !Directory.Exists(saved)) return;
                 if (IsLink(archive) || IsLink(saved) || IsLink(histories)) return;
 
-                void Transfer(string active, string name, bool folder = false)
+                void Transfer(string active, string archived)
                 {
-                    string archived = Path.Combine(saved, name);
                     string from = restore ? archived : active;
                     string to = restore ? active : archived;
-                    if (!(folder ? Directory.Exists(from) : File.Exists(from)) || IsLink(from)) return;
-                    if (File.Exists(to) || Directory.Exists(to)) return;
+                    if (!File.Exists(from) || IsLink(from) || IsLink(to)) return;
                     Directory.CreateDirectory(Path.GetDirectoryName(to));
-                    if (folder) Directory.Move(from, to);
-                    else File.Move(from, to);
+                    if (!File.Exists(to)) File.Move(from, to);
+                    else if (!restore) File.Replace(from, to, null);
                 }
 
-                Transfer(Path.Combine(histories, id), "revisions", true);
+                string live = Path.Combine(histories, id);
+                string past = Path.Combine(saved, "revisions");
+                string source = restore ? past : live;
+                if (Directory.Exists(source) && !IsLink(source) && !IsLink(restore ? live : past)
+                    && !(restore && File.Exists(Path.Combine(live, "profiles.bin"))))
+                {
+                    var names = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (string file in Directory.GetFiles(source))
+                    {
+                        string name = Path.GetFileName(file);
+                        if (!IsRevisionFile(name)) continue;
+                        names.Add(name);
+                        Transfer(Path.Combine(live, name), Path.Combine(past, name));
+                    }
+                    if (!restore && names.Contains("profiles.bin") && Directory.Exists(past))
+                        foreach (string file in Directory.GetFiles(past))
+                            if (IsRevisionFile(Path.GetFileName(file)) && !names.Contains(Path.GetFileName(file)))
+                                DeleteRegularFile(file);
+                    RemoveEmptyFolder(source);
+                }
+
                 if (!restore || !File.Exists(layout))
                 {
-                    Transfer(layout, "display.txt");
-                    Transfer(layout + ".bak", "display.txt.bak");
-                    Transfer(layout + ".default", "display.txt.default");
+                    bool hasLayout = File.Exists(layout) && !IsLink(layout);
+                    foreach (string suffix in DisplaySuffixes)
+                    {
+                        string active = layout + suffix;
+                        string archived = Path.Combine(saved, "display.txt" + suffix);
+                        if (!restore && hasLayout && !File.Exists(active)) DeleteRegularFile(archived);
+                        else Transfer(active, archived);
+                    }
                 }
-                if (restore && Directory.GetFileSystemEntries(saved).Length == 0)
-                    Directory.Delete(saved, false);
+                if (restore) RemoveEmptyFolder(saved);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -400,7 +486,8 @@ namespace Marigold
 
                 if (new FileInfo(temp).Length > 64 * 1024 * 1024)
                     throw new InvalidOperationException("Profile database exceeds 64 MB.");
-                if (File.Exists(path))
+                bool rotating = File.Exists(path);
+                if (rotating)
                 {
                     // Preserve the last pre-upgrade database separately from the rotating backup.
                     int prior;
@@ -430,8 +517,10 @@ namespace Marigold
                 }
                 else
                     File.Move(temp, path);
+                var previous = profiles;
                 profiles = next;
                 nextNumber = following;
+                if (rotating) PruneExpiredArchives(previous);
             }
             finally
             {

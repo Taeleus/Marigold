@@ -343,7 +343,7 @@ namespace Marigold
             {
                 var deleted = profileStore.Find(controls.ProfileArgument);
                 DeleteProfiles(new HashSet<string> { deleted.Id });
-                return "Deleted profile " + deleted.Name + ". Previous database retained in backup.";
+                return "Deleted profile " + deleted.Name + ". Backup expires on the next profile save.";
             }
 
             if (grid == null || grid.Closed || grid.MarkedForClose)

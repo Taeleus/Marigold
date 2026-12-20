@@ -178,6 +178,51 @@ internal static partial class CustomHealthBarChecks
         main = new ProfileStore(root);
         Check(main.Find(ship.Id) != null && Directory.Exists(history) && File.ReadAllText(layout) == "newer"
             && !File.Exists(layout + ".default"), "Manual restore preserves newer display settings");
+
+        string archives = Path.Combine(root, "deleted-ships");
+        string saved = Path.Combine(archives, ship.Id);
+        string past = Path.Combine(saved, "revisions");
+        Directory.CreateDirectory(past);
+        File.WriteAllText(Path.Combine(past, "profiles.bin"), "stale");
+        File.WriteAllText(Path.Combine(past, "profiles.bin.bak"), "stale");
+        main.Delete(ship.Id);
+        Check(!File.Exists(layout) && !Directory.Exists(history)
+            && File.ReadAllText(Path.Combine(saved, "display.txt")) == "newer"
+            && !File.Exists(Path.Combine(saved, "display.txt.default"))
+            && !File.Exists(Path.Combine(saved, "display.txt.bak")), "Second deletion replaces stale layout and flags");
+        Check(new ProfileStore(past, revisions: true).Find(ship.Id) != null
+            && !File.Exists(Path.Combine(past, "profiles.bin.bak")), "Second deletion replaces stale history");
+        File.WriteAllBytes(Path.Combine(root, "profiles.bin"), new byte[] { 0 });
+        main = new ProfileStore(root);
+        main.Recover();
+        Check(File.ReadAllText(layout) == "newer" && !File.Exists(layout + ".default")
+            && new ProfileStore(history, revisions: true).Find(ship.Id) != null, "Recover the newest generation");
+
+        main.Delete(ship.Id);
+        var invalid = other.Copy();
+        invalid.Name = "";
+        Reject(() => main.Put(invalid), "Invalid database update");
+        Check(Directory.Exists(saved), "Failed save does not rotate archives");
+        main = new ProfileStore(root);
+        Check(Directory.Exists(saved), "Reopening does not expire the rolling backup");
+        main.Put(other.Copy());
+        Check(!Directory.Exists(saved) && File.Exists(untouched), "Successful rotation expires only the old archive");
+
+        for (int i = 0; i < 4; i++)
+        {
+            var temporary = Profile(new[] { Block(3) });
+            main.Put(temporary);
+            File.WriteAllText(Path.Combine(root, "display-" + temporary.Id + ".txt"), "current");
+            main.Delete(temporary.Id);
+            Check(Directory.GetDirectories(archives).Length == 1, "No archive buildup across deletions");
+        }
+        string expired = Directory.GetDirectories(archives).Single();
+        File.WriteAllText(Path.Combine(expired, "personal.txt"), "keep");
+        string unrelated = Directory.CreateDirectory(Path.Combine(archives, "personal")).FullName;
+        File.WriteAllText(Path.Combine(unrelated, "display.txt"), "keep");
+        main.Put(other.Copy());
+        Check(File.Exists(Path.Combine(expired, "personal.txt")) && !File.Exists(Path.Combine(expired, "display.txt"))
+            && File.Exists(Path.Combine(unrelated, "display.txt")), "Ignore unrelated files and folders");
     }
 
     private static void VerifyBackupRouting(string root)

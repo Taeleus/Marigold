@@ -1,5 +1,9 @@
 # Performance results
 
+## 0.29.5 offline retest
+
+The synthetic 50,000-block workload passed all 20 batches. Health and inspection averaged **35.1 ms** and **15,480,145 bytes allocated** per batch on the test thread. This workload excludes file operations and in-game rendering.
+
 ## 0.29.4 offline retest
 
 The synthetic 50,000-block workload passed all 20 batches. Health and inspection averaged **35.8 ms** and **15,479,760 bytes allocated** per batch on the test thread. These figures exclude in-game rendering.

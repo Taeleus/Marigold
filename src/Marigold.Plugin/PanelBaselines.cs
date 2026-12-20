@@ -212,7 +212,7 @@ namespace Marigold
                 if (confirmShipDeletion)
                 {
                     Heading(string.Format(T("Delete selected ships ({0})?"), markedShips.Count));
-                    Note("Selected ships will be detached and deleted. Their layouts and saved versions will be archived.");
+                    Note("Delete and detach these ships? Layouts and saved versions expire on the next profile save.");
                     ActionRow("Cancel", () =>
                     {
                         confirmShipDeletion = false;
