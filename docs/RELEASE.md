@@ -21,7 +21,9 @@ Each package contains `plugin.dll`, `plugin.pdb`, and `plugin.xml` for its launc
 
 ## Profile compatibility
 
-Before running a feature-complete build against existing data, close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The version 6 profile writer preserves a versioned backup on first upgrade. To test an older build again, use the untouched copy in a separate game data folder or restore it with the game closed.
+Run `./verify-candidate.ps1 -Stress` from PowerShell to build both packages, verify DLL versions and runtime tags, run the observer checks and compile the manifest sources for both targets. Pass `-Bin64` for a different game installation. Omit `-Stress` to skip the synthetic 50,000-block workload. This command leaves both packages in artifacts. Installation and in-game checks are separate.
+
+Before running a pt2 build against existing data, close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The version 7 profile writer preserves a versioned backup on first upgrade. To test an older build again, use the untouched copy in a separate game data folder or restore it with the game closed.
 
 ## Test the pinned source
 

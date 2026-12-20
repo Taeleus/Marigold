@@ -128,7 +128,7 @@ Coarse wireframe detail may merge small gaps. Outer extents still follow the act
 
 ## Data location
 
-Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.23.1](../README.md#install-a-local-package).
+Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.29.2](../README.md#install-a-local-package).
 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
 

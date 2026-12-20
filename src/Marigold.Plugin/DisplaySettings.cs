@@ -143,20 +143,56 @@ namespace Marigold
             string file = CombatPath(path);
             if (!File.Exists(file) || new FileInfo(file).Length > 32) return;
             var parts = File.ReadAllText(file).Split(',');
-            if (parts.Length != 2 || !int.TryParse(parts[0], out int seconds)
+            if ((parts.Length != 2 && parts.Length != 3) || !int.TryParse(parts[0], out int seconds)
                 || !bool.TryParse(parts[1], out bool alerts) || !ValidDuration(seconds)) return;
+            controls.UseCombatLayout = parts.Length == 3 && parts[2] == "True";
             controls.CombatSeconds = seconds;
             controls.CriticalAlerts = alerts;
         }
 
         private static bool ValidDuration(int seconds) => seconds == 0 || seconds == 15 || seconds == 30 || seconds == 60;
 
-        public static void SaveCombat(string path, SchematicControls controls, int seconds, bool alerts)
+        public static void SaveCombat(string path, SchematicControls controls, int seconds, bool alerts, bool? useLayout = null)
         {
             if (!ValidDuration(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
-            SaveText(CombatPath(path), seconds + "," + alerts);
+            bool enabled = useLayout ?? controls.UseCombatLayout;
+            SaveText(CombatPath(path), seconds + "," + alerts + "," + enabled);
+            controls.UseCombatLayout = enabled;
             controls.CombatSeconds = seconds;
             controls.CriticalAlerts = alerts;
+        }
+
+        private static string CombatLayoutPath(string path) => Path.Combine(Path.GetDirectoryName(path), "combat-display.txt");
+
+        public static SchematicControls LoadCombatLayout(string path)
+        {
+            string file = CombatLayoutPath(path);
+            if (!File.Exists(file)) return null;
+            var copy = new SchematicControls();
+            Load(file, copy);
+            return copy;
+        }
+
+        public static SchematicControls SaveCombatLayout(string path, SchematicControls current)
+        {
+            // Never share mutable settings with the editable flight layout.
+            var copy = new SchematicControls();
+            Import(Export(current), copy);
+            Save(CombatLayoutPath(path), copy);
+            return copy;
+        }
+
+        private static string WireframePath(string path) => Path.Combine(Path.GetDirectoryName(path), "gpu-wireframe.txt");
+
+        public static bool LoadGpuWireframe(string path)
+        {
+            string file = WireframePath(path);
+            return File.Exists(file) && new FileInfo(file).Length <= 8 && File.ReadAllText(file).Trim() == "on";
+        }
+
+        public static void SaveGpuWireframe(string path, bool enabled)
+        {
+            SaveText(WireframePath(path), enabled ? "on" : "off");
         }
 
         private static string RatePath(string path) => Path.Combine(Path.GetDirectoryName(path), "gpu-preview-hz.txt");

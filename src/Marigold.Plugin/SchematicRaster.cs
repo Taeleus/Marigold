@@ -54,11 +54,15 @@ namespace Marigold
             Pixels = new byte[size * size * 4];
         }
 
-        public void Begin(float[] surfaceDepth = null, int surfaceSize = 0, double depthTolerance = 0)
+        public void Begin(float[] surfaceDepth = null, int surfaceSize = 0, double depthTolerance = 0, byte[] surfacePixels = null)
         {
             Array.Clear(fillMasks, 0, fillMasks.Length);
             Array.Clear(samples, 0, samples.Length);
             hasCoveredFills = false;
+            if (surfacePixels != null && surfaceSize > 0 && (long)surfaceSize * surfaceSize <= surfacePixels.Length / 4)
+                UpdateSurfaceCoverage(surfacePixels, surfaceSize);
+            else
+                maskedSurface = null;
             this.surfaceDepth = surfaceDepth != null && surfaceSize > 0 && (long)surfaceSize * surfaceSize <= surfaceDepth.Length
                 ? surfaceDepth : null;
             this.depthTolerance = depthTolerance;
@@ -79,7 +83,7 @@ namespace Marigold
             }
         }
 
-        public void Fill(Point3[] projected, int start, double zoom, int layer)
+        public void Fill(Point3[] projected, int start, double zoom, int layer, bool wireframe = false)
         {
             int edgeCount = 0;
             double top = sampleSide, bottom = 0;
@@ -122,7 +126,7 @@ namespace Marigold
                 int end = (int)Math.Ceiling(right - .5);
                 if (first < end)
                 {
-                    MarkSpan(layer, y, first, end);
+                    MarkSpan(layer, y, first, end, wireframe);
                     covered = true;
                 }
                 else
@@ -143,7 +147,7 @@ namespace Marigold
                     fallbackY = (int)middle;
                 }
                 if (fallbackY >= 0)
-                    MarkSpan(layer, fallbackY, fallbackX, fallbackX + 1);
+                    MarkSpan(layer, fallbackY, fallbackX, fallbackX + 1, wireframe);
             }
         }
 
@@ -165,7 +169,7 @@ namespace Marigold
             return left < right;
         }
 
-        private void MarkSpan(int layer, int row, int first, int end)
+        private void MarkSpan(int layer, int row, int first, int end, bool wireframe)
         {
             int rowStart = layer * wordsPerLayer + row * wordsPerRow;
             int firstWord = first / 64, lastWord = (end - 1) / 64;
@@ -181,6 +185,11 @@ namespace Marigold
                 int low = Math.Max(0, first - start);
                 int high = Math.Min(64, end - start);
                 ulong visible = (ulong.MaxValue << low) & (ulong.MaxValue >> (64 - high));
+                // Clip before combining regions so a wireframe marker can cross the
+                // silhouette without letting nearby textured damage bleed outside it.
+                if (!wireframe && maskedSurface != null && layer < MissingFillLayer)
+                    visible &= surfaceCoverage[row * wordsPerRow + word];
+                if (visible == 0) continue;
                 if (depthAware)
                 {
                     ulong covered = 0;
@@ -196,6 +205,7 @@ namespace Marigold
                         if (hull > front + depthTolerance)
                             covered |= 1UL << bit;
                     }
+                    covered &= visible;
                     coveredFillMasks[rowStart + word] |= covered;
                     hasCoveredFills |= covered != 0;
                     visible &= ~covered;
@@ -231,21 +241,14 @@ namespace Marigold
             }
         }
 
-        public void ResolveFills(uint[] colors, byte[] surfacePixels = null, int surfaceSize = 0)
+        public void ResolveFills(uint[] colors)
         {
-            bool clipToSurface = surfacePixels != null && surfaceSize > 0
-                && (long)surfaceSize * surfaceSize <= surfacePixels.Length / 4;
-            if (clipToSurface)
-                UpdateSurfaceCoverage(surfacePixels, surfaceSize);
-            else
-                maskedSurface = null;
-
             if (hasCoveredFills)
-                ApplyFills(colors, clipToSurface, coveredFillMasks, covered: true);
-            ApplyFills(colors, clipToSurface, fillMasks, covered: false);
+                ApplyFills(colors, coveredFillMasks, covered: true);
+            ApplyFills(colors, fillMasks, covered: false);
         }
 
-        private void ApplyFills(uint[] colors, bool clipToSurface, ulong[] masks, bool covered)
+        private void ApplyFills(uint[] colors, ulong[] masks, bool covered)
         {
             for (int layer = 0; layer < FillLayers; layer += 2)
             {
@@ -267,13 +270,6 @@ namespace Marigold
                             ulong exposed = fillMasks[maskIndex] | fillMasks[maskIndex + wordsPerLayer];
                             active &= ~exposed;
                             regular &= ~exposed;
-                        }
-                        // Missing blocks show where the hull used to be, including open space.
-                        if (clipToSurface && layer < MissingFillLayer)
-                        {
-                            ulong coverage = surfaceCoverage[rowWord];
-                            active &= coverage;
-                            regular &= coverage;
                         }
                         int first = y * sampleSide + word * 64;
                         if (regular != 0 && normal != 0)

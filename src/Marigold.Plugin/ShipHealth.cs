@@ -150,6 +150,37 @@ namespace Marigold
             }
         }
 
+        // Scope both lookups to this observation. Definition classifications can
+        // change when the player switches worlds or mod sets.
+        internal sealed class Observation
+        {
+            private readonly BlockSample[] blocks;
+            private readonly Dictionary<Point3, int> indices;
+            private readonly Dictionary<string, int> groups = new Dictionary<string, int>();
+
+            public Observation(BlockSample[] observed)
+            {
+                blocks = observed;
+                indices = new Dictionary<Point3, int>(blocks.Length);
+                for (int i = 0; i < blocks.Length; i++)
+                    indices[blocks[i].Position] = i;
+            }
+
+            public MemberHealth Health(BlockSample expected)
+            {
+                return new MemberHealth(expected, indices.TryGetValue(expected.Position, out int index)
+                    ? (BlockSample?)blocks[index] : null);
+            }
+
+            public int GroupFor(string definition)
+            {
+                string key = definition ?? "";
+                if (!groups.TryGetValue(key, out int group))
+                    groups[key] = group = Group(definition);
+                return group;
+            }
+        }
+
         public static ShipHealth Build(BlockSample[] reference, BlockSample[] current)
         {
             var result = new ShipHealth
@@ -158,17 +189,14 @@ namespace Marigold
             };
             if (reference == null)
                 return result;
-            var live = new Dictionary<Point3, BlockSample>();
-            foreach (var b in current)
-                live[b.Position] = b;
+            var live = new Observation(current);
             foreach (var expected in reference)
             {
-                BlockSample block;
-                var member = new MemberHealth(expected, live.TryGetValue(expected.Position, out block) ? (BlockSample?)block : null);
+                var member = live.Health(expected);
                 int state = member.State;
                 result.Integrity[0].Add(member);
                 result.Counts[0, state]++;
-                int group = Group(expected.Definition);
+                int group = live.GroupFor(expected.Definition);
                 result.Counts[group, state]++;
                 result.Integrity[group].Add(member);
                 if (group == 2)

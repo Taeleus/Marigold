@@ -7,7 +7,38 @@ namespace Marigold
     internal sealed class DamagePulse
     {
         private BlockSample[] baseline;
-        private Dictionary<Point3, BlockSample> previous;
+        private Dictionary<Point3, BlockSample> previous, spare;
+        private readonly HashSet<Point3> flashing = new HashSet<Point3>();
+        private readonly List<Point3> expired = new List<Point3>();
+
+        public struct Flash
+        {
+            public Point3 Position, Center;
+            public string Definition;
+            public ChangeKind Kind;
+            public double Time;
+        }
+
+        public const double FlashDuration = 1.25;
+        public readonly List<Flash> Flashes = new List<Flash>(48);
+
+        private void Record(BlockSample sample, ChangeKind kind, double now)
+        {
+            if (Flashes.Count >= 48 && !flashing.Contains(sample.Position)) return;
+            for (int i = 0; i < Flashes.Count; i++)
+                if (Flashes[i].Position.Equals(sample.Position))
+                {
+                    if (Flashes[i].Kind == kind) return;
+                    Flashes.RemoveAt(i);
+                    break;
+                }
+            flashing.Add(sample.Position);
+            Flashes.Add(new Flash
+                {
+                    Position = sample.Position, Center = StationGeometry.Center(sample.Bounds),
+                    Definition = sample.Definition, Kind = kind, Time = now
+                });
+        }
         private readonly Dictionary<Point3, Alert> starts = new Dictionary<Point3, Alert>();
         private Alert[] indexedAlerts;
         private AlertNode alertIndex;
@@ -56,7 +87,10 @@ namespace Marigold
         {
             LastHit = double.NegativeInfinity;
             baseline = null;
-            previous = null;
+            previous = spare = null;
+            Flashes.Clear();
+            flashing.Clear();
+            expired.Clear();
             starts.Clear();
             indexedAlerts = null;
             alertIndex = null;
@@ -70,7 +104,15 @@ namespace Marigold
                 baseline = reference;
             }
 
-            var live = new Dictionary<Point3, BlockSample>();
+            if (reference == null) return;
+            for (int i = Flashes.Count - 1; i >= 0; i--)
+                if (now - Flashes[i].Time >= FlashDuration)
+                {
+                    flashing.Remove(Flashes[i].Position);
+                    Flashes.RemoveAt(i);
+                }
+            var live = spare ?? new Dictionary<Point3, BlockSample>(current.Length);
+            live.Clear();
             foreach (var b in current)
                 live[b.Position] = b;
             if (reference != null && previous != null)
@@ -80,7 +122,16 @@ namespace Marigold
                     bool had = previous.TryGetValue(expected.Position, out old),
                         has = live.TryGetValue(expected.Position, out block);
                     var kind = SnapshotComparison.Classify(expected, has ? (BlockSample? )block : null);
-                    bool fault = VisibleFor(kind);
+                    if (kind == ChangeKind.Hull && (!had || old.Integrity != block.Integrity ||
+                        old.BuildIntegrity != block.BuildIntegrity || old.IsFunctional != block.IsFunctional))
+                    {
+                        var prior = SnapshotComparison.Classify(expected, had ? (BlockSample?)old : null);
+                        if (prior == ChangeKind.Missing || prior == ChangeKind.Damaged || prior == ChangeKind.NonFunctional)
+                            Record(expected, kind, now);
+                    }
+                    // Combat also starts on a yellow hit. The sustained pulse is
+                    // reserved for non-functional or missing blocks.
+                    bool fault = VisibleFor(kind) || kind == ChangeKind.Damaged;
                     if (!fault)
                     {
                         starts.Remove(expected.Position);
@@ -93,7 +144,16 @@ namespace Marigold
                         && (block.Integrity + .001 < old.Integrity
                         || block.BuildIntegrity + .001 < old.BuildIntegrity
                         || (old.IsFunctional && !block.IsFunctional))));
-                    if (worse) LastHit = now;
+                    if (worse)
+                    {
+                        LastHit = now;
+                        Record(expected, kind, now);
+                    }
+                    if (kind == ChangeKind.Damaged)
+                    {
+                        starts.Remove(expected.Position);
+                        continue;
+                    }
                     Alert alert;
                     bool active = starts.TryGetValue(expected.Position, out alert);
                     // Further hits do not restart the animation every sample. After four seconds a new hit can alert again.
@@ -112,8 +172,9 @@ namespace Marigold
                     }
                 }
 
+            spare = previous;
             previous = live;
-            var expired = new List<Point3>();
+            expired.Clear();
             foreach (var pair in starts)
                 if (now - pair.Value.Time >= 4)
                     expired.Add(pair.Key);

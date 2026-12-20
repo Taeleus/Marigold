@@ -7,7 +7,7 @@ namespace Marigold
 {
     internal sealed class ProfileStore
     {
-        private const int Version = 6, MaxBlocks = 250000;
+        private const int Version = 7, MaxBlocks = 250000;
         public const int MaxProfiles = 64;
         private readonly bool revisions;
         private readonly List<string> recent = new List<string>();

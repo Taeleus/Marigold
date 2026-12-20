@@ -312,6 +312,7 @@ namespace Marigold
             public int TriangleCount;
             public long SourceBytes;
             public Vector3 Size;
+            public bool ThinPanel, Curved;
 
             public Template Reduce(int maximumTriangles)
             {
@@ -330,8 +331,12 @@ namespace Marigold
                     for (int i = 0; i < Positions.Length; i++)
                     {
                         var position = Positions[i];
-                        snapped[i] = new Vector3(Snap(position.X, min.X, stepX),
-                            Snap(position.Y, min.Y, stepY), Snap(position.Z, min.Z, stepZ));
+                        // The photovoltaic surface and its backing can be closer than
+                        // the reduction grid. Preserve depth along the panel normal.
+                        snapped[i] = new Vector3(
+                            ThinPanel && Size.X <= Size.Y && Size.X <= Size.Z ? position.X : Snap(position.X, min.X, stepX),
+                            ThinPanel && Size.Y < Size.X && Size.Y <= Size.Z ? position.Y : Snap(position.Y, min.Y, stepY),
+                            ThinPanel && Size.Z < Size.X && Size.Z < Size.Y ? position.Z : Snap(position.Z, min.Z, stepZ));
                     }
 
                     int surviving = CountTriangles(snapped, maximumTriangles);
@@ -469,14 +474,6 @@ namespace Marigold
                         CollectEntity(block.FatBlock, block.ColorMaskHSV, block.SkinSubtypeId,
                             new Point3(position.X, position.Y, position.Z));
                     }
-                foreach (var block in blocks)
-                    if (block.FatBlock?.Subparts != null)
-                    {
-                        var position = block.Position;
-                        CollectSubparts(block.FatBlock, block.ColorMaskHSV, block.SkinSubtypeId,
-                            new Point3(position.X, position.Y, position.Z), 0);
-                    }
-
                 // The game's render cells already omit hidden armor faces.
                 var visibleTiles = new HashSet<MyCubePart>();
                 foreach (var cell in grid.RenderData.Cells)
@@ -505,6 +502,16 @@ namespace Marigold
                 }
                 foreach (var tile in visibleTiles)
                     CollectTile(tile, null);
+
+                // Give visible armor tiles a chance before deeply nested decorative
+                // subparts consume all remaining model slots.
+                foreach (var block in blocks)
+                    if (block.FatBlock?.Subparts != null)
+                    {
+                        var position = block.Position;
+                        CollectSubparts(block.FatBlock, block.ColorMaskHSV, block.SkinSubtypeId,
+                            new Point3(position.X, position.Y, position.Z), 0);
+                    }
 
                 var rootPaths = new string[roots.Count];
                 roots.CopyTo(rootPaths);
@@ -715,7 +722,14 @@ namespace Marigold
                 }
 
                 foreach (var entry in uses)
-                    entry.Value.DetailWeight = ModelDetailWeight(entry.Key.Size, entry.Value.LargestScale * snapshot.CellsPerMeter);
+                {
+                    var model = entry.Key;
+                    int weight = ModelDetailWeight(model.Size, entry.Value.LargestScale * snapshot.CellsPerMeter);
+                    // Weight by the visual cost of flattening this shape. The binary
+                    // search below still accounts for every instance in the same cap.
+                    int minimum = model.ThinPanel ? 12 : model.Curved ? 6 : 1;
+                    entry.Value.DetailWeight = Math.Max(minimum, weight);
+                }
                 int sharedBudget = SharedTriangleBudget(uses, proxyTriangles);
                 foreach (var entry in uses)
                 {
@@ -1052,10 +1066,13 @@ namespace Marigold
                         // The optional LOD table is unavailable. The primary mesh is tried below.
                     }
                 }
-                // Use the coarsest model the game ships for this asset at HUD scale.
-                foreach (string name in lods)
+                // Curves lose their silhouette in the coarsest LOD. Try one level
+                // finer first. Keep the original list intact for cached comparisons.
+                bool curved = IsCurved(asset);
+                for (int index = 0; index < lods.Length; index++)
                 {
-                    string lod = ResolveLod(name, asset, root);
+                    int choice = curved && lods.Length > 1 && index < 2 ? 1 - index : index;
+                    string lod = ResolveLod(lods[choice], asset, root);
                     if (lod != null && !string.Equals(lod, asset, StringComparison.OrdinalIgnoreCase))
                     {
                         try
@@ -1109,6 +1126,14 @@ namespace Marigold
                 return ResolveAsset(asset, root, ".mwm");
             }
 
+            private static bool IsCurved(string path)
+            {
+                string name = Path.GetFileNameWithoutExtension(path);
+                return name.IndexOf("Round", StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Curv", StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Cylinder", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+
             private Template Import(string path, string root, out string geometryAsset)
             {
                 geometryAsset = null;
@@ -1146,6 +1171,9 @@ namespace Marigold
                     return new Template
                     {
                         Positions = unpacked, Uvs = model.ReadUvs(vertexLimit), Parts = parts,
+                        Curved = IsCurved(path),
+                        ThinPanel = Path.GetFileName(path).IndexOf("Solar", StringComparison.OrdinalIgnoreCase) >= 0
+                            || parts.Exists(p => string.Equals(p.m_MaterialDesc?.MaterialName, "SolarPanel", StringComparison.OrdinalIgnoreCase)),
                         Root = root, TriangleCount = triangleCount, SourceBytes = bytes, Size = max - min
                     };
                 }

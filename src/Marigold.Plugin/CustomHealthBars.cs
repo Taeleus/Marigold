@@ -10,6 +10,8 @@ namespace Marigold
         public string Id = Guid.NewGuid().ToString("N");
         public string Name = "Custom bar";
         public string GroupName = "";
+        // Only a new, unsaved duplicate borrows another bar's observations.
+        public string PreviewSourceId;
         // Transient, indexed by display slot. Never persisted or copied into a draft.
         public double[] FaultUntil = null;
         public HealthBarLayout Layout = new HealthBarLayout
@@ -75,6 +77,80 @@ namespace Marigold
                 updated.CustomBars[index].Layout = HealthBarLayout.Parse(layout);
             }
             return updated;
+        }
+
+        public static CustomHealthBar Duplicate(CustomHealthBar original)
+        {
+            var copy = original.Copy();
+            copy.PreviewSourceId = original.Id;
+            copy.Id = Guid.NewGuid().ToString("N");
+            int length = Math.Min(121, original.Name.Length);
+            if (char.IsHighSurrogate(original.Name[length - 1])) length--;
+            copy.Name = original.Name.Substring(0, length) + " (copy)";
+            copy.Layout.Y += copy.Layout.Y > .9 ? -.06 : .06;
+            return copy;
+        }
+
+        internal sealed class GroupImport
+        {
+            public int Added, Existing, Unmatched, Oversized, Full;
+        }
+
+        internal static GroupImport MatchGroups(ShipProfile destination, IEnumerable<CustomHealthBar> templates,
+            Func<string, BlockSample[]> resolve, Action<CustomHealthBar> label)
+        {
+            var report = new GroupImport();
+            int remaining = MaximumMembers;
+            foreach (var saved in destination.CustomBars)
+                remaining -= saved.Members.Length;
+
+            foreach (var template in templates)
+            {
+                string group = template.GroupName;
+                if (string.IsNullOrEmpty(group)) continue;
+                if (destination.CustomBars.Exists(bar => bar.GroupName == group))
+                {
+                    report.Existing++;
+                    continue;
+                }
+                if (destination.CustomBars.Count >= MaximumBars || remaining == 0)
+                {
+                    report.Full++;
+                    continue;
+                }
+                var members = resolve(group);
+                if (members == null || members.Length == 0)
+                {
+                    report.Unmatched++;
+                    continue;
+                }
+                if ((template.Layout.Mode == BarMode.Individual && members.Length > MaxIndividual)
+                    || (template.Layout.Mode == BarMode.Segmented && members.Length > MaxSegments))
+                {
+                    report.Oversized++;
+                    continue;
+                }
+                if (members.Length > remaining)
+                {
+                    report.Full++;
+                    continue;
+                }
+                var copy = MatchGroup(template, members);
+                label?.Invoke(copy);
+                destination.CustomBars.Add(copy);
+                remaining -= members.Length;
+                report.Added++;
+            }
+            return report;
+        }
+
+        public static CustomHealthBar MatchGroup(CustomHealthBar template, BlockSample[] members)
+        {
+            var bar = Create(template.Name, template.GroupName, members);
+            // Member positions, order and aliases belong to the destination ship.
+            bar.Layout = template.Layout.Copy();
+            ValidateBar(bar);
+            return bar;
         }
 
         public static CustomHealthBar Create(string name, string groupName, IEnumerable<BlockSample> members)

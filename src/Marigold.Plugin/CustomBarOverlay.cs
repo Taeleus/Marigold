@@ -137,7 +137,8 @@ namespace Marigold
             return result;
         }
 
-        private BlockSample[] CustomBarMembers(CustomBarSource source, out Dictionary<Point3, string> labels)
+        private BlockSample[] CustomBarMembers(CustomBarSource source, out Dictionary<Point3, string> labels,
+            bool fromGroupSnapshot = false)
         {
             var profile = SelectedProfile();
             Reference binding;
@@ -145,7 +146,7 @@ namespace Marigold
                 throw new InvalidOperationException("Capture or load a baseline before adding a custom bar.");
             if (recoveryPreview != null || previewBlocks != null)
                 throw new InvalidOperationException("Finish or cancel the baseline preview first.");
-            if (!string.IsNullOrEmpty(source.GroupName))
+            if (!fromGroupSnapshot && !string.IsNullOrEmpty(source.GroupName))
             {
                 source = CustomBarSources(true, source.GroupName).Find(item => item.GroupName == source.GroupName);
                 if (source == null)
@@ -184,7 +185,7 @@ namespace Marigold
                     members.Add(expected);
                 }
             }
-            if (members.Count == 0)
+            if (members.Count == 0 && !fromGroupSnapshot)
                 throw new InvalidOperationException("No matching baseline blocks in this selection. Choose another block or update the baseline.");
             return members.ToArray();
         }
@@ -252,82 +253,88 @@ namespace Marigold
                 var draft = FindCustomBar(hudLayoutPreview?.CustomBars, saved.Id);
                 if (draft == null && editorDraft?.Id == saved.Id)
                     draft = editorDraft;
-                var bar = draft ?? saved;
-                var layout = bar.Layout;
-                if (!layout.Enabled)
+                DrawCustomBar(screen, view, draft ?? saved, draft != null);
+                if (editorDraft?.PreviewSourceId == saved.Id)
+                    DrawCustomBar(screen, view, editorDraft, true);
+            }
+        }
+
+        private void DrawCustomBar(Vector2 screen, CustomBarView view, CustomHealthBar bar, bool preview)
+        {
+            var layout = bar.Layout;
+            if (!layout.Enabled)
+                return;
+            var health = view.Health;
+            int total = bar.Members.Length;
+            if (view.Aligned.Members.Length != total) return;
+            int count = layout.Mode == BarMode.Individual ? total : 1;
+            var bounds = HudLayoutGeometry.Bar(screen, layout, false, count);
+            float gap = HudLayoutGeometry.Gap(screen, layout, count);
+            bool crowded = layout.Mode == BarMode.Segmented && bounds.Width < total * 4;
+            for (int i = 0; i < count; i++)
+            {
+                var item = HudLayoutGeometry.Item(bounds, layout.Horizontal, i, count, gap);
+                MemberHealth member = default;
+                if (layout.Mode == BarMode.Individual && (health.Details == null ||
+                    !health.Details.TryGetValue(bar.Members[i].Position, out member)))
                     continue;
-                var health = view.Health;
-                int total = bar.Members.Length;
-                if (view.Aligned.Members.Length != total) continue;
-                int count = layout.Mode == BarMode.Individual ? total : 1;
-                var bounds = HudLayoutGeometry.Bar(screen, layout, false, count);
-                float gap = HudLayoutGeometry.Gap(screen, layout, count);
-                bool crowded = layout.Mode == BarMode.Segmented && bounds.Width < total * 4;
-                for (int i = 0; i < count; i++)
+
+                if (!preview && layout.Visibility != BarVisibility.Always)
                 {
-                    var item = HudLayoutGeometry.Item(bounds, layout.Horizontal, i, count, gap);
-                    MemberHealth member = default;
-                    if (layout.Mode == BarMode.Individual && (health.Details == null ||
-                        !health.Details.TryGetValue(bar.Members[i].Position, out member)))
-                        continue;
-
-                    if (draft == null && layout.Visibility != BarVisibility.Always)
-                    {
-                        bool individual = layout.Mode == BarMode.Individual;
-                        bool disabled = individual ? member.State == 2 || member.State == 3
-                            : health.Counts[2] + health.Counts[3] > 0;
-                        bool fault = disabled || (individual ? member.State == 1 : health.Counts[1] > 0);
-                        double fraction = individual ? (member.State == 4 ? double.NaN : member.Fraction)
-                            : health.Integrity.KnownFraction;
-                        if (bar.FaultUntil == null || bar.FaultUntil.Length != count)
-                            bar.FaultUntil = new double[count];
-                        if (!ShowBar(layout, fault, disabled, fraction, ref bar.FaultUntil[i])) continue;
-                    }
-
-                    if (layout.Label)
-                    {
-                        string text = layout.Mode == BarMode.Individual ? bar.Caption(i) : bar.Name;
-                        if (!layout.TitleOnly)
-                        {
-                            if (layout.Mode == BarMode.States)
-                                text += ": " + health.Counts[0] + "/" + total + " " + UiText.Get(controls.Language, "healthy blocks");
-                            else if (layout.Mode == BarMode.Individual)
-                                text += ": " + (member.State == 4 ? "?" : IntegrityTotals.Format(member.Fraction));
-                            else
-                                text += ": " + health.Integrity.Percent;
-                            if (crowded) text += " (" + UiText.Get(controls.Language, "Combined integrity") + ")";
-                        }
-                        float caption = Math.Min(HudLayoutGeometry.BarLabelHeight, item.Height - 4);
-                        MyGuiManager.DrawString("White", text, new Vector2(item.X / screen.X, item.Y / screen.Y),
-                            .45f * caption / HudLayoutGeometry.BarLabelHeight,
-                            new Color(255, 255, 255, (byte)(255 * layout.Opacity)),
-                            useFullClientArea: true, maxTextWidth: item.Width / screen.X);
-                        item.Y += caption;
-                        item.Height -= caption;
-                    }
-                    var background = new RectangleF(item.X - 2, item.Y - 2, item.Width + 4, item.Height + 4);
-                    MyRenderProxy.DrawSprite(Texture, ref background, null, new Color(12, 22, 32, (byte)(210 * layout.Opacity)), 0, false, false);
-                    if (layout.Mode == BarMode.States)
-                    {
-                        double offset = 0;
-                        for (int state = 0; state < health.Counts.Length; state++)
-                        {
-                            double portion = (double)health.Counts[state] / total;
-                            DrawPortion(item, offset, portion, state, layout.Opacity);
-                            offset += portion;
-                        }
-                    }
-                    else if (layout.Mode == BarMode.Individual)
-                        DrawMember(item, member, layout.Opacity);
-                    else if (layout.Mode == BarMode.Segmented && !crowded && health.Details != null)
-                    {
-                        for (int slot = 0; slot < total; slot++)
-                            if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
-                                DrawMember(HudLayoutGeometry.Item(item, true, slot, total, 2), member, layout.Opacity);
-                    }
-                    else
-                        DrawIntegrity(item, health.Integrity, layout.Opacity);
+                    bool individual = layout.Mode == BarMode.Individual;
+                    bool disabled = individual ? member.State == 2 || member.State == 3
+                        : health.Counts[2] + health.Counts[3] > 0;
+                    bool fault = disabled || (individual ? member.State == 1 : health.Counts[1] > 0);
+                    double fraction = individual ? (member.State == 4 ? double.NaN : member.Fraction)
+                        : health.Integrity.KnownFraction;
+                    if (bar.FaultUntil == null || bar.FaultUntil.Length != count)
+                        bar.FaultUntil = new double[count];
+                    if (!ShowBar(layout, fault, disabled, fraction, ref bar.FaultUntil[i])) continue;
                 }
+
+                if (layout.Label)
+                {
+                    string text = layout.Mode == BarMode.Individual ? bar.Caption(i) : bar.Name;
+                    if (!layout.TitleOnly)
+                    {
+                        if (layout.Mode == BarMode.States)
+                            text += ": " + health.Counts[0] + "/" + total + " " + UiText.Get(controls.Language, "healthy blocks");
+                        else if (layout.Mode == BarMode.Individual)
+                            text += ": " + (member.State == 4 ? "?" : IntegrityTotals.Format(member.Fraction));
+                        else
+                            text += ": " + health.Integrity.Percent;
+                        if (crowded) text += " (" + UiText.Get(controls.Language, "Combined integrity") + ")";
+                    }
+                    float caption = Math.Min(HudLayoutGeometry.BarLabelHeight, item.Height - 4);
+                    MyGuiManager.DrawString("White", text, new Vector2(item.X / screen.X, item.Y / screen.Y),
+                        .45f * caption / HudLayoutGeometry.BarLabelHeight,
+                        new Color(255, 255, 255, (byte)(255 * layout.Opacity)),
+                        useFullClientArea: true, maxTextWidth: item.Width / screen.X);
+                    item.Y += caption;
+                    item.Height -= caption;
+                }
+                var background = new RectangleF(item.X - 2, item.Y - 2, item.Width + 4, item.Height + 4);
+                MyRenderProxy.DrawSprite(Texture, ref background, null, new Color(12, 22, 32, (byte)(210 * layout.Opacity)), 0, false, false);
+                if (layout.Mode == BarMode.States)
+                {
+                    double offset = 0;
+                    for (int state = 0; state < health.Counts.Length; state++)
+                    {
+                        double portion = (double)health.Counts[state] / total;
+                        DrawPortion(item, offset, portion, state, layout.Opacity);
+                        offset += portion;
+                    }
+                }
+                else if (layout.Mode == BarMode.Individual)
+                    DrawMember(item, member, layout.Opacity);
+                else if (layout.Mode == BarMode.Segmented && !crowded && health.Details != null)
+                {
+                    for (int slot = 0; slot < total; slot++)
+                        if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
+                            DrawMember(HudLayoutGeometry.Item(item, true, slot, total, 2), member, layout.Opacity);
+                }
+                else
+                    DrawIntegrity(item, health.Integrity, layout.Opacity);
             }
         }
     }

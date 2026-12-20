@@ -27,20 +27,34 @@ namespace Marigold
         private Point3[] points = new Point3[0];
         private double nextCriticalAlert;
 
-        private void ReportCriticalSystems(ShipHealth before, double now)
+        private void ReportCriticalSystems(ShipHealth before, CustomBarView[] previousBars, double now)
         {
             if (before == null || health == null || !before.HasBaseline || !health.HasBaseline) return;
             var names = new List<string>();
-            for (int i = 1; i < ShipHealth.Names.Length; i++)
-                if (before.Integrity[i].KnownFraction >= .25 && health.Integrity[i].KnownFraction < .25)
-                    names.Add(UiText.Get(controls.Language, ShipHealth.Names[i]));
+            if (controls.CriticalAlerts)
+                for (int i = 1; i < ShipHealth.Names.Length; i++)
+                    if (before.Integrity[i].KnownFraction >= .25 && health.Integrity[i].KnownFraction < .25)
+                        names.Add(UiText.Get(controls.Language, ShipHealth.Names[i]) + " <25%");
+            foreach (var current in customBarViews)
+            {
+                var layout = current.Bar.Layout;
+                if (layout.AlertPercent == 0) continue;
+                foreach (var prior in previousBars)
+                {
+                    if (prior.Bar.Id != current.Bar.Id || prior.Aligned != current.Aligned) continue;
+                    if (layout.CrossedThreshold(prior.Health.Integrity.KnownFraction, current.Health.Integrity.KnownFraction))
+                        names.Add(current.Bar.Name + " <" + layout.AlertPercent + "%");
+                    break;
+                }
+            }
             if (names.Count == 0) return;
             nextCriticalAlert = now + 5;
-            commandUtilities?.ShowMessage("Marigold", UiText.Get(controls.Language, "Below 25%") + " — " + string.Join(", ", names));
+            commandUtilities?.ShowMessage("Marigold", string.Join(", ", names));
         }
 
         private readonly DamagePulse damagePulse = new DamagePulse();
         private double[] pulseStarts = new double[0];
+        private HashSet<int> wireMarkers = new HashSet<int>();
         private int[] shadedMarkers = new int[0];
         private readonly List<FillBand> fillBands = new List<FillBand>();
         private ChangeKind[] lineKinds = new ChangeKind[0];
@@ -506,7 +520,8 @@ namespace Marigold
                 ? "no samples"
                 : (drawTotalMs / drawSamples).ToString("F2") + "/" + drawMaxMs.ToString("F2") + " ms (" + drawSamples + " draws)")
                 + ". HUD CPU only; excludes GPU and other game work."
-                + (includeTextureDetails && controls.Appearance.UsesShipModel ? TexturedStatistics() : "");
+                + (includeTextureDetails && controls.Appearance.UsesShipModel ? TexturedStatistics() : "")
+                + (wireframeActive ? (displayedGpuFrame == null ? " CPU wireframe fallback." : " GPU wireframe.") : "");
         }
 
         private Point3 cockpitRight = new Point3(1, 0, 0),
@@ -520,6 +535,7 @@ namespace Marigold
             public double Milliseconds, CellSize;
             public Exception Error;
             public ChangeKind[] Kinds;
+            public readonly HashSet<int> WireMarkers = new HashSet<int>();
             public int[] ShadedMarkers;
             public Box3? Bounds;
             public ShipHealth Health;
@@ -568,6 +584,7 @@ namespace Marigold
                 var boxes = new List<Box3>();
                 var faded = new List<Box3>();
                 var highlighted = new List<Box3>();
+                var wire = new List<Box3>();
                 category = DisplayFilter.VisibleCategories(category, styles);
                 Box3? frame = null;
                 foreach (var block in snapshot)
@@ -611,7 +628,7 @@ namespace Marigold
                     if (DisplayFilter.CategoryMatches(block.Definition, category))
                     {
                         char style = DisplayFilter.Style(block.Definition, styles);
-                        (style == '2' ? faded : style == '3' ? highlighted : boxes).Add(block.Bounds);
+                        (style == '4' ? wire : style == '2' ? faded : style == '3' ? highlighted : boxes).Add(block.Bounds);
                     }
 
                 var model = OutlineGeometry.Build(boxes, detail, frame);
@@ -648,10 +665,23 @@ namespace Marigold
                 }
                 result.MainHullLines = kinds.Count;
 
+                // Textured renderers skip the normal hull. Explicit wireframe overrides
+                // are drawn with the overlays and survive both CPU and GPU compositing.
+                if (wire.Count > 0)
+                {
+                    var outlines = OutlineGeometry.Build(wire, detail, frame);
+                    geometry.AddRange(outlines.Points);
+                    for (int i = 0; i < outlines.Points.Length / 2; i++)
+                    {
+                        kinds.Add(ChangeKind.Hull);
+                        weights.Add(101);
+                    }
+                }
+
                 if (frame.HasValue)
                     foreach (var connected in station)
                     {
-                        for (int group = 1; group <= 3; group++)
+                        for (int group = 1; group <= 4; group++)
                         {
                             var styledBoxes = StationGeometry.StyledBoxes(connected.Blocks, category, styles, (char)('0' + group));
                             var context = StationGeometry.Build(connected, category, frame.Value, styledBoxes, detail, 256);
@@ -773,12 +803,16 @@ namespace Marigold
                             ChangeKind.Missing,
                             ChangeKind.NonFunctional
                         })
-                            foreach (var region in MarkerFill.Regions(visible, kind))
+                        {
+                            var regions = MarkerFill.Regions(visible, kind, styles, out int wireStart);
+                            for (int i = 0; i < regions.Count; i++)
                             {
-                                result.Regions.Add(region);
+                                if (i >= wireStart) result.WireMarkers.Add(geometry.Count);
+                                result.Regions.Add(regions[i]);
                                 shaded.Add(geometry.Count);
-                                AddMarker(geometry, kinds, region, frame.Value);
+                                AddMarker(geometry, kinds, regions[i], frame.Value);
                             }
+                        }
 
                     for (int i = 0; i < shown; i++)
                     {
@@ -860,7 +894,9 @@ namespace Marigold
             {
                 DisplaySettings.LoadTexturedShipRenderer(settingsPath, controls);
                 controls.GpuPreviewHz = DisplaySettings.LoadGpuRate(settingsPath);
+                controls.GpuWireframe = DisplaySettings.LoadGpuWireframe(settingsPath);
                 DisplaySettings.LoadCombat(settingsPath, controls);
+                combatLayout = DisplaySettings.LoadCombatLayout(settingsPath);
             }
             catch (Exception e)
             {
@@ -1013,6 +1049,19 @@ namespace Marigold
             }
         }
 
+        private bool captureHintShown;
+        private int firstSeatTicks;
+
+        private void OfferFirstCapture()
+        {
+            if (captureHintShown || grid == null || !controls.Visible || panel != null || commandUtilities == null
+                || profileStore == null || previewBlocks != null || recoveryPreview != null || ++firstSeatTicks < 180) return;
+            captureHintShown = true;
+            if (profileStore.Warning != null || profileStore.Profiles.Count != 0) return;
+            commandUtilities.ShowMessage("Marigold", UiText.Get(controls.Language,
+                "No saved ships yet. Use /mg capture on an intact ship or /mg ui to import a blueprint."));
+        }
+
         public void Update(MyCubeGrid current, IMyShipController controller)
         {
             SetGrid(current);
@@ -1045,6 +1094,7 @@ namespace Marigold
                 return;
             try
             {
+                OfferFirstCapture();
                 caption = (string.IsNullOrWhiteSpace(grid.DisplayName) ? "Unnamed ship" : grid.DisplayName)
                     + (recoveryPreview != null ? " [recovery preview]" : previewBlocks == null ? "" : " [blueprint preview]")
                     + (stationModeActive ? " [station]" : "");
@@ -1086,6 +1136,7 @@ namespace Marigold
                         var previousHealth = health;
                         health = result.Health;
                         healthPreview = result.Preview;
+                        var previousBars = customBarViews;
                         customBarViews = result.CustomBars;
                         pulseStarts = new double[result.Kinds.Length];
                         for (int i = 0; i < pulseStarts.Length; i++)
@@ -1095,8 +1146,8 @@ namespace Marigold
                         else
                         {
                             damagePulse.Observe(result.Reference, result.Snapshot, now);
-                            if (controls.CriticalAlerts && damagePulse.LastHit == now && now >= nextCriticalAlert)
-                                ReportCriticalSystems(previousHealth, now);
+                            if (damagePulse.LastHit == now && now >= nextCriticalAlert)
+                                ReportCriticalSystems(previousHealth, previousBars, now);
                             for (int i = 0; i < result.Regions.Count; i++)
                             {
                                 double start = damagePulse.Start(result.Regions[i]);
@@ -1111,6 +1162,7 @@ namespace Marigold
                         points = result.Points;
                         lineWeights = result.Weights;
                         lineKinds = result.Kinds;
+                        wireMarkers = result.WireMarkers;
                         shadedMarkers = result.ShadedMarkers;
                         schematicBounds = result.Bounds;
                         mainHullLines = result.MainHullLines;
@@ -1216,7 +1268,48 @@ namespace Marigold
             }
         }
 
+        private void DrawDamageFlashes(ShipProjection projection, RectangleF area)
+        {
+            if (!schematicBounds.HasValue) return;
+            double now = clock.Elapsed.TotalSeconds;
+            var center = StationGeometry.Center(schematicBounds.Value);
+            double radius = StationGeometry.Radius(schematicBounds.Value);
+            float half = area.Width / 2;
+            foreach (var flash in damagePulse.Flashes)
+            {
+                double age = (now - flash.Time) / DamagePulse.FlashDuration;
+                if (age < 0 || age >= 1 || !DisplayFilter.StateMatches(flash.Kind, controls.StateFilter)
+                    || DisplayFilter.Style(flash.Definition, controls.SystemStyles) == '0'
+                    || !DisplayFilter.CategoryMatches(flash.Definition, controls.Category)) continue;
+                var p = projection.Project(new Point3((flash.Center.X - center.X) / radius,
+                    (flash.Center.Y - center.Y) / radius, (flash.Center.Z - center.Z) / radius));
+                float x = area.X + half + (float)(p.X * projection.Zoom) * half;
+                float y = area.Y + half - (float)(p.Y * projection.Zoom) * half;
+                float r = (float)(3 + age * 5);
+                if (x - r < area.X || x + r > area.Right || y - r < area.Y || y + r > area.Bottom) continue;
+                uint rgb = flash.Kind == ChangeKind.Hull ? 0x5CF59Bu : DrawingAppearance.Color((int)flash.Kind);
+                var color = new Color((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb,
+                    (byte)(225 * DrawingAppearance.Outline * (1 - age)));
+                var horizontal = new RectangleF(x - r, y - 1, 2 * r, 2);
+                var vertical = new RectangleF(x - 1, y - r, 2, 2 * r);
+                MyRenderProxy.DrawSprite(Texture, ref horizontal, null, color, 0, false, false);
+                MyRenderProxy.DrawSprite(Texture, ref vertical, null, color, 0, false, false);
+            }
+        }
+
         private void DrawSafely()
+        {
+            // A combat layout only changes the presentation. Never swap the live controls
+            // used by input, saving, filter compilation, or station reconciliation.
+            flightOverride = controls.UseCombatLayout && panel == null && !healthPreview && InCombat
+                && previewBlocks == null && recoveryPreview == null ? combatLayout : null;
+            if (flightOverride != null)
+                flightOverride.Appearance.Rendering = controls.Appearance.Rendering;
+            try { DrawCurrentHud(); }
+            finally { flightOverride = null; }
+        }
+
+        private void DrawCurrentHud()
         {
             var layout = hudLayoutPreview;
             if ((layout == null && !controls.Visible)
@@ -1238,9 +1331,9 @@ namespace Marigold
                 bool editingPanel = layout == null && panel != null && !panel.PreviewingHud;
                 bool recoveryFocus = editingPanel && panel.RecoveryFocus;
                 var view = recoveryFocus ? panel.RecoveryView : controls;
-                bool expanded = layout?.Expanded ?? (controls.Expanded ||
+                bool expanded = layout?.Expanded ?? flightOverride?.Expanded ?? (controls.Expanded ||
                     (controls.CombatSeconds > 0 && InCombat && !recoveryFocus && !healthPreview));
-                if ((layout?.ShipVisible ?? controls.SchematicVisible) || recoveryFocus)
+                if ((layout?.ShipVisible ?? flightOverride?.SchematicVisible ?? controls.SchematicVisible) || recoveryFocus)
                 {
                     var appearance = DrawingAppearance;
                     RectangleF bounds, panelRect;
@@ -1277,10 +1370,27 @@ namespace Marigold
                         Zoom = view.Zoom
                     };
                     bool gpuTextured = IsGpuTexturedShip(recoveryFocus);
-                    bool textured = TryDrawTexturedShip(ref projection, left, top, side, recoveryFocus, expanded && !editingPanel);
-                    if (!gpuTextured || !textured)
-                        DrawSchematicModel(projection, left, top, side, recoveryFocus, textured);
+                    bool textured = false;
+                    if (controls.GpuWireframe && appearance.Rendering == HudAppearance.HdWireframe
+                        && !recoveryFocus && previewBlocks == null && recoveryPreview == null)
+                    {
+                        if (!DrawGpuWireframe(projection, left, top, side))
+                            DrawSchematicModel(projection, left, top, side, false, false);
+                    }
+                    else
+                    {
+                        if (wireframeActive) ReleaseTexturedShip();
+                        textured = TryDrawTexturedShip(ref projection, left, top, side, recoveryFocus, expanded && !editingPanel);
+                        if (!gpuTextured || !textured)
+                            DrawSchematicModel(projection, left, top, side, recoveryFocus, textured);
+                    }
 
+                    if (!editingPanel && !healthPreview && appearance.NewDamagePulse && damagePulse.Flashes.Count != 0)
+                    {
+                        if (displayedGpuFrame != null && (textured || wireframeActive))
+                            projection = displayedGpuFrame.View;
+                        DrawDamageFlashes(projection, bounds);
+                    }
                     if (!editingPanel && appearance.ShowShipLabel)
                         DrawShipCaption(screen, panelRect, expanded, textured);
                 }

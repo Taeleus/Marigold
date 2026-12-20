@@ -97,7 +97,7 @@ namespace Marigold
                     owner.controls.Appearance.Pulse = enabled ? 1 : 0;
                     Status("Updated. Save display to keep this setting.");
                 });
-                CheckField("Emphasize fresh damage", owner.controls.Appearance.NewDamagePulse, enabled =>
+                CheckField("Flash new hits and repairs", owner.controls.Appearance.NewDamagePulse, enabled =>
                 {
                     owner.controls.Appearance.NewDamagePulse = enabled;
                     Status("Updated. Save display to keep this setting.");
@@ -135,11 +135,11 @@ namespace Marigold
                 Note("Shortcuts save immediately. Escape cancels key recording. The game still receives bound keys, so choose combinations that suit your controls.");
             }
 
-            private void ChangeCombat(int seconds, bool alerts)
+            private void ChangeCombat(int seconds, bool alerts, bool? useLayout = null)
             {
                 try
                 {
-                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts);
+                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts, useLayout);
                 }
                 catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
                 {
@@ -164,6 +164,25 @@ namespace Marigold
                     Note(StationModeRequirement);
 
                 Heading("Combat");
+                ActionControl("Save current HUD as combat layout", () =>
+                {
+                    if (confirm != "combat-layout")
+                    {
+                        confirm = "combat-layout";
+                        Status(T("Click the same action again to confirm. No changes yet."));
+                        return;
+                    }
+                    confirm = null;
+                    owner.combatLayout = DisplaySettings.SaveCombatLayout(owner.settingsPath, owner.controls);
+                    RecreateControls(false);
+                    Status(T("Combat layout saved. Enable it here, then return to your normal HUD."));
+                });
+                if (owner.combatLayout != null)
+                {
+                    CheckField("Use combat layout on damage", owner.controls.UseCombatLayout,
+                        value => ChangeCombat(owner.controls.CombatSeconds, owner.controls.CriticalAlerts, value));
+                    Note("Replaces expansion with saved ship placement and system bars. Off uses 30 seconds. Custom bars stay with the ship.");
+                }
                 int[] durations = { 0, 15, 30, 60 };
                 ChoiceField("Expand on damage", new[] { "Off", "15 s", "30 s", "60 s" },
                     Array.IndexOf(durations, owner.controls.CombatSeconds), index =>
@@ -205,6 +224,19 @@ namespace Marigold
                     Status(message);
                 };
                 Note("Switch to CPU here if the experimental GPU renderer cannot draw the ship.");
+                CheckField("Use GPU for HD Wireframe (experimental)", owner.controls.GpuWireframe, enabled =>
+                {
+                    try
+                    {
+                        DisplaySettings.SaveGpuWireframe(owner.settingsPath, enabled);
+                        owner.controls.GpuWireframe = enabled;
+                    }
+                    catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                    {
+                        RecreateControls(false);
+                        Status(error.Message);
+                    }
+                });
                 int[] rates = { 15, 24, 30 };
                 var rate = ChoiceField("GPU preview limit", new[] { "15 FPS", "24 FPS", "30 FPS" },
                     Array.IndexOf(rates, owner.controls.GpuPreviewHz));
@@ -496,7 +528,7 @@ namespace Marigold
                     if (style != null)
                         style.SelectItemByKey(i == 0 ? 1 : owner.controls.SystemStyles[i] - '0');
                 });
-                style = ChoiceField("Presentation style", new[] { "Hidden", "Wireframe", "Faint outline", "Highlighted" },
+                style = ChoiceField("Presentation style", new[] { "Hidden", "Normal", "Faint outline", "Highlighted", "Wireframe" },
                     owner.controls.SystemStyles[1] - '0');
                 PrimaryAction("Apply style", () =>
                 {

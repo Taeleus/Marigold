@@ -166,6 +166,64 @@ internal static class CustomHealthBarChecks
             "Pre-upgrade database survives subsequent saves and combat rules reload");
     }
 
+    private static void VerifyGroupImport()
+    {
+        var blocks = new BlockSample[513];
+        for (int i = 0; i < blocks.Length; i++) blocks[i] = Block(i);
+        var destination = Profile(blocks);
+        for (int i = 0; i < 15; i++)
+            destination.CustomBars.Add(CustomHealthBars.Create("Saved", "Group " + i, new[] { blocks[i] }));
+
+        var individual = CustomHealthBars.Create("Too many drives", "Drives", new[] { blocks[0] });
+        individual.Layout.Mode = BarMode.Individual;
+        var segmented = CustomHealthBars.Create("Too many decoys", "Decoys", new[] { blocks[0] });
+        var power = CustomHealthBars.Create("Power", "Reactors", new[] { blocks[0] });
+        var unmatched = CustomHealthBars.Create("Tools", "Tools", new[] { blocks[0] });
+        var full = CustomHealthBars.Create("Cargo", "Cargo", new[] { blocks[0] });
+        var report = CustomHealthBars.MatchGroups(destination,
+            new[] { destination.CustomBars[0], individual, segmented, unmatched, power, full },
+            group =>
+            {
+                if (group == "Drives") return new List<BlockSample>(blocks).GetRange(0, 33).ToArray();
+                if (group == "Decoys") return blocks;
+                if (group == "Tools") return Array.Empty<BlockSample>();
+                return new[] { blocks[42] };
+            }, copy => copy.Aliases[0] = "Aft");
+        Check(report.Existing == 1 && report.Unmatched == 1 && report.Oversized == 2
+            && report.Added == 1 && report.Full == 1, "Group imports summarize each skip reason");
+        Check(destination.CustomBars.Count == 16 && destination.CustomBars[15].GroupName == "Reactors"
+            && destination.CustomBars[15].Caption(0) == "Aft" && CustomHealthBars.Validate(destination) == 16,
+            "An incompatible match cannot prevent a later compatible group from using the final slot");
+    }
+
+    private static void MeasureDamage(BlockSample[] station, VRageMath.RectangleF viewport)
+    {
+        var live = (BlockSample[])station.Clone();
+        var pulse = new DamagePulse();
+        pulse.Observe(station, live, 0);
+        const int iterations = 20;
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int step = 1; step <= iterations; step++)
+        {
+            for (int i = (step - 1) * 1000; i < step * 1000; i++)
+                live[i].Integrity = 50;
+
+            pulse.Observe(station, live, step);
+            var health = ShipHealth.Build(station, live);
+            var map = new InspectionMap(station, live);
+            map.Project(viewport);
+            Check(Math.Abs(health.Integrity[0].KnownFraction - (1 - step * .01)) < .000001,
+                "Each damage batch reduces station integrity by one percentage point");
+            Check(pulse.LastHit == step && pulse.Flashes.Count == 48 && map.Visible.Count <= 4096,
+                "Sustained damage keeps combat active and bounds flash and overview counts");
+        }
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        timer.Stop();
+        Console.WriteLine("STRESS 50k blocks, {0} batches of 1000 hits, health and inspection: {1:F1} ms and {2:N0} bytes per batch on test thread",
+            iterations, timer.Elapsed.TotalMilliseconds / iterations, bytes / iterations);
+    }
+
     public static void Run()
     {
         var map = new InspectionMap(new[] { Block(0), Block(1) }, new[] { Block(0) });
@@ -183,10 +241,52 @@ internal static class CustomHealthBarChecks
         map.Pan = new VRageMath.Vector2(300, 0);
         map.Project(viewport);
         Check(map.Pick(middle) == -1, "Off-screen blocks cannot be picked");
+        var station = new BlockSample[50000];
+        for (int i = 0; i < station.Length; i++)
+        {
+            var p = new Point3(i % 100, i / 10000, i / 100 % 100);
+            station[i] = Block(i);
+            station[i].Position = p;
+            station[i].Bounds = new Box3(new Point3(p.X - .5, p.Y - .5, p.Z - .5),
+                new Point3(p.X + .5, p.Y + .5, p.Z + .5));
+        }
+        if (Environment.GetEnvironmentVariable("MARIGOLD_STRESS") == "1")
+            MeasureDamage(station, viewport);
+
+        var large = new InspectionMap(station, station);
+        large.Project(viewport);
+        Check(large.Overview && large.Visible.Count <= 4096 && large.Visible[large.Pick(middle)].Block.Position.Y == 4,
+            "50k station overview selects front layer and bounds submission count");
+        large.ShowHull = large.Slice = true;
+        large.Layer = 1;
+        large.Zoom = 3;
+        large.Project(viewport);
+        Check(!large.Overview && large.Silhouette.Count > 0 && large.Visible[large.Pick(middle)].Block.Position.Y == 1,
+            "Context is not pickable and zoom restores exact geometry");
         var baseline = new BlockSample[6];
         for (int i = 0; i < baseline.Length; i++)
             baseline[i] = Block(i);
         var bar = CustomHealthBars.Create("Port PDCs", "Port PDC group", baseline);
+        VerifyGroupImport();
+        var duplicate = CustomHealthBars.Duplicate(bar);
+        Check(duplicate.PreviewSourceId == bar.Id && duplicate.Copy().PreviewSourceId == null,
+            "Only the unsaved duplicate borrows the original observation");
+        var previewBlocks = new Dictionary<Point3, BlockSample>();
+        foreach (var sample in baseline) previewBlocks.Add(sample.Position, sample);
+        var hit = baseline[0];
+        hit.Integrity = 35;
+        previewBlocks[hit.Position] = hit;
+        duplicate.Swap(0, 1);
+        var borrowed = CustomHealthBars.Observe(bar, previewBlocks);
+        Check(borrowed.Details[duplicate.Members[1].Position].Fraction == .35
+            && borrowed.Details[duplicate.Members[0].Position].Fraction == 1,
+            "Reordered duplicate previews keep the live readings on the correct members");
+        duplicate.Aliases[0] = "Local";
+        duplicate.Layout.X = .11;
+        Check(duplicate.Id != bar.Id && bar.Aliases.Count == 0 && bar.Layout.X != .11, "Duplicate is independent");
+        var matched = CustomHealthBars.MatchGroup(duplicate, new[] { Block(100) });
+        Check(matched.Id != duplicate.Id && matched.Aliases.Count == 0 && matched.Layout.X == .11
+            && matched.Members[0].Position.X == 100, "Group match uses destination members and source layout");
         Check(bar.Layout.Enabled && bar.Layout.Y >= 0 && bar.Layout.Y <= 1, "A new custom bar is visible and on-screen");
         Check(bar.Members.Length == 6 && !ReferenceEquals(bar.Members, baseline), "Selection membership is copied");
 

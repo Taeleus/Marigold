@@ -101,7 +101,8 @@ namespace Marigold
                 || rasterStyle != style)
             {
                 ProjectSchematic(projection);
-                schematicRaster.Begin(surface?.Depth, surface?.Size ?? 0, TexturedDepthTolerance(surface));
+                schematicRaster.Begin(surface?.Depth, surface?.Size ?? 0, TexturedDepthTolerance(surface),
+                    stationModeActive ? null : surface?.Pixels);
                 DrawModel(projection.Zoom, left, top, side, recoveryFocus, schematicRaster, fillOpacity, hideMainHull: textured);
                 schematicRaster.Finish();
 
@@ -192,8 +193,7 @@ namespace Marigold
                 DrawFillSprites(zoom, left, top, side, drawFills, now, wave, fillOpacity);
             else
                 // The main ship's image does not cover docked grids drawn in station mode.
-                RasterizeFills(raster, zoom, drawFills, now, wave, fillOpacity,
-                    hideMainHull && !stationModeActive ? texturedImage : null);
+                RasterizeFills(raster, zoom, drawFills, now, wave, fillOpacity);
 
             double rasterThickness = raster == null ? 0 : Math.Max(1, schematicRasterSize / (double)side);
             renderedLines = 0;
@@ -267,7 +267,7 @@ namespace Marigold
         }
 
         private void RasterizeFills(SchematicRaster raster, double zoom, bool enabled, double now, double wave,
-            double fillOpacity, TexturedShipImage surface)
+            double fillOpacity)
         {
             unmergedFills = renderedFills = 0;
             if (!enabled || shadedMarkers.Length == 0)
@@ -285,11 +285,12 @@ namespace Marigold
                 int index = start / 2;
                 var kind = lineKinds[index];
                 int state = kind == ChangeKind.Damaged ? 0 : kind == ChangeKind.NonFunctional ? 1 : 2;
-                raster.Fill(rotated, start, zoom, state * 2 + (FreshDamage(index, now) ? 1 : 0));
+                raster.Fill(rotated, start, zoom, state * 2 + (FreshDamage(index, now) ? 1 : 0),
+                    wireframe: wireMarkers.Contains(start));
                 renderedFills++;
             }
             unmergedFills = shadedMarkers.Length;
-            raster.ResolveFills(fillPalette, surface?.Pixels, surface?.Size ?? 0);
+            raster.ResolveFills(fillPalette);
         }
 
         private bool FreshDamage(int index, double now)

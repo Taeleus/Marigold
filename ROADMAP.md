@@ -12,45 +12,21 @@
 
 See the [changelog](CHANGELOG.md), [backup instructions](README.md#install-a-local-package) and [release guide](docs/RELEASE.md).
 
-## Feature freeze and next releases
+## Feature freeze and experimental work
 
-**0.18.0** is frozen on dev at d3d96ba for [PluginHub #522](https://github.com/StarCpt/PluginHub/pull/522). Keep stabilization separate from the feature-complete branch. The sequence below is a plan, not a list of shipped features.
+**0.18.0** is frozen on dev at d3d96ba for [PluginHub #522](https://github.com/StarCpt/PluginHub/pull/522). The [feature-complete branch](https://github.com/Taeleus/Marigold/tree/feature-complete) introduced the reorganized panel, layout manager, HUD editor tools, combat controls and interactive inspection through 0.23.1.
 
-### 0.19 — Find and manage layouts
+[pt2](https://github.com/Taeleus/Marigold/tree/pt2) continues that work through **0.29.2**. These features are available in experimental builds.
 
-Organize the panel around Overview, Display, Health bars, Ships and Settings. Keep everyday actions visible and put specialist controls in context. Add first-use capture, blueprint import, dismissal and contextual help. Manage named layouts separately from active, default and per-ship settings. Support confirmed deletion (#7), duplication, rename, preview, file exchange, starter presets and opt-in group matching. Protect older profile files before format upgrades.
+- **Layouts** — first-use guidance, custom bar duplication and confirmed matching by terminal group name.
+- **Combat** — temporary combat layout, custom integrity warnings and brief flashes for hits and repairs.
+- **Inspection** — terminal group details, optional hull context and a dense-grid overview. Cross-sections stay inside inspection.
+- **Rendering** — optional GPU HD Wireframe, per-system wireframe inside model views, improved texture filtering and mesh selection.
+- **Reliability** — versioned backups, sanitized diagnostics, dual-runtime package verification and a [synthetic damage probe](docs/PERFORMANCE-RESULTS.md).
 
-### 0.20 — Arrange HUD
+## Before 1.0
 
-Use one draft and one undo history for numeric edits, dragging and resizing. Add redo, element locking, optional grid snapping, alignment guides, multi-select, matching sizes and spacing, appearance copying, duplication and right-click properties. Keep Cancel reversible and Apply separate from saving.
-
-### 0.21 — Rendering and feedback
-
-Investigate the display issues below. Improve edge quality, prioritize recognizable models, offer GPU refresh controls and evaluate GPU wireframe. Use damage transitions for new hits, fading losses and repairs. Keep permanent state colors legible. Measure costs on large grids before changing budgets.
-
-### 0.22 — Combat controls
-
-Use the same damage transitions for optional per-bar visibility, integrity thresholds, disabled systems, seated-only display and healthy delays. Add opt-in cruise and combat layouts with a quiet period, plus rate-limited critical system alerts. Keep transient overrides out of saved layouts.
-
-### 0.23 — Interactive inspection
-
-Rotate, pan and pick blocks from the current permitted snapshot. Show integrity, condition, function, system and group. Offer isolate, highlight and create tracked bar. Cross-sections belong **only inside inspection**. Share the picking and clipping model for X/Y/Z depth, deck isolation and an optional hull silhouette. Discard inspection state on exit or grid change.
-
-### 1.0 — Reliability and onboarding
-
-Add sanitized diagnostics, automated upgrade fixtures and dual-runtime release checks. Profile allocations, full-grid comparisons and GPU recovery during sustained damage and on grids near 50,000 blocks. Split large files at tested boundaries. Verify translations, installation, reconnect and first capture on both launchers before release.
-
-Build both runtimes at every version checkpoint and publish each checkpoint to feature-complete. Track partial work in the changelog. In-game validation stays distinct from compiler and offline checks.
-
-## Branch progress
-
-The [feature-complete branch](https://github.com/Taeleus/Marigold/tree/feature-complete) has experimental builds through 0.23.1. These milestones are partial. See the [changelog](CHANGELOG.md) for implemented controls. In-game testing is outstanding.
-
-- **Layouts and editor** — finish automatic group matching, live panel onboarding outside the menu, and custom bar duplication. Named layouts can already be exchanged as files.
-- **Rendering** — verify expanded sizing and GPU limits on both launchers. Investigate the remaining reports below, GPU wireframe, edge quality, model budgets and repair highlights.
-- **Combat** — expansion and conditional bars are available. Independent automatic layout switching and per-equipment alert rules are still planned.
-- **Inspection** — snapshot picking, rotation, layers and tracking are available. Add a hull silhouette, terminal group details and larger-grid performance work.
-- **Reliability** — finish runtime validation, profiling and automated release checks before considering 1.0.
+Verify installation, upgrade, first capture, translations and reconnect on both launchers. Exercise GPU recovery, layout transitions and inspection on real large grids under sustained damage. Measure full comparison and rendering costs separately. Keep splitting large components where tests protect their behavior.
 
 ## Reported display issues
 

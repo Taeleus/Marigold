@@ -16,6 +16,12 @@ namespace Marigold
         public int PowerMask;
         public BarMode Mode;
         public BarVisibility Visibility;
+        public int AlertPercent;
+
+        public bool CrossedThreshold(double before, double after)
+        {
+            return AlertPercent > 0 && before >= AlertPercent / 100d && after < AlertPercent / 100d;
+        }
 
         public bool ShouldShow(bool fault, bool disabled, double fraction, bool combat, bool recent)
         {
@@ -53,9 +59,10 @@ namespace Marigold
                     PowerMask.ToString(CultureInfo.InvariantCulture)
                 }
             );
-            if (Mode != BarMode.States || Horizontal || Gap != .005 || Visibility != BarVisibility.Always)
+            if (Mode != BarMode.States || Horizontal || Gap != .005 || Visibility != BarVisibility.Always || AlertPercent != 0)
                 return layout + "," + TitleOnly + "," + (int)Mode + "," + Horizontal + "," + N(Gap)
-                    + (Visibility == BarVisibility.Always ? "" : "," + (int)Visibility);
+                    + (Visibility == BarVisibility.Always && AlertPercent == 0 ? "" : "," + (int)Visibility)
+                    + (AlertPercent == 0 ? "" : "," + AlertPercent);
             return TitleOnly ? layout + ",True" : layout;
         }
 
@@ -68,7 +75,7 @@ namespace Marigold
         {
             var a = text.Split(',');
             bool enabled, label;
-            if (a.Length < 7 || (a.Length > 9 && a.Length != 12 && a.Length != 13) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
+            if (a.Length < 7 || (a.Length > 9 && (a.Length < 12 || a.Length > 14)) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
                 throw new InvalidDataException("Invalid health bar settings.");
             var n = new double[5];
             for (int i = 0; i < 5; i++)
@@ -93,14 +100,18 @@ namespace Marigold
                 || !(gap >= 0 && gap <= .05)))
                 throw new InvalidDataException("Invalid health bar display type or spacing.");
             int visibility = 0;
-            if (a.Length == 13 && (!int.TryParse(a[12], out visibility) || visibility < 0 || visibility > (int)BarVisibility.Combat))
+            if (a.Length >= 13 && (!int.TryParse(a[12], out visibility) || visibility < 0 || visibility > (int)BarVisibility.Combat))
                 throw new InvalidDataException("Unknown bar visibility rule.");
+            int alert = 0;
+            if (a.Length == 14 && (!int.TryParse(a[13], out alert) || (alert != 25 && alert != 50 && alert != 75)))
+                throw new InvalidDataException("Unknown integrity alert threshold.");
             double minWidth = mode == (int)BarMode.Individual && horizontal
                 ? MinWidth / CustomHealthBars.MaxIndividual : MinWidth;
             if (n[2] < minWidth || n[2] > MaxWidth || n[3] < MinHeight || n[3] > MaxHeight)
                 throw new InvalidDataException("Invalid health bar dimensions.");
             return new HealthBarLayout
             {
+                AlertPercent = alert,
                 Visibility = (BarVisibility)visibility,
                 Mode = (BarMode)mode,
                 Horizontal = horizontal,

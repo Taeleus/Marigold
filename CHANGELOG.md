@@ -4,6 +4,47 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.29.2 — HUD and group import fixes (development)
+
+- Keep damage fills visible on systems set to Wireframe in Textured Ship and Monochrome Ship. Other systems still follow the hull surface.
+- Match groups now adds compatible bars up to the available limit and reports skipped groups.
+- Preview a duplicate alongside its original before saving. The duplicate uses live readings and keeps its own layout.
+
+## 0.29.1 — Candidate verification (development)
+
+- Reduce memory use when checking health and opening inspection on large grids.
+- Add a repeatable dual-launcher package check and an optional 50,000-block damage and inspection probe.
+
+## 0.29.0 — Damage transitions (development)
+
+- Functional hits now activate combat too. Brief state-colored flashes mark new hits and green flashes mark repairs. Disable them in Settings. Persistent damage colors stay unchanged.
+
+## 0.28.0 — Model detail and surface stability (development)
+
+- Prefer a finer model for rounded parts and reserve detail for panel surfaces within the triangle limit. Solar mesh reduction preserves the thin axis.
+- CPU previews blend adjacent texture samples. GPU previews use stronger filtering at shallow angles.
+
+## 0.27.0 — GPU wireframe and system overrides (development)
+
+- Enable GPU for HD Wireframe in Settings to draw the schematic through the GPU overlay passes. The CPU view remains available while waiting for output.
+- The original default system style is now called Normal. Select Wireframe to show a system as lines within a textured or monochrome ship.
+
+## 0.26.0 — Inspection on large grids (development)
+
+- Dense views switch to a bounded overview. Zoom or isolate a deck for individual footprints. Toggle hull context to see a dim silhouette behind the layer.
+- Selecting a block lists its current terminal groups on the controlled grid.
+
+## 0.25.0 — Combat layout and alerts (development)
+
+- Save a separate combat HUD and enable it on damage. It temporarily overrides ship placement, appearance and system bars while preserving the active renderer, filters and custom bars. Opening the panel shows your normal layout.
+- Set a 25%, 50% or 75% integrity warning per custom bar. Warnings share a five-second cooldown. Profile format 7 retains these rules.
+
+## 0.24.0 — Reusable custom bars (development)
+
+- Duplicate a bar into an editable draft. Cancelling leaves the original alone. Editing a member or switching display type keeps unsaved changes.
+- Match group bars from a saved ship by exact terminal group name. Confirm before adding new bars. Existing bars keep their membership.
+- First-time pilots get a one-time chat hint about capture and blueprint import.
+
 ## 0.23.1 — Starter bars and inspection controls (development)
 
 - Try Cruise or Combat system bars in Save & share. Click the same preset twice to replace system bars. Save the result to keep it.

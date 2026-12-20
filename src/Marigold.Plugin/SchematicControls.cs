@@ -48,7 +48,9 @@ namespace Marigold
         public bool Station = false, AutoAssociate = true;
         public bool UseGpuTexturedShip = true;
         public int CombatSeconds;
+        public bool UseCombatLayout;
         public bool CriticalAlerts;
+        public bool GpuWireframe;
         public int GpuPreviewHz = 30;
         public bool CopyDiagnostics;
         public int Page = 1;

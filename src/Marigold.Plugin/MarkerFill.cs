@@ -16,12 +16,39 @@ namespace Marigold
 
         internal static List<BlockChange> Regions(IList<BlockChange> changes, ChangeKind kind)
         {
-            var selected = new List<BlockChange>();
-            foreach (var c in changes)
-                if (c.Kind == kind)
-                    selected.Add(c);
-            if (selected.Count <= RegionsPerState)
-                return selected;
+            return Regions(changes, kind, null, out _);
+        }
+
+        internal static List<BlockChange> Regions(IList<BlockChange> changes, ChangeKind kind,
+            string styles, out int wireStart)
+        {
+            // A merged box must never inherit the clipping rule of a neighboring system.
+            var solid = new List<BlockChange>();
+            var wire = new List<BlockChange>();
+            bool mixed = kind != ChangeKind.Missing && styles != null && styles.IndexOf('4') >= 0;
+            foreach (var change in changes)
+            {
+                if (change.Kind != kind) continue;
+                bool outline = mixed && DisplayFilter.Style(change.Definition, styles) == '4';
+                (outline ? wire : solid).Add(change);
+            }
+
+            int total = solid.Count + wire.Count;
+            if (total > RegionsPerState)
+            {
+                int share = wire.Count == 0 ? 0 : solid.Count == 0 ? RegionsPerState
+                    : Math.Max(1, Math.Min(RegionsPerState - 1, (int)((long)RegionsPerState * wire.Count / total)));
+                solid = Merge(solid, RegionsPerState - share);
+                wire = Merge(wire, share);
+            }
+            wireStart = solid.Count;
+            solid.AddRange(wire);
+            return solid;
+        }
+
+        private static List<BlockChange> Merge(List<BlockChange> selected, int limit)
+        {
+            if (selected.Count <= limit) return selected;
             var bounds = selected[0].Bounds;
             foreach (var c in selected)
                 bounds = SchematicGeometry.Union(bounds, c.Bounds);
@@ -40,11 +67,11 @@ namespace Marigold
                     groups[key] = groups.TryGetValue(key, out old) ? SchematicGeometry.Union(old, b) : b;
                 }
 
-                if (groups.Count > RegionsPerState)
+                if (groups.Count > limit)
                     continue;
                 var result = new List<BlockChange>();
                 foreach (var b in groups.Values)
-                    result.Add(new BlockChange { Kind = kind, Bounds = b });
+                    result.Add(new BlockChange { Kind = selected[0].Kind, Bounds = b });
                 return result;
             }
         }

@@ -22,7 +22,9 @@ namespace Marigold
 
             private sealed class InspectionScreen : MyGuiScreenBase
             {
-                private const int MaxSprites = 6000;
+                private readonly System.Collections.Generic.Dictionary<Point3, string> groupNames =
+                    new System.Collections.Generic.Dictionary<Point3, string>();
+                private bool groupsLoaded;
                 private readonly Panel panel;
                 private readonly HudLayoutDraft context;
                 private readonly InspectionMap map;
@@ -71,10 +73,10 @@ namespace Marigold
                     Controls.Add(button);
                 }
 
-                private MyGuiControlLabel Label(float y)
+                private MyGuiControlLabel Label(float y, float width = .88f)
                 {
                     var label = new MyGuiControlLabel(new Vector2(-.44f, y), text: " ", textScale: .7f,
-                        maxWidth: .88f, isAutoEllipsisEnabled: true);
+                        maxWidth: width, isAutoEllipsisEnabled: true);
                     Controls.Add(label);
                     return label;
                 }
@@ -82,7 +84,10 @@ namespace Marigold
                 public override void RecreateControls(bool constructor)
                 {
                     base.RecreateControls(constructor);
-                    summary = Label(-.45f);
+                    summary = Label(-.45f, .66f);
+                    var hull = panel.MakeAction("Hull context", () => { map.ShowHull = !map.ShowHull; Project(); }, .18f);
+                    hull.Position = new Vector2(.35f, -.45f);
+                    Controls.Add(hull);
                     detail = Label(.354f);
                     Button("Axis", 0, -.39f, () => { map.SetAxis((map.Axis + 1) % 3); Project(); });
                     Button("Slice", 1, -.39f, () => { map.Slice = !map.Slice; Project(); });
@@ -92,7 +97,7 @@ namespace Marigold
                     Button("Reset", 5, -.39f, () =>
                     {
                         map.Group = map.Turns = 0;
-                        map.Slice = false;
+                        map.Slice = map.ShowHull = false;
                         map.SetAxis(1);
                         Project();
                     });
@@ -124,10 +129,11 @@ namespace Marigold
                     viewport = new RectangleF(a.X, a.Y, b.X - a.X, b.Y - a.Y);
                     map.Project(viewport);
                     selected = -1;
+                    detail.SetToolTip("");
                     summary.Text = panel.T("Ship snapshot") + "   /   " + "XYZ"[map.Axis] + "   /   "
                         + (map.Slice ? panel.T("Layer") + " " + map.Layer + " (" + map.First + " … " + map.Last + ")"
                             : panel.T("Full depth")) + "   /   " + panel.T(map.Group == 0 ? "All systems" : ShipHealth.Names[map.Group]);
-                    detail.Text = panel.T(map.Visible.Count > MaxSprites ? "Too many blocks. Use Slice or zoom in."
+                    detail.Text = panel.T(map.Overview ? "Overview. Zoom in or slice for exact block shapes."
                         : "Click a block to inspect. Right-drag to pan.");
                 }
 
@@ -135,6 +141,31 @@ namespace Marigold
                 {
                     string name = block.Definition ?? "Block";
                     return name.Substring(name.LastIndexOf('/') + 1);
+                }
+
+                private string Groups(Point3 position)
+                {
+                    if (!groupsLoaded)
+                    {
+                        groupsLoaded = true;
+                        try
+                        {
+                            foreach (var group in Overlay.CustomBarSources(true, ""))
+                                foreach (var member in group.Blocks)
+                                {
+                                    var p = member.Position;
+                                    var key = new Point3(p.X, p.Y, p.Z);
+                                    if (!groupNames.TryGetValue(key, out string prior)) groupNames[key] = group.Name;
+                                    else if (prior.Length < 256) groupNames[key] = prior + ", " + group.Name;
+                                }
+                        }
+                        catch (Exception)
+                        {
+                            groupNames.Clear();
+                            return panel.T("Terminal groups unavailable.");
+                        }
+                    }
+                    return groupNames.TryGetValue(position, out string groups) ? groups : "";
                 }
 
                 private void Track()
@@ -179,9 +210,10 @@ namespace Marigold
                             drag = cursor;
                             Project();
                         }
-                        if (inside && input.IsNewLeftMousePressed() && map.Visible.Count <= MaxSprites)
+                        if (inside && input.IsNewLeftMousePressed())
                         {
                             selected = map.Pick(cursor);
+                            detail.SetToolTip("");
                             if (selected < 0) detail.Text = panel.T("Click a block to inspect. Right-drag to pan.");
                             else
                             {
@@ -190,6 +222,9 @@ namespace Marigold
                                 detail.Text = BlockName(part.Block) + "   /   " + panel.T(ShipHealth.Names[part.Group])
                                     + "   /   " + panel.T(state[part.Health.State]) + "   /   "
                                     + (part.Health.State == 4 ? "?" : IntegrityTotals.Format(part.Health.Fraction));
+                                string groups = part.Health.State == 3 ? "" : Groups(part.Block.Position);
+                                if (groups.Length > 0) detail.Text += "   /   " + groups;
+                                detail.SetToolTip(detail.Text);
                             }
                         }
                     }
@@ -203,16 +238,21 @@ namespace Marigold
                     if (screen.X != viewport.X || screen.Y != viewport.Y) Project();
                     var rect = viewport;
                     MyRenderProxy.DrawSprite(Texture, ref rect, null, new Color(6, 16, 22, 248), 0, false, false);
-                    if (map.Visible.Count <= MaxSprites)
-                        for (int i = 0; i < map.Visible.Count; i++)
-                        {
-                            var part = map.Visible[i];
-                            rect = part.Rect;
-                            if (rect.Width > 3) rect.Width -= 1;
-                            if (rect.Height > 3) rect.Height -= 1;
-                            var color = i == selected ? Color.White : colors[part.Health.State];
-                            MyRenderProxy.DrawSprite(Texture, ref rect, null, color, 0, false, false);
-                        }
+                    foreach (var tile in map.Silhouette)
+                    {
+                        rect = tile;
+                        MyRenderProxy.DrawSprite(Texture, ref rect, null, new Color(46, 74, 83, 170), 0, false, false);
+                    }
+                    for (int i = 0; i < map.Visible.Count; i++)
+                    {
+                        var part = map.Visible[i];
+                        rect = part.Rect;
+                        if (rect.Width > 3) rect.Width -= 1;
+                        if (rect.Height > 3) rect.Height -= 1;
+                        bool highlight = selected >= 0 && part.Block.Position.Equals(map.Visible[selected].Block.Position);
+                        var color = highlight ? Color.White : colors[part.Health.State];
+                        MyRenderProxy.DrawSprite(Texture, ref rect, null, color, 0, false, false);
+                    }
                     return base.Draw();
                 }
             }

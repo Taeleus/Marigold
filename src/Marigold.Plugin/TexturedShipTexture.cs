@@ -31,9 +31,27 @@ namespace Marigold
 
         public uint Sample(double u, double v)
         {
-            int x = (int)((u - Math.Floor(u)) * width);
-            int y = (int)((v - Math.Floor(v)) * height);
-            return (uint)x < (uint)width && (uint)y < (uint)height ? pixels[y * width + x] : 0;
+            // Sample around texel centers, including the seam between repeated tiles.
+            if (double.IsNaN(u) || double.IsNaN(v) || double.IsInfinity(u) || double.IsInfinity(v)) return 0;
+            double x = (u - Math.Floor(u)) * width - .5;
+            double y = (v - Math.Floor(v)) * height - .5;
+            int left = (int)Math.Floor(x), top = (int)Math.Floor(y);
+            int fx = (int)((x - left) * 256), fy = (int)((y - top) * 256);
+            if (left < 0) left += width;
+            if (top < 0) top += height;
+            int right = left + 1 == width ? 0 : left + 1;
+            int bottom = (top + 1 == height ? 0 : top + 1) * width;
+            top *= width;
+            return Blend(Blend(pixels[top + left], pixels[top + right], (uint)fx),
+                Blend(pixels[bottom + left], pixels[bottom + right], (uint)fx), (uint)fy);
+        }
+
+        private static uint Blend(uint a, uint b, uint t)
+        {
+            const uint rb = 0xff00ff, green = 0x00ff00;
+            uint s = 256 - t;
+            return ((((a & rb) * s + (b & rb) * t + 0x800080) >> 8) & rb)
+                | ((((a & green) * s + (b & green) * t + 0x8000) >> 8) & green);
         }
 
         public TexturedShipTexture SelectMip(float duDx, float dvDx, float duDy, float dvDy)

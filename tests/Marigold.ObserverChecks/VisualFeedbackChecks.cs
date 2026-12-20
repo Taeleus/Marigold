@@ -157,6 +157,18 @@ internal static class VisualFeedbackChecks
         var reference = new[] { near, far };
         var oldFault = far;
         oldFault.IsFunctional = false;
+        var transitions = new DamagePulse();
+        transitions.Observe(reference, reference, 0);
+        var yellow = near;
+        yellow.Integrity *= .5;
+        transitions.Observe(reference, new[] { yellow, far }, 1);
+        Check(transitions.LastHit == 1 && transitions.Flashes.Count == 1
+            && transitions.Flashes[0].Kind == ChangeKind.Damaged, "Functional damage activates combat");
+        transitions.Observe(reference, reference, 1.2);
+        Check(transitions.LastHit == 1 && transitions.Flashes.Count == 1
+            && transitions.Flashes[0].Kind == ChangeKind.Hull, "Repairs replace hit feedback without prolonging combat");
+        transitions.Observe(reference, reference, 3);
+        Check(transitions.Flashes.Count == 0, "Transient feedback expires");
         var pulse = new DamagePulse();
         pulse.Observe(reference, new[] { near, oldFault }, 0);
         var fresh = near;

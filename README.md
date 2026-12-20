@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Both launchers support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-**Check your version in `/mg ui`.** This guide covers 0.23.1 in development. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers 0.17.17 with Monochrome Ship and block-state bars. Integrity bars and the expanded saved-ship manager are in development.
+**Check your version in `/mg ui`.** This guide covers 0.29.2 in development. [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers 0.17.17 with Monochrome Ship and block-state bars. Integrity bars and the expanded saved-ship manager are in development.
 
 ## Get started
 
@@ -29,7 +29,7 @@ The baseline stays fixed while you take damage and make repairs. Capture again w
 
 Detached blocks count as missing, even when they are floating nearby. Switching equipment off or losing power does not make it orange.
 
-Fresh orange and red faults can pulse together briefly. Yellow stays steady. Use **Pulse missing blocks** and **Emphasize fresh damage** in **Settings** to control the two effects.
+New hits flash in their state color and repairs briefly flash green. In **Settings**, use **Flash new hits and repairs** and **Pulse missing blocks** to control the effects separately.
 
 ## Make it yours
 
@@ -68,6 +68,8 @@ Right-click an element in **Arrange HUD** to select its properties without movin
 | H / V | Space three or more elements horizontally or vertically |
 | Ctrl+C / Ctrl+V | Copy and paste a bar’s dimensions, labels and opacity |
 
+**Duplicate** previews an editable copy alongside the original using the same live readings. **Match groups** looks for terminal groups with exactly the same names as those on another saved ship. Confirm to add compatible bars in order until the ship reaches its limit. The summary counts existing, unmatched, oversized and skipped groups. Existing bars keep their members.
+
 Use **Save & share** to try starter bars. Cruise keeps Overall visible. Combat also keeps Power, Thrusters and Offensive visible. Other system bars appear during faults and briefly after repair. Both presets replace only system bars after confirmation.
 
 Under **Named layouts**, preview placement or select a saved layout and enter an unused name to rename or duplicate it. Deleting a named layout leaves your current, default and ship layouts alone. To share a file, copy its text file from the `presets` folder inside [your saved data](#your-saved-data). The recipient can place it there under an unused name and reopen Named layouts.
@@ -76,13 +78,15 @@ Under **Named layouts**, preview placement or select a saved layout and enter an
 
 Open **Overview → Inspect blocks** with a baseline loaded. The snapshot shows the controlled ship against its baseline. Click a block to see its definition, system, condition and integrity. **Track block** saves a custom bar immediately. Use **Isolate** to focus on that system.
 
-**Axis** changes the viewing direction. **Rotate** turns the view a quarter turn. Right-drag to pan. **Slice** isolates a layer. Scroll to change layers or hold Shift to skip ten. Use a slice or zoom in if more than 6,000 blocks are in view. Reopen inspection to refresh. These controls do not alter the flight HUD.
+**Axis** changes the viewing direction. **Rotate** turns the view a quarter turn. Right-drag to pan. **Slice** isolates a layer. Scroll to change layers or hold Shift to skip ten. Above 6,000 visible blocks, inspection switches to an overview. Zoom in or slice to pick individual blocks. **Hull context** keeps the surrounding shape visible. Select a block to see its terminal groups. Reopen inspection to refresh. These controls do not alter the flight HUD.
 
 ## Watch your systems
 
 **Show when** lets you hide healthy bars, show only disabled or missing blocks, set an integrity threshold, wait five seconds after repair or show bars only in combat. Individual bars keep their slots when hidden. Arrange HUD shows all enabled bars.
 
-Under **Settings → Combat**, optionally expand the schematic for 15, 30 or 60 seconds after a new hit. Each hit restarts the timer. With expansion off, combat bars use 30 seconds. System warnings trigger on crossing below 25% integrity and are limited to one message per five seconds.
+Under **Settings → Combat**, optionally expand the schematic for 15, 30 or 60 seconds after a new hit. Each hit restarts the timer. With expansion off, combat bars use 30 seconds. System warnings trigger below 25% integrity. For custom bars, set **Warn below total integrity** to 25%, 50% or 75%. Warnings share a five-second cooldown.
+
+To switch layouts automatically, save your normal layout first. Arrange and apply the HUD you want during combat. In Settings, confirm **Save current HUD as combat layout** and enable **Use combat layout on damage**. Reload your normal layout. Combat temporarily changes the ship display and system bars. Your custom bars, renderer and filters stay in place. Opening the panel shows your normal layout.
 
 
 Enable health bars under **Health bars** for **Overall, Armor, Power, Thrusters, Utility, Cargo, Offensive and Tools**. They start hidden, and each can be moved, resized or faded independently. You can hide the ship schematic and keep only the bars.
@@ -131,6 +135,8 @@ Workshop search uses blueprints already cached on your computer. Plain or gzip-c
 
 ## Performance and connected ships
 
+In Settings, **Use GPU for HD Wireframe** is optional. For a textured or monochrome ship, leave each system on **Normal** to show its model or choose **Wireframe** to trace that system with lines.
+
 Set **GPU preview limit** in Settings to 15, 24 or 30 FPS. Use `/mg diagnostics` to copy renderer settings, version and HUD timings to your clipboard. It excludes names, paths and raw log messages.
 
 
@@ -146,7 +152,7 @@ Wireframe modes draw from block bounds. **Textured Ship** uses available models,
 
 ## Install a local package
 
-**Before testing 0.23.1**, close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. This build reads older profiles. Once it saves a profile database, earlier releases cannot read that database. To go back, close the game and restore your pre-test copy. Keep newer data separately.
+**Before testing 0.29.2**, close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. This build reads older profiles. Once it saves a profile database, earlier releases cannot read that database. To go back, close the game and restore your pre-test copy. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 

@@ -89,7 +89,7 @@ namespace Marigold
                 || (styles.Length != DefaultStyles.Length && styles.Length != LegacyCategories.Split(' ').Length))
                 return false;
             foreach (char c in styles)
-                if (c < '0' || c > '3')
+                if (c < '0' || c > '4')
                     return false;
             return true;
         }

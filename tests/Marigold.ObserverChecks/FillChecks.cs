@@ -204,6 +204,26 @@ internal static class FillChecks
 
         if (!active || !steady)
             throw new Exception("Union lost pulse eligibility");
+        var styles = DisplayFilter.DefaultStyles.ToCharArray();
+        styles[Array.IndexOf(DisplayFilter.Categories.Split(' '), "thrusters")] = '4';
+        var mixed = new List<BlockChange>();
+        for (int i = 0; i < 3000; i++)
+        {
+            int y = i % 2;
+            mixed.Add(new BlockChange
+            {
+                Kind = ChangeKind.Damaged,
+                Definition = y == 1 ? "MyObjectBuilder_Thrust/Test" : "MyObjectBuilder_Reactor/Test",
+                Bounds = new Box3(new Point3(i, y, 0), new Point3(i + 1, y + 1, 1))
+            });
+        }
+        var grouped = MarkerFill.Regions(mixed, ChangeKind.Damaged, new string(styles), out int wireStart);
+        if (grouped.Count > MarkerFill.RegionsPerState || wireStart == 0 || wireStart >= grouped.Count)
+            throw new Exception("Dense mixed styles must share the region budget");
+        for (int i = 0; i < grouped.Count; i++)
+            if (grouped[i].Bounds.Min.Y != (i < wireStart ? 0 : 1) || grouped[i].Bounds.Max.Y != (i < wireStart ? 1 : 2))
+                throw new Exception("Dense regions mixed wireframe and textured damage");
+
         Console.WriteLine("PASS: marker fill checks including 3072-region fairness and 3000-block aggregation coverage.");
     }
 
@@ -351,34 +371,53 @@ internal static class FillChecks
         int edge = (row + 10) * 4 + 3;
         for (int layer = 0; layer < 4; layer++)
         {
-            raster.Begin();
+            raster.Begin(surfaceSize: 3, surfacePixels: surface);
             raster.Fill(edges, 0, 1, layer);
-            raster.ResolveFills(palette, surface, 3);
+            raster.ResolveFills(palette);
             raster.Finish();
             int alpha = (byte)palette[layer];
             if (raster.Pixels[center] != alpha || raster.Pixels[outside] != 0 || raster.Pixels[edge] != alpha / 2)
                 throw new Exception("Live fault fills must stay within the visible model coverage");
         }
 
-        raster.Begin();
+        raster.Begin(surfaceSize: 3, surfacePixels: surface);
         raster.Fill(edges, 0, 1, 4);
-        raster.ResolveFills(palette, surface, 3);
+        raster.ResolveFills(palette);
         raster.Finish();
         if (raster.Pixels[outside] != 64)
             throw new Exception("Missing fills must remain visible beyond the hull");
 
-        raster.Begin();
-        raster.ResolveFills(palette, surface, 3);
+        raster.Begin(surfaceSize: 3, surfacePixels: surface);
+        raster.ResolveFills(palette);
         raster.Stroke(-.5, 0, -.25, 0, 1, 0x00FFFFFF);
         raster.Finish();
         if (raster.Pixels[outside] == 0)
             throw new Exception("Hull coverage must leave diagnostic outlines visible");
 
+        var blank = new byte[36];
+        for (int layer = 0; layer < 4; layer++)
+        {
+            raster.Begin(surfaceSize: 3, surfacePixels: blank);
+            raster.Fill(edges, 0, 1, layer, wireframe: true);
+            raster.ResolveFills(palette);
+            raster.Finish();
+            if (raster.Pixels[center] != (byte)palette[layer])
+                throw new Exception("Wireframe damage must survive a transparent model surface");
+        }
+
+        raster.Begin(surfaceSize: 3, surfacePixels: blank);
+        raster.Fill(edges, 0, 1, 0, wireframe: true);
+        raster.Fill(edges, 0, 1, 2);
+        raster.ResolveFills(palette);
+        raster.Finish();
+        if (raster.Pixels[center] != (byte)palette[0])
+            throw new Exception("Wireframe fills must not unclip overlapping model fills");
+
         var replacementSurface = new byte[surface.Length];
         replacementSurface[3 * 4 + 3] = 255;
-        raster.Begin();
+        raster.Begin(surfaceSize: 3, surfacePixels: replacementSurface);
         raster.Fill(edges, 0, 1, 0);
-        raster.ResolveFills(palette, replacementSurface, 3);
+        raster.ResolveFills(palette);
         raster.Finish();
         if (raster.Pixels[center] != 0 || raster.Pixels[outside] != 64)
             throw new Exception("A new textured image must update the coverage mask");

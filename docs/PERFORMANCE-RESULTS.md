@@ -1,5 +1,13 @@
 # Performance results
 
+## 0.29.1 offline inspection and health probe
+
+Run `./verify-candidate.ps1 -Stress`. The .NET 10 observer harness damages 1,000 more blocks in each of 20 batches on a synthetic 50,000-block grid. Each batch checks transitions, computes health and opens a new inspection overview.
+
+On one development machine, indexing observations and reusing definition classifications reduced average test-thread allocation from 115.9 MB to 15.5 MB per batch. Mean elapsed time was 63.1 ms before and 32.5 ms after in those runs. Timing varies. The probe uses one repeated definition and recreates inspection every batch. It excludes game capture, full geometry comparison and GPU rendering.
+
+## Historical game tests
+
 These Legacy results describe the specific builds and scenarios below. They do not establish current frame times for either launcher. For new measurements, use the [paired trial procedure](PERFORMANCE-TEST.md) and record the exact build.
 
 ## Textured Ship and GPU checks on Legacy

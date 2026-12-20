@@ -22,6 +22,69 @@ namespace Marigold
         private (string Colors, double Outline, double Context, double Fill, double Pulse, bool FreshPulse,
             bool DrawHull, bool Station) gpuOverlayStyle;
 
+        private static readonly TexturedShipFilter WireframeFilter =
+            new TexturedShipFilter("all", "all", TexturedShipFilter.DefaultStyles, 0, null, null);
+        private bool wireframeActive;
+
+        private bool DrawGpuWireframe(ShipProjection view, float left, float top, float side)
+        {
+            if (!wireframeActive)
+            {
+                ReleaseTexturedShip();
+                ReleaseSchematicTexture();
+                wireframeActive = texturedUsingGpu = true;
+            }
+            if (gpuRendererFaulted || points.Length == 0 || !schematicBounds.HasValue) return false;
+            try
+            {
+                if (gpuShipRenderer == null) gpuShipRenderer = new GpuShipRenderer();
+                var result = gpuShipRenderer.Latest;
+                if (result?.Error != null)
+                {
+                    FailGpuPreview(result.Error);
+                    return false;
+                }
+
+                int size = GpuShipFrame.OutputSize((int)Math.Ceiling(side * 2));
+                double now = clock.Elapsed.TotalSeconds;
+                if (gpuOverlayPoints != points && requestedGpuFrame != null)
+                {
+                    // Never present a previous grid/filter after the schematic changed.
+                    ClearGpuFrame();
+                    result = null;
+                }
+                if (gpuOverlayPoints != points || now >= nextTexturedFrame)
+                {
+                    UpdateGpuOverlay(view, 1, now);
+                    var prior = requestedGpuFrame;
+                    if (prior == null || prior.Lines != gpuLines || prior.Fills != gpuFills
+                        || !prior.View.SameView(view) || prior.Size != size)
+                    {
+                        // Zero model opacity selects only the existing line and fill passes.
+                        requestedGpuFrame = new GpuShipFrame(null, WireframeFilter, Array.Empty<byte>(), schematicBounds.Value,
+                            view, size, 0, 0, gpuFills, gpuLines);
+                        gpuShipRenderer.Submit(requestedGpuFrame);
+                    }
+                    nextTexturedFrame = now + 1.0 / controls.GpuPreviewHz;
+                }
+
+                var ready = result?.Frame;
+                if (ready == null || ready.Mesh != null || ready.Size != size
+                    || !SameBounds(ready.Bounds, schematicBounds.Value)) return false;
+                displayedGpuFrame = ready;
+                renderedLines = ready.Lines.Length / 2;
+                renderedFills = unmergedFills = ready.Fills.Length / 18;
+                var rect = new RectangleF(left, top, side, side);
+                MyRenderProxy.DrawSprite(result.TextureName, ref rect, null, Color.White, 0, false, false);
+                return true;
+            }
+            catch (Exception error)
+            {
+                FailGpuPreview(error.Message);
+                return false;
+            }
+        }
+
         private bool IsGpuTexturedShip(bool recoveryFocus)
         {
             return controls.UseGpuTexturedShip && DrawingAppearance.UsesShipModel
@@ -117,7 +180,7 @@ namespace Marigold
 
             double wave = DamagePulse.Wave(now);
             var lines = new List<GpuShipOverlayVertex>();
-            for (int i = mainHullLines; i < lineKinds.Length; i++)
+            for (int i = wireframeActive ? 0 : mainHullLines; i < lineKinds.Length; i++)
             {
                 var kind = lineKinds[i];
                 if ((kind == ChangeKind.Hull && !appearance.DrawHull) || (i < drawLine.Length && !drawLine[i]))
@@ -158,8 +221,8 @@ namespace Marigold
                             corners[i] = new Point3((i & 1) == 0 ? min.X : max.X,
                                 (i & 2) == 0 ? min.Y : max.Y, (i & 4) == 0 ? min.Z : max.Z);
                         uint rgba = GpuOverlayColor(color);
-                        bool depthAware = !stationModeActive;
-                        bool requireHull = depthAware && kind != ChangeKind.Missing;
+                        bool depthAware = !wireframeActive && !stationModeActive;
+                        bool requireHull = depthAware && kind != ChangeKind.Missing && !wireMarkers.Contains(start);
                         // Only draw the three front faces so each box tints its silhouette once.
                         AddGpuFillFace(fills, corners, facing & 1, 2, 4, rgba, depthAware, requireHull);
                         AddGpuFillFace(fills, corners, facing & 2, 1, 4, rgba, depthAware, requireHull);

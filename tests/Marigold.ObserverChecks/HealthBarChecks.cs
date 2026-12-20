@@ -33,6 +33,10 @@ internal static class HealthBarChecks
 
     public static void Run()
     {
+        var alertBar = HealthBarLayout.Parse(new HealthBarLayout { AlertPercent = 50 }.Encode());
+        Check(alertBar.CrossedThreshold(.50, .49) && !alertBar.CrossedThreshold(.45, .2)
+            && !alertBar.CrossedThreshold(double.NaN, .2) && !alertBar.CrossedThreshold(.3, .6),
+            "Alerts trigger on confirmed downward crossings");
         foreach (BarVisibility rule in Enum.GetValues(typeof(BarVisibility)))
         {
             var bar = new HealthBarLayout { Visibility = rule };

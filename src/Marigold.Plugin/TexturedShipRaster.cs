@@ -85,7 +85,7 @@ namespace Marigold
                 if (!categoryAlphas.TryGetValue(block.Definition, out byte alpha))
                 {
                     char style = DisplayFilter.Style(block.Definition, Styles);
-                    alpha = style == '0' || visible == "none" ? (byte)0
+                    alpha = style == '0' || (style == '4' && DisplayFilter.CategoryMatches(block.Definition, visible)) || visible == "none" ? (byte)0
                         : DisplayFilter.CategoryMatches(block.Definition, visible)
                             ? (style == '2' ? (byte)64 : (byte)255)
                             : ContextAlpha;

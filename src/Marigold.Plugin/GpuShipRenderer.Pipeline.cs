@@ -162,7 +162,7 @@ namespace Marigold
                     overlayBlend = new BlendState(device, blending);
                     sampler = new SamplerState(device, new SamplerStateDescription
                     {
-                        Filter = Filter.Anisotropic, MaximumAnisotropy = 4, ComparisonFunction = D3DComparison.Never,
+                        Filter = Filter.Anisotropic, MaximumAnisotropy = 8, ComparisonFunction = D3DComparison.Never,
                         AddressU = TextureAddressMode.Wrap, AddressV = TextureAddressMode.Wrap,
                         AddressW = TextureAddressMode.Wrap, MaximumLod = float.MaxValue
                     });

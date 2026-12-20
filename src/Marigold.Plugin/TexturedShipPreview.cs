@@ -364,7 +364,7 @@ namespace Marigold
             ReleaseTexturedTexture();
             if (texturedUsingGpu)
                 ClearGpuFrame();
-            texturedUsingGpu = gpuRendererFaulted = false;
+            wireframeActive = texturedUsingGpu = gpuRendererFaulted = false;
             if (pendingTexturedImage != null && pendingTexturedImage.IsCompleted)
                 pendingTexturedImage = null;
             texturedAssets = null;

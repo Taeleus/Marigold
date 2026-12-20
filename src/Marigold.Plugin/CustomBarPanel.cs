@@ -69,6 +69,7 @@ namespace Marigold
                     customName = T("My custom bar");
                     Switch(21);
                 });
+                GroupTemplates(profile);
                 if (profile.CustomBars.Count == 0)
                 {
                     Note("No custom bars yet. Add one for a block or terminal group you want to watch.");
@@ -86,10 +87,17 @@ namespace Marigold
                     customBarId = profile.CustomBars[i].Id;
                     confirm = null;
                 });
-                ActionControl("Edit bar", () =>
+                ActionRow("Edit bar", () =>
                 {
                     selectedMember = 0;
                     customBarDraft = SelectedCustomBar().Copy();
+                    Switch(22);
+                }, "Duplicate", () =>
+                {
+                    if (owner.SelectedProfile().CustomBars.Count >= CustomHealthBars.MaximumBars)
+                        throw new InvalidOperationException("Limit: 16 custom bars per ship.");
+                    selectedMember = 0;
+                    customBarDraft = CustomHealthBars.Duplicate(SelectedCustomBar());
                     Switch(22);
                 });
                 Note("Damage and repairs update automatically. Destroyed blocks remain tracked as missing.");
@@ -123,6 +131,50 @@ namespace Marigold
                     });
                 });
                 Note("Deleting a custom bar leaves the ship baseline unchanged.");
+            }
+
+            private void GroupTemplates(ShipProfile destination)
+            {
+                if (destination.CustomBars.Count >= CustomHealthBars.MaximumBars) return;
+                var sources = new List<ShipProfile>();
+                var names = new List<string>();
+                foreach (var source in owner.profileStore.Profiles)
+                {
+                    if (source.Id == destination.Id || !source.CustomBars.Exists(b => b.GroupName.Length > 0)) continue;
+                    sources.Add(source);
+                    names.Add("#" + source.Number + " " + source.Name);
+                }
+                if (sources.Count == 0) return;
+                var list = ChoiceField("Copy group bars from", names.ToArray(), 0, i => confirm = null, translateItems: false);
+                Note("Matches exact terminal group names on this ship. Existing bars and missing groups are skipped.");
+                ActionControl("Match groups", () =>
+                {
+                    var source = sources[(int)list.GetSelectedKey()];
+                    ConfirmCustomAction("groups-" + source.Id, () =>
+                    {
+                        if (!ReferenceEquals(owner.SelectedProfile(), destination))
+                            throw new InvalidOperationException("The active baseline changed. Reopen Custom bars.");
+                        var updated = destination.Copy();
+                        var groups = owner.CustomBarSources(true, "");
+                        Dictionary<Point3, string> labels = null;
+                        var report = CustomHealthBars.MatchGroups(updated, source.CustomBars, group =>
+                        {
+                            var candidates = groups.FindAll(item => item.GroupName == group);
+                            return candidates.Count == 1
+                                ? owner.CustomBarMembers(candidates[0], out labels, fromGroupSnapshot: true)
+                                : null;
+                        }, copy => AddMemberLabels(copy, labels));
+                        if (report.Added > 0)
+                        {
+                            CustomHealthBars.Validate(updated);
+                            owner.profileStore.Put(updated);
+                            owner.RefreshReference("Updating group bars.");
+                            RecreateControls(false);
+                        }
+                        Status(string.Format(T("Added {0} | Existing {1} | No match {2} | Oversized {3} | No room {4}"),
+                            report.Added, report.Existing, report.Unmatched, report.Oversized, report.Full));
+                    });
+                });
             }
 
             private static string[] BarTypes(bool group)
@@ -262,8 +314,10 @@ namespace Marigold
             private void CustomBarLayout()
             {
                 if (customBarDraft == null)
+                {
                     selectedMember = 0;
                     customBarDraft = SelectedCustomBar().Copy();
+                }
                 var draft = customBarDraft;
                 Intro("Changes preview on the HUD. Save bar keeps this ship's edits; leaving this page discards unsaved edits.");
                 var name = TextField("Bar name", draft.Name, 128);
@@ -288,6 +342,8 @@ namespace Marigold
                 });
                 CheckField("Show this bar", draft.Layout.Enabled, value => draft.Layout.Enabled = value);
                 VisibilityRule(draft.Layout);
+                ChoiceField("Warn below total integrity", new[] { "Off", "25%", "50%", "75%" },
+                    draft.Layout.AlertPercent / 25, index => draft.Layout.AlertPercent = index * 25);
                 CheckField("Show its label", draft.Layout.Label, value => draft.Layout.Label = value);
                 CheckField("Simple label", draft.Layout.TitleOnly, value => draft.Layout.TitleOnly = value);
                 if (group && draft.Layout.Mode >= BarMode.Segmented)
@@ -313,7 +369,9 @@ namespace Marigold
                 ActionControl("Cancel", Back);
                 ActionControl("Reset layout", () =>
                 {
-                    int index = owner.SelectedProfile().CustomBars.FindIndex(bar => bar.Id == draft.Id);
+                    var bars = owner.SelectedProfile().CustomBars;
+                    int index = bars.FindIndex(bar => bar.Id == draft.Id);
+                    if (index < 0) index = bars.Count;
                     draft.Layout = new HealthBarLayout
                     {
                         Mode = draft.Layout.Mode,

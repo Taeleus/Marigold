@@ -19,8 +19,10 @@ namespace Marigold
         }
 
         private HudLayoutDraft hudLayoutPreview;
-        private HudAppearance DrawingAppearance => hudLayoutPreview?.Appearance ?? controls.Appearance;
-        private HealthBarSettings DrawingBars => hudLayoutPreview?.Bars ?? controls.HealthBars;
+        private SchematicControls combatLayout;
+        private SchematicControls flightOverride;
+        private HudAppearance DrawingAppearance => hudLayoutPreview?.Appearance ?? flightOverride?.Appearance ?? controls.Appearance;
+        private HealthBarSettings DrawingBars => hudLayoutPreview?.Bars ?? flightOverride?.HealthBars ?? controls.HealthBars;
 
         private HudLayoutDraft CaptureHudLayout()
         {
