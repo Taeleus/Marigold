@@ -212,7 +212,7 @@ namespace Marigold
                 if (confirmShipDeletion)
                 {
                     Heading(string.Format(T("Delete selected ships ({0})?"), markedShips.Count));
-                    Note("This removes the selected profiles and detaches any ships using them.");
+                    Note("Selected ships will be detached and deleted. Their layouts and saved versions will be archived.");
                     ActionRow("Cancel", () =>
                     {
                         confirmShipDeletion = false;
@@ -325,7 +325,7 @@ namespace Marigold
                 var search = ActionControl(catalog == null ? "Search" : "Searching...", () => StartBlueprintSearch(blueprintSearchBox));
                 search.Enabled = catalog == null;
 
-                Heading("Results");
+                Heading(partialResults ? "Partial results – some folders or files were skipped" : "Results");
                 if (localFiles.Length == 0)
                 {
                     Note(catalog == null

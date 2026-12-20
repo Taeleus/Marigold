@@ -63,7 +63,7 @@ namespace Marigold
         {
             public int Percent;
             public string Label;
-            public bool Armed, Pending, Below;
+            public bool Armed, Pending, Below, Seen;
         }
 
         private readonly Dictionary<string, Rule> rules = new Dictionary<string, Rule>();
@@ -82,9 +82,24 @@ namespace Marigold
 
         public void Begin(object reference)
         {
-            if (ReferenceEquals(baseline, reference)) return;
-            Reset();
-            baseline = reference;
+            if (!ReferenceEquals(baseline, reference))
+            {
+                Reset();
+                baseline = reference;
+            }
+            foreach (var rule in rules.Values)
+                rule.Seen = false;
+        }
+
+        // Only a complete observation can retire a rule. Frames between builds cannot.
+        public void EndSample()
+        {
+            ready.Clear();
+            foreach (var pair in rules)
+                if (!pair.Value.Seen)
+                    ready.Add(pair.Key);
+            foreach (string id in ready)
+                rules.Remove(id);
         }
 
         public void Observe(string id, string label, int percent, IntegrityTotals totals)
@@ -96,6 +111,7 @@ namespace Marigold
             }
             if (!rules.TryGetValue(id, out var rule) || rule.Percent != percent)
                 rules[id] = rule = new Rule { Percent = percent };
+            rule.Seen = true;
             rule.Label = label;
             double limit = totals.Maximum * (percent / 100d);
             // An unknown member can be anywhere between empty and full. Never guess

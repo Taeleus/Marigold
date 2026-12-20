@@ -29,13 +29,18 @@ namespace Marigold
 
         private void ObserveAlerts(BlockSample[] reference)
         {
+            if (reference == null || !health.HasBaseline)
+            {
+                alerts.Reset();
+                return;
+            }
             alerts.Begin(reference);
-            if (reference == null || !health.HasBaseline) return;
             for (int i = 1; i < ShipHealth.Names.Length; i++)
                 alerts.Observe(ShipHealth.Names[i], UiText.Get(controls.Language, ShipHealth.Names[i]),
                     controls.CriticalAlerts ? 25 : 0, health.Integrity[i]);
             foreach (var view in customBarViews)
                 alerts.Observe(view.Bar.Id, view.Bar.Name, view.Bar.Layout.AlertPercent, view.Health.Integrity);
+            alerts.EndSample();
         }
 
         private readonly DamagePulse damagePulse = new DamagePulse();
@@ -882,7 +887,8 @@ namespace Marigold
         {
             var paths = DataPaths.Initialize(VRage.FileSystem.MyFileSystem.UserDataPath);
             settingsPath = System.IO.Path.Combine(paths.Root, "display.txt");
-            profileStore = new ProfileStore(paths.Root);
+            profileStore = new ProfileStore(paths.Root,
+                reportFileError: message => MyLog.Default.WriteLineAndConsole("[Marigold] " + message));
             try
             {
                 DisplaySettings.Load(settingsPath, controls);

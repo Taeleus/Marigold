@@ -10,6 +10,7 @@ namespace Marigold
         private const int Version = 7, MaxBlocks = 250000;
         public const int MaxProfiles = 64;
         private readonly bool revisions;
+        private readonly Action<string> reportFileError;
         private readonly List<string> recent = new List<string>();
         private readonly string recentPath;
         private readonly string path;
@@ -32,8 +33,9 @@ namespace Marigold
         private bool canRecover;
         private int nextNumber = 1;
 
-        public ProfileStore(string directory, bool revisions = false, bool recovery = false)
+        public ProfileStore(string directory, bool revisions = false, bool recovery = false, Action<string> reportFileError = null)
         {
+            this.reportFileError = reportFileError;
             this.revisions = revisions;
             this.recovery = recovery;
             recentPath = Path.Combine(directory, "recent-profiles.txt");
@@ -95,6 +97,7 @@ namespace Marigold
                     warning += " No usable backup. Existing files were preserved; profile writes are disabled.";
                 }
             }
+            RestoreShipFiles();
         }
 
         public ShipProfile Find(string id)
@@ -180,6 +183,69 @@ namespace Marigold
             if (next.RemoveAll(p => ids.Contains(p.Id)) != ids.Count)
                 throw new InvalidOperationException("The selection changed. Select the ships again.");
             Save(next);
+            // Commit the database first. A failed deletion must leave every active file in place.
+            if (!revisions && !recovery)
+                foreach (string id in ids)
+                    TransferShipFiles(id, false);
+        }
+
+        private void RestoreShipFiles()
+        {
+            if (revisions || recovery || Warning != null
+                || !Directory.Exists(Path.Combine(Path.GetDirectoryName(path), "deleted-ships")))
+                return;
+            foreach (var profile in profiles)
+                TransferShipFiles(profile.Id, true);
+        }
+
+        // The rolling database backup can bring a deleted ID back. Keep its files separate
+        // from active data, and never replace a newer copy or follow a directory link.
+        private void TransferShipFiles(string id, bool restore)
+        {
+            if (!Guid.TryParseExact(id, "N", out _) || id.Length != 32) return;
+            string root = Path.GetDirectoryName(path);
+            string archive = Path.Combine(root, "deleted-ships");
+            string saved = Path.Combine(archive, id);
+            string histories = Path.Combine(root, "revisions");
+            string layout = Path.Combine(root, "display-" + id + ".txt");
+            try
+            {
+                if (restore && !Directory.Exists(saved)) return;
+                if (IsLink(archive) || IsLink(saved) || IsLink(histories)) return;
+
+                void Transfer(string active, string name, bool folder = false)
+                {
+                    string archived = Path.Combine(saved, name);
+                    string from = restore ? archived : active;
+                    string to = restore ? active : archived;
+                    if (!(folder ? Directory.Exists(from) : File.Exists(from)) || IsLink(from)) return;
+                    if (File.Exists(to) || Directory.Exists(to)) return;
+                    Directory.CreateDirectory(Path.GetDirectoryName(to));
+                    if (folder) Directory.Move(from, to);
+                    else File.Move(from, to);
+                }
+
+                Transfer(Path.Combine(histories, id), "revisions", true);
+                if (!restore || !File.Exists(layout))
+                {
+                    Transfer(layout, "display.txt");
+                    Transfer(layout + ".bak", "display.txt.bak");
+                    Transfer(layout + ".default", "display.txt.default");
+                }
+                if (restore && Directory.GetFileSystemEntries(saved).Length == 0)
+                    Directory.Delete(saved, false);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                reportFileError?.Invoke("Could not move all saved files for " + id + ": " + e.Message);
+            }
+        }
+
+        private static bool IsLink(string entry)
+        {
+            try { return (File.GetAttributes(entry) & FileAttributes.ReparsePoint) != 0; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
         }
 
         public void MarkUsed(string id)
@@ -270,6 +336,7 @@ namespace Marigold
             nextNumber = restoredNext;
             warning = null;
             canRecover = false;
+            RestoreShipFiles();
         }
 
         private void Save(List<ShipProfile> next)

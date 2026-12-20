@@ -8,7 +8,7 @@ Sit in the cockpit you want as the alignment anchor. Run `/mg capture` to create
 
 Automatic matching is enabled by default. After reconnecting or transferring worlds, control the ship and allow a few seconds. If you are sitting in a cockpit, Marigold checks that one. Otherwise it considers up to 16 cockpits. Automatic selection needs at least eight blocks, 75% structural overlap, stable observations, and a lead of at least eight percentage points over the next candidate. Marigold announces the selected profile. If it cannot choose, sit in the corresponding cockpit, run `/mg profiles` or `/mg profile suggest`, then `/mg profile load NUMBER`. Identical builds can tie or match the same saved layout across sessions. Matching uses the ship's blocks and cockpit layout and is independent of the ship's name and Nexus identity.
 
-`/mg clear` removes the selected baseline but keeps its profile/anchor. `/mg profile detach` unbinds the live ship and suppresses automatic selection for it until session unload or `/mg auto retry`. `/mg profile delete ID` deletes that saved profile and frees its recovery slot.
+`/mg clear` removes the selected baseline but keeps its profile/anchor. `/mg profile detach` unbinds the live ship and suppresses automatic selection for it until session unload or `/mg auto retry`. `/mg profile delete ID` deletes that saved profile and frees its recovery slot. Its layout and saved versions move to `deleted-ships/<profile ID>` for backup recovery.
 
 After a load error, `/mg recover` or **Restore backup** restores one pending backup at a time. Marigold checks saved ships first, then the selected ship’s saved versions, then recovery alignments. Restoring saved ships clears live bindings so you can reselect. To restore a specific ship’s version history without selecting it, use `/mg recover versions NUMBER` with its number from `/mg profiles`. Damaged originals are kept separately.
 
@@ -80,7 +80,7 @@ Station changes save to the selected ship profile, or remain session-local until
 
 Use `/mg ui` for **Overview**, **Ships**, **Display**, **Health bars**, **Settings**, and **Save & share**. Switch to **Advanced** on a section for more controls. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
 
-To browse blueprints, open **Ships → Import blueprint → Find blueprint**. Select any combination of Local, Workshop, and Cloud, enter part of a name, and select a search result to load it. Prepare the target grid, choose the corresponding cockpit, and preview before choosing **Use baseline**. To locate a specific file, enter its full path under **Import blueprint** instead.
+To browse blueprints, open **Ships → Import blueprint → Find blueprint**. Select any combination of Local, Workshop, and Cloud, enter part of a name, and select a search result to load it. Prepare the target grid, choose the corresponding cockpit, and preview before choosing **Use baseline**. Workshop searches check up to 10,000 folders and local searches check up to 2,000. Each checks up to 500 blueprint files and 16 folder levels. **Partial results** stays visible if the scan was cut short. To locate a specific file, enter its full path under **Import blueprint** instead.
 
 Capture/clear/delete/recover and blueprint acceptance require a second identical panel click. Chat commands execute directly. Ship changes close the panel.
 
@@ -168,7 +168,7 @@ Coarse wireframe detail may merge small gaps. Outer extents still follow the act
 
 ## Data location
 
-Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.29.3](../README.md#install-a-local-package).
+Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.29.4](../README.md#install-a-local-package).
 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
 

@@ -9,7 +9,9 @@ internal static partial class CustomHealthBarChecks
     {
         Directory.CreateDirectory(root);
         VerifyCooldown();
-        VerifyBackupRouting(root);
+        VerifyContinuousSamples();
+        VerifyShipArchives(Path.Combine(root, "archive-test"));
+        VerifyBackupRouting(Path.Combine(root, "routing"));
         VerifyFormatSix(Path.Combine(root, "upgrade"));
 
         var workshop = Directory.CreateDirectory(Path.Combine(root, "workshop")).FullName;
@@ -21,6 +23,12 @@ internal static partial class CustomHealthBarChecks
         Check(listing.Paths.Length == 1 && listing.Partial, "Workshop roots win over nested mod folders");
         Check(BlueprintCatalog.Merge(new[] { listing }, "absent").Partial, "Empty search still reports truncation");
         Check(!BlueprintCatalog.Scan(ship).Partial, "Complete search has no truncation warning");
+        string nested = Directory.CreateDirectory(Path.Combine(workshop, "mod", "2000", "nested")).FullName;
+        File.WriteAllText(Path.Combine(nested, "bp.sbc"), "<Definitions/>");
+        var expanded = BlueprintCatalog.Scan(workshop, workshop: true);
+        Check(!expanded.Partial && expanded.Paths.Length == 2, "Workshop searches beyond the old 2000-folder cap");
+        Check(UiText.Get("es", "Partial results – some folders or files were skipped").StartsWith("Resultados parciales"),
+            "Persistent partial results heading is translated");
 
         string layout = DisplaySettings.NamedLayoutPath(root, "hauler");
         Directory.CreateDirectory(Path.GetDirectoryName(layout));
@@ -29,6 +37,20 @@ internal static partial class CustomHealthBarChecks
         Check(DisplaySettings.SavedLayoutNames(root).Single() == "Hauler"
             && File.ReadAllText(DisplaySettings.NamedLayoutPath(root, "Hauler")) == "original", "Case-only rename");
         Reject(() => DisplaySettings.ChangeNamedLayout(root, "Hauler", "hauler", true), "Reject case-only duplicate");
+
+        foreach (var target in new[] { "Missing", "different" })
+        {
+            try
+            {
+                DisplaySettings.ChangeNamedLayout(root, "missing", target, false);
+                throw new Exception("Missing layout was renamed");
+            }
+            catch (InvalidOperationException e)
+            {
+                Check(e.Message == "Saved layout not found." && UiText.Get("es", e.Message) != e.Message,
+                    "Missing layout reports a translated message without a path");
+            }
+        }
 
         string[] keys = { "F6" }, next = { "F7" };
         Check(!KeyNames.TrySave(Path.Combine(root, "presets", "Hauler.txt", "keys"), keys, next, out string error)
@@ -87,6 +109,75 @@ internal static partial class CustomHealthBarChecks
             Check(bar.ShouldShow(false, false, double.NaN, false, false, true)
                 && !bar.ShouldShow(false, false, double.NaN, false, false), "Unknown vs empty bar");
         }
+    }
+
+    private static void VerifyContinuousSamples()
+    {
+        var alerts = new IntegrityAlerts();
+        var baseline = new object();
+        void Sample(int power, int? drives, int armor)
+        {
+            alerts.Begin(baseline);
+            void Add(string id, int value)
+            {
+                var totals = new IntegrityTotals { Maximum = 100 };
+                totals.Remaining[0] = value;
+                alerts.Observe(id, id, 50, totals);
+            }
+            Add("Power", power);
+            if (drives.HasValue) Add("Drives", drives.Value);
+            Add("Armor", armor);
+            alerts.EndSample();
+        }
+        Sample(100, 100, 100);
+        Sample(40, 100, 100);
+        Check(alerts.Drain(1) == "Power <50%", "Start cooldown");
+        Sample(39, 10, 40);
+        for (int i = 1; i < 50; i++)
+        {
+            Sample(39, null, 40 - i / 2);
+            Check(alerts.Drain(1 + i / 10d) == null, "No early alert under sustained damage");
+        }
+        Sample(39, 10, 12);
+        Check(alerts.Drain(6) == "Armor <50%", "Only continuously tracked crossings survive cooldown");
+        Sample(39, 80, 10);
+        Sample(39, 10, 9);
+        Check(alerts.Drain(11) == "Drives <50%", "Returning bar can rearm");
+    }
+
+    private static void VerifyShipArchives(string root)
+    {
+        var main = new ProfileStore(root);
+        var ship = Profile(new[] { Block(1) });
+        var other = Profile(new[] { Block(2) });
+        main.Put(ship);
+        main.Put(other);
+        var history = Path.Combine(root, "revisions", ship.Id);
+        new ProfileStore(history, revisions: true).Put(ship.Copy());
+        string layout = Path.Combine(root, "display-" + ship.Id + ".txt");
+        string untouched = Path.Combine(root, "display-" + other.Id + ".txt");
+        File.WriteAllText(untouched, "other");
+        File.WriteAllText(layout, "original");
+        File.WriteAllText(layout + ".bak", "previous");
+        File.WriteAllText(layout + ".default", "");
+        Reject(() => main.DeleteMany(new System.Collections.Generic.HashSet<string> { ship.Id, "absent" }),
+            "Failed deletion preserves files");
+        Check(File.Exists(layout) && Directory.Exists(history), "No premature archive");
+        main.Delete(ship.Id);
+        Check(!Directory.Exists(history) && !File.Exists(layout) && !File.Exists(layout + ".bak")
+            && !File.Exists(layout + ".default") && File.ReadAllText(untouched) == "other", "Archive only deleted IDs");
+        File.WriteAllBytes(Path.Combine(root, "profiles.bin"), new byte[] { 0 });
+        main = new ProfileStore(root);
+        Check(main.CanRecover && !File.Exists(layout), "Read-only backup does not move files");
+        main.Recover();
+        Check(new ProfileStore(history, revisions: true).Find(ship.Id) != null && File.ReadAllText(layout) == "original"
+            && File.ReadAllText(layout + ".bak") == "previous" && File.Exists(layout + ".default"), "Recover archived ship files");
+        main.Delete(ship.Id);
+        File.Copy(Path.Combine(root, "profiles.bin.bak"), Path.Combine(root, "profiles.bin"), true);
+        File.WriteAllText(layout, "newer");
+        main = new ProfileStore(root);
+        Check(main.Find(ship.Id) != null && Directory.Exists(history) && File.ReadAllText(layout) == "newer"
+            && !File.Exists(layout + ".default"), "Manual restore preserves newer display settings");
     }
 
     private static void VerifyBackupRouting(string root)

@@ -30,7 +30,21 @@ namespace Marigold
         public static void ChangeNamedLayout(string root, string current, string destination, bool duplicate)
         {
             string from = NamedLayoutPath(root, current);
-            string to = NamedLayoutPath(root, destination);
+            if (!File.Exists(from))
+                throw new InvalidOperationException("Saved layout not found.");
+            try
+            {
+                MoveOrCopyLayout(from, NamedLayoutPath(root, destination), duplicate);
+            }
+            catch (IOException e) when (e is FileNotFoundException || e is DirectoryNotFoundException)
+            {
+                // The source can disappear after the layout list was opened.
+                throw new InvalidOperationException("Saved layout not found.");
+            }
+        }
+
+        private static void MoveOrCopyLayout(string from, string to, bool duplicate)
+        {
             if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
             {
                 if (duplicate || from == to)

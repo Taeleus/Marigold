@@ -106,7 +106,7 @@ internal static class InterfaceObservationChecks
             && string.Format(UiText.Get("es", "Saved ships deleted: {0}."), 3) == "Naves guardadas eliminadas: 3.",
             "Spanish deletion prompts keep the selected count");
         foreach (var key in new[] { "Search by ship name", "Clear search", "Sort by", "Last used", "Rename",
-            "New name for one selected ship", "This removes the selected profiles and detaches any ships using them." })
+            "New name for one selected ship", "Selected ships will be detached and deleted. Their layouts and saved versions will be archived." })
             Check(UiText.Get("es", key) != key, "Spanish profile management translates " + key);
         Check(UiText.Get("es", null) == null, "Spanish preserves a missing label");
         Check(UiText.Get("es", "[ Profiles ]") == "[ Perfiles ]", "Generated selection labels still translate");

@@ -122,6 +122,7 @@ namespace Marigold
             private MyGuiControlTextbox pathBox, blueprintSearchBox;
             private MyGuiControlButton[] blueprintResultButtons;
             private MyGuiControlLabel blueprintPageLabel;
+            private bool partialResults;
             private string[] localFiles = new string[0], localNames = new string[0];
             private Task<BlueprintCatalog.Listing> catalog;
 
@@ -496,7 +497,7 @@ namespace Marigold
                     if (local)
                         sources.Add(BlueprintCatalog.Scan(localRoot));
                     if (workshop)
-                        sources.Add(BlueprintCatalog.Scan(workshopRoot));
+                        sources.Add(BlueprintCatalog.Scan(workshopRoot, workshop: true));
                     sources.Add(new BlueprintCatalog.Listing { Paths = cloud, Names = Array.ConvertAll(cloud, BlueprintCatalog.CloudName) });
                     return BlueprintCatalog.Merge(sources.ToArray(), query);
                 });
@@ -608,6 +609,7 @@ namespace Marigold
                     try
                     {
                         var listing = catalog.GetAwaiter().GetResult();
+                        partialResults = listing.Partial;
                         localFiles = listing.Paths;
                         localNames = listing.Names;
                         if (localFiles.Length > 0 && Array.IndexOf(localFiles, path) < 0)

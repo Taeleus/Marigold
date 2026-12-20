@@ -4,6 +4,13 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.29.4 — Stabilization (development)
+
+- Queued integrity warnings disappear when a custom bar stops being tracked. Active bars still warn during sustained damage.
+- Workshop search checks up to 10,000 folders. Partial results stay marked even when the search returns no matches.
+- Deleting a ship archives its saved versions and layout. Restoring the profile brings them back without replacing newer files.
+- Renaming or duplicating a missing layout now shows a short message without exposing the file path.
+
 ## 0.29.3 — Stabilization (development)
 
 - Warnings that arrive during the five-second cooldown wait their turn. Repairs cancel pending warnings. Threshold bars stay visible when integrity is uncertain.

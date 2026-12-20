@@ -15,9 +15,10 @@ namespace Marigold
             public bool Partial;
         }
 
-        public static Listing Scan(string root)
+        public static Listing Scan(string root, bool workshop = false)
         {
-            var paths = Find(root, out bool partial);
+            // Workshop shares its cache with mods, which can contain thousands of folders.
+            var paths = Find(root, out bool partial, workshop ? 10000 : 2000);
             return new Listing
             {
                 Partial = partial,
@@ -142,7 +143,7 @@ namespace Marigold
 
         public static string[] Find(string root) => Find(root, out _);
 
-        private static string[] Find(string root, out bool partial)
+        private static string[] Find(string root, out bool partial, int folderLimit = 2000)
         {
             partial = false;
             var files = new List<string>();
@@ -152,7 +153,7 @@ namespace Marigold
             // Check Workshop item roots before descending into large mod trees.
             var pending = new Queue<Tuple<string, int>>();
             pending.Enqueue(Tuple.Create(root, 0));
-            while (pending.Count > 0 && inspected < 2000 && files.Count < 500)
+            while (pending.Count > 0 && inspected < folderLimit && files.Count < 500)
             {
                 var item = pending.Dequeue();
                 inspected++;
@@ -179,7 +180,7 @@ namespace Marigold
                 {
                     foreach (var folder in Directory.EnumerateDirectories(item.Item1))
                     {
-                        if (item.Item2 >= 16 || pending.Count >= 2000)
+                        if (item.Item2 >= 16 || pending.Count >= folderLimit)
                         {
                             partial = true;
                             break;
