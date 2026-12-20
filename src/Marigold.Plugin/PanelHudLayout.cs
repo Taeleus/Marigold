@@ -32,7 +32,7 @@ namespace Marigold
                 });
             }
 
-            private sealed class HudLayoutScreen : MyGuiScreenBase
+            private sealed partial class HudLayoutScreen : MyGuiScreenBase
             {
                 private static readonly Vector2 ToolbarSize = new Vector2(.94f, .34f);
                 private static readonly Vector4 InvalidValueColor = new Vector4(1, .65f, .55f, 1);
@@ -92,7 +92,11 @@ namespace Marigold
                 {
                     base.RecreateControls(constructor);
                     toolbar.Clear();
-                    AddLabel("Arrange HUD", -.445f, -.132f, .23f, .83f);
+                    AddLabel("Arrange HUD", -.445f, -.132f, .142f, .70f);
+                    undoButton = AddButton("Undo", -.26f, -.132f, .08f, () => Restore(undo, redo));
+                    redoButton = AddButton("Redo", -.17f, -.132f, .08f, () => Restore(redo, undo));
+                    undoButton.SetToolTip(editor.T("Ctrl+Z to undo. Ctrl+Y to redo."));
+                    redoButton.SetToolTip(editor.T("Ctrl+Y to redo."));
                     AddButton("Move controls", -.024f, -.132f, .195f, MoveToolbar);
                     AddButton("Cancel", .16f, -.132f, .15f, () => CloseScreen());
                     var apply = AddButton("Apply layout", .341f, -.132f, .19f, Apply);
@@ -109,7 +113,7 @@ namespace Marigold
                         element.AddItem(i + 1, editor.T(ShipHealth.Names[i]), sort: false);
                     for (int i = 0; i < draft.CustomBars.Count; i++)
                         element.AddItem(1 + SystemCount + i, draft.CustomBars[i].Name, sort: false);
-                    element.ItemSelected += () => Select((int)element.GetSelectedKey());
+                    element.ItemSelected += () => { linked.Clear(); Select((int)element.GetSelectedKey()); };
                     Add(element);
 
                     showElement = AddCheckbox(-.06f, "Show element");
@@ -118,6 +122,7 @@ namespace Marigold
                     {
                         if (syncing)
                             return;
+                        Checkpoint();
                         if (selected == 0)
                             draft.ShipVisible = checkbox.IsChecked;
                         else
@@ -129,6 +134,7 @@ namespace Marigold
                     {
                         if (syncing)
                             return;
+                        Checkpoint();
                         if (selected == 0)
                             draft.Appearance.ShowShipLabel = checkbox.IsChecked;
                         else
@@ -143,14 +149,20 @@ namespace Marigold
                     simpleLabel.IsCheckedChanged += checkbox =>
                     {
                         if (!syncing && selected != 0)
+                        {
+                            Checkpoint();
                             Bar(selected).TitleOnly = checkbox.IsChecked;
+                        }
                     };
                     scaleBackground = AddCheckbox(.255f, "Scale background with ship");
                     scaleBackgroundText = AddLabel("Scale background with ship", .279f, -.047f, .176f, .57f);
                     scaleBackground.IsCheckedChanged += checkbox =>
                     {
                         if (!syncing && selected == 0)
+                        {
+                            Checkpoint();
                             draft.Appearance.ScaleBackgroundWithShip = checkbox.IsChecked;
+                        }
                     };
 
                     horizontal = AddCheckbox(.015f, "Horizontal stack", .118f);
@@ -159,6 +171,7 @@ namespace Marigold
                     {
                         if (!syncing && selected > SystemCount)
                         {
+                            Checkpoint();
                             Bar(selected).Horizontal = checkbox.IsChecked;
                             Synchronize(() => SetBarDimensions(Bar(selected), BarCount(selected)));
                         }
@@ -191,6 +204,7 @@ namespace Marigold
 
                     Select(selected);
                     FocusedControl = element;
+                    element.SetToolTip(editor.T("Ctrl+click to group. G snaps. L locks dragging. Ctrl+C/V copies bar style. M matches size. H/V spaces groups."));
                 }
 
                 private void Add(MyGuiControlBase control)
@@ -274,6 +288,7 @@ namespace Marigold
 
                 private void Select(int key)
                 {
+                    editing = null;
                     selected = key;
                     syncing = true;
                     try
@@ -425,6 +440,7 @@ namespace Marigold
                 {
                     if (syncing)
                         return;
+                    Checkpoint(field.Slider);
                     field.Write(Math.Max(field.Minimum, Math.Min(field.Maximum, field.Slider.Value / 100d)));
                     Synchronize(() => SyncValue(field));
                     ResetHint();
@@ -438,6 +454,7 @@ namespace Marigold
                     field.Input.ColorMask = valid ? Vector4.One : InvalidValueColor;
                     if (valid)
                     {
+                        Checkpoint(field.Input);
                         field.Write(value);
                         Synchronize(() => field.Slider.Value = (float)(value * 100));
                         ResetHint();
@@ -491,6 +508,10 @@ namespace Marigold
                         return;
                     }
 
+                    if (!input.IsLeftMousePressed() && editing is MyGuiControlSlider)
+                        editing = null;
+                    if (!receivedFocusInThisUpdate && !dragging && !element.IsOpen && Shortcuts())
+                        return;
                     var normalized = MyGuiManager.MouseCursorPosition;
                     var cursor = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(normalized);
                     if (dragging)
@@ -504,6 +525,7 @@ namespace Marigold
                             dragging = false;
                         else if (cursor != dragCursor && (dragMoved || (cursor - dragOrigin).LengthSquared() >= 9))
                         {
+                            if (!dragMoved) Checkpoint();
                             dragMoved = true;
                             dragCursor = cursor;
                             Drag(cursor);
@@ -513,15 +535,28 @@ namespace Marigold
 
                     bool overToolbar = Math.Abs(normalized.X - .5f) <= ToolbarSize.X / 2
                         && Math.Abs(normalized.Y - .5f - ToolbarY) <= ToolbarSize.Y / 2;
-                    if (!receivedFocusInThisUpdate && !overToolbar && !element.IsOpen && input.IsNewLeftMousePressed())
+                    if (!receivedFocusInThisUpdate && !overToolbar && !element.IsOpen && (input.IsNewLeftMousePressed() || input.IsNewRightMousePressed()))
                     {
                         var screen = ScreenSize();
                         resizing = selected != 0 && Hit(ResizeHandle(screen, Bounds(screen, selected)), cursor);
                         int key = resizing ? selected : Pick(screen, cursor);
                         if (key >= 0)
                         {
+                            if (input.IsAnyCtrlKeyPressed() && key != selected && !locked.Contains(key))
+                            {
+                                if (!linked.Add(key)) linked.Remove(key);
+                                return;
+                            }
                             if (key != selected)
+                            {
+                                linked.Clear();
                                 Select(key);
+                            }
+                            if (input.IsNewRightMousePressed() || locked.Contains(key))
+                                return;
+                            origins.Clear();
+                            foreach (int other in linked)
+                                origins[other] = Bounds(screen, other);
                             var bounds = Bounds(screen, key);
                             dragScreen = screen;
                             dragOrigin = dragCursor = cursor;
@@ -582,9 +617,7 @@ namespace Marigold
                 private void Drag(Vector2 cursor)
                 {
                     var bar = selected == 0 ? null : Bar(selected);
-                    if (bar == null)
-                        HudLayoutGeometry.MoveShip(dragScreen, draft.Appearance, draft.Expanded, cursor - dragOffset);
-                    else if (resizing)
+                    if (resizing)
                     {
                         var delta = cursor - dragOrigin;
                         int count = BarCount(selected);
@@ -594,7 +627,15 @@ namespace Marigold
                             resizeAnchor, resizeBodySize + delta, count);
                     }
                     else
-                        HudLayoutGeometry.MoveBar(dragScreen, bar, selected == 3 && bar.PowerMask != 0, cursor - dragOffset, BarCount(selected));
+                    {
+                        Vector2 target = cursor - dragOffset;
+                        if (snap) target = Snap(target);
+                        Move(selected, target);
+                        var actual = Bounds(dragScreen, selected);
+                        var delta = new Vector2(actual.X, actual.Y) - (dragOrigin - dragOffset);
+                        foreach (var pair in origins)
+                            Move(pair.Key, new Vector2(pair.Value.X, pair.Value.Y) + delta);
+                    }
 
                     syncing = true;
                     SyncValue(fields[0]);
@@ -614,7 +655,16 @@ namespace Marigold
                     var screen = ScreenSize();
                     var bounds = Bounds(screen, selected);
                     var selectionColor = IsShown(selected) ? new Color(143, 216, 225) : new Color(135, 164, 176);
-                    DrawSelection(bounds, selectionColor, screen.Y);
+                    undoButton.Enabled = undo.Count > 0;
+                    redoButton.Enabled = redo.Count > 0;
+                    DrawSelection(bounds, locked.Contains(selected) ? Color.Orange : selectionColor, screen.Y);
+                    foreach (int key in linked)
+                        DrawSelection(Bounds(screen, key), Color.Yellow, screen.Y);
+                    if (dragging && snap && !resizing)
+                    {
+                        DrawEdge(new RectangleF(bounds.X, 0, 1, screen.Y), selectionColor);
+                        DrawEdge(new RectangleF(0, bounds.Y, screen.X, 1), selectionColor);
+                    }
                     if (selected != 0)
                         DrawEdge(ResizeHandle(screen, bounds), new Color(143, 216, 225));
                     MyGuiManager.DrawSpriteBatch(

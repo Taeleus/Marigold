@@ -4,6 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.20.0 — Arrange HUD tools (development)
+
+- Undo and redo up to 50 edits. Right-click an element to select it without dragging.
+- Ctrl+click additional elements to move them together. Press H or V to space three or more elements evenly, M to match bar sizes, G for snapping, L for a session drag lock and Ctrl+C/V to copy bar styling.
+
 ## 0.19.0 — Layout library (development)
 
 - Find capture and import on Overview. Use the five main pages or open Save & share directly.
