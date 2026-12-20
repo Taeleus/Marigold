@@ -31,7 +31,10 @@ namespace Marigold
 
         public static string Format(double fraction)
         {
-            return Math.Round(100 * fraction, MidpointRounding.AwayFromZero) + "%";
+            double rounded = Math.Round(100 * fraction, MidpointRounding.AwayFromZero);
+            if (rounded == 0 && fraction > 0) return "<1%";
+            if (rounded == 100 && fraction < 1) return ">99%";
+            return rounded + "%";
         }
 
         public void Add(MemberHealth member)

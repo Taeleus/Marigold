@@ -71,6 +71,13 @@ internal static class CustomHealthBarChecks
 
     private static void VerifyIntegrity(string directory)
     {
+        Check(IntegrityTotals.Format(0) == "0%" && IntegrityTotals.Format(1) == "100%",
+            "Empty and fully repaired readings use exact endpoints");
+        Check(IntegrityTotals.Format(.001) == "<1%" && IntegrityTotals.Format(.999) == ">99%",
+            "Partial integrity never displays an exact endpoint");
+        Check(IntegrityTotals.Format(.005) == "1%" && IntegrityTotals.Format(.995) == ">99%"
+            && IntegrityTotals.Format(.994) == "99%" && IntegrityTotals.Format(.5) == "50%",
+            "Rounding preserves ordinary readings and handles half-percent boundaries");
         var blocks = new[] { Block(0), Block(1), Block(2) };
         blocks[0].Definition = "MyObjectBuilder_Reactor/Large";
         blocks[1].Definition = "MyObjectBuilder_BatteryBlock/Large";

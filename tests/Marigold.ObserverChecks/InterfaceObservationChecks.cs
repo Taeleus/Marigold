@@ -98,6 +98,16 @@ internal static class InterfaceObservationChecks
             Check(UiText.Get("es", name) == name, "Spanish preserves short or empty bracket names: " + name);
             Check(UiText.Get("en", name) == name, "English preserves bracket names: " + name);
         }
+        Check(UiText.Get("es", "Clear selection") == "Desmarcar todo"
+            && UiText.Get("es", "Delete selected") == "Eliminar naves seleccionadas"
+            && UiText.Get("es", "Confirm delete") == "Confirmar eliminación",
+            "Clearing a selection and deleting ships have distinct Spanish actions");
+        Check(string.Format(UiText.Get("es", "Delete selected ships ({0})?"), 3) == "¿Eliminar las naves seleccionadas (3)?"
+            && string.Format(UiText.Get("es", "Saved ships deleted: {0}."), 3) == "Naves guardadas eliminadas: 3.",
+            "Spanish deletion prompts keep the selected count");
+        foreach (var key in new[] { "Search by ship name", "Clear search", "Sort by", "Last used", "Rename",
+            "New name for one selected ship", "This removes the selected profiles and detaches any ships using them." })
+            Check(UiText.Get("es", key) != key, "Spanish profile management translates " + key);
         Check(UiText.Get("es", null) == null, "Spanish preserves a missing label");
         Check(UiText.Get("es", "[ Profiles ]") == "[ Perfiles ]", "Generated selection labels still translate");
         Check(UiText.Get("es", "[ [ Profiles ] ]") == "[ [ Perfiles ] ]", "Nested selection labels still translate");

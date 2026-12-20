@@ -51,11 +51,36 @@ namespace Marigold
             return new ShipHudLayout(model, background, new RectangleF(left, top, backgroundWidth, backgroundHeight));
         }
 
+        // Keep the editor's four decimal percentage places inside the legal range.
+        private static double RoundDown(double value) => Math.Floor(value * 1000000) / 1000000;
+
+        public static double MaxGap(Vector2 screen, bool horizontal, int count)
+        {
+            if (!horizontal || count <= 1 || screen.Y <= 0) return .05;
+            // Leave at least half the usable width for bars even at maximum spacing.
+            return Math.Max(0, Math.Min(.05, RoundDown((screen.X - 2 * Inset) / (2d * (count - 1) * screen.Y))));
+        }
+
+        public static void WidthLimits(Vector2 screen, HealthBarLayout layout, int count, out double min, out double max)
+        {
+            min = HealthBarLayout.MinWidth;
+            max = HealthBarLayout.MaxWidth;
+            if (!layout.Horizontal || count <= 1 || screen.X <= 0) return;
+            double usable = screen.X - 2 * Inset;
+            double spacing = Gap(screen, layout, count) * (count - 1);
+            // Reserve some travel even for a row created with the default 22% per bar.
+            double fit = (.95 * usable - spacing) / (count * screen.X);
+            max = Math.Min(max, RoundDown(fit));
+            min = Math.Min(max, Math.Ceiling(Math.Max(min / count, 12d / screen.X) * 1000000) / 1000000);
+        }
+
         public static RectangleF Bar(Vector2 screen, HealthBarLayout layout, bool split = false, int count = 1)
         {
             int columns = layout.Horizontal ? count : 1, rows = layout.Horizontal ? 1 : count;
             float gap = Gap(screen, layout, count);
-            float width = (float)(layout.Width * screen.X) * columns + gap * (columns - 1);
+            WidthLimits(screen, layout, count, out double min, out double max);
+            double memberWidth = Math.Max(min, Math.Min(max, layout.Width));
+            float width = (float)(memberWidth * screen.X) * columns + gap * (columns - 1);
             float height = ((float)(layout.Height * screen.Y) + LabelHeight(layout, split)) * rows + gap * (rows - 1);
             if (count > 1)
             {
@@ -72,8 +97,10 @@ namespace Marigold
         public static float Gap(Vector2 screen, HealthBarLayout layout, int count)
         {
             if (count <= 1) return 0;
-            float extent = (layout.Horizontal ? screen.X : screen.Y) - 2 * Inset;
-            float minimum = layout.Horizontal ? 12 : LabelHeight(layout, false) + 4;
+            if (layout.Horizontal)
+                return (float)(Math.Min(layout.Gap, MaxGap(screen, true, count)) * screen.Y);
+            float extent = screen.Y - 2 * Inset;
+            float minimum = LabelHeight(layout, false) + 4;
             float available = Math.Max(0, (extent - minimum * count) / (count - 1));
             return Math.Min(available, (float)(layout.Gap * screen.Y));
         }
@@ -128,8 +155,8 @@ namespace Marigold
                 else
                     availableHeight = (availableHeight - (spacing + (count - 1) * LabelHeight(layout, split)) / screen.Y) / count;
             }
-            layout.Width = Math.Max(HealthBarLayout.MinWidth, Math.Min(bodySize.X / (double)screen.X,
-                Math.Min(HealthBarLayout.MaxWidth, availableWidth)));
+            WidthLimits(screen, layout, count, out double min, out double max);
+            layout.Width = Math.Max(min, Math.Min(bodySize.X / (double)screen.X, Math.Min(max, availableWidth)));
             layout.Height = Math.Max(HealthBarLayout.MinHeight, Math.Min(bodySize.Y / (double)screen.Y,
                 Math.Min(HealthBarLayout.MaxHeight, availableHeight)));
             MoveBar(screen, layout, split, position, count);

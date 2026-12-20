@@ -134,7 +134,30 @@ internal static class HudLayoutChecks
             bounds = HudLayoutGeometry.Bar(screen, layout, false, 32);
             Check(bounds.X + bounds.Width <= screen.X && bounds.Bottom <= screen.Y, "Full stack stays on screen");
         }
-        Console.WriteLine("PASS: 53 HUD layout checks for background scaling, anchoring, stacks, drag and captions.");
+        foreach (var screen in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(3440, 1440) })
+        foreach (double spacing in new[] { 0, .005, .05 })
+        {
+            const int count = 32;
+            var layout = new HealthBarLayout { Mode = BarMode.Individual, Horizontal = true, X = 0, Gap = spacing };
+            HudLayoutGeometry.WidthLimits(screen, layout, count, out double min, out double max);
+            Check(min > 0 && min < max && max < HealthBarLayout.MinWidth, "A full row has a usable width range");
+            var left = HudLayoutGeometry.Bar(screen, layout, false, count);
+            HudLayoutGeometry.MoveBar(screen, layout, false, new Vector2(screen.X, left.Y), count);
+            var right = HudLayoutGeometry.Bar(screen, layout, false, count);
+            Check(right.X > left.X && right.X + right.Width <= screen.X, "Default row moves across the screen");
+            HudLayoutGeometry.ResizeBar(screen, layout, false, new Vector2(right.X, right.Y),
+                new Vector2(0, 12), count);
+            var small = HudLayoutGeometry.Bar(screen, layout, false, count);
+            Check(Near(layout.Width, min) && small.Width < right.Width && Near(small.X, right.X),
+                "Dragging a large stack smaller preserves its left edge");
+            var saved = HealthBarLayout.Parse(layout.Encode());
+            Check(saved.Width == layout.Width && Near(HudLayoutGeometry.Bar(screen, saved, false, count).Width, small.Width),
+                "Narrow individual bars survive layout reload");
+            layout.Width = (min + max) / 2;
+            var middle = HudLayoutGeometry.Bar(screen, layout, false, count);
+            Check(middle.Width > small.Width && middle.Width < left.Width, "Intermediate widths resize the row");
+        }
+        Console.WriteLine("PASS: 98 HUD layout checks for background scaling, anchoring, stacks, drag and captions.");
     }
 }
 

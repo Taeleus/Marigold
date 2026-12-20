@@ -158,7 +158,10 @@ namespace Marigold
                     horizontal.IsCheckedChanged += checkbox =>
                     {
                         if (!syncing && selected > SystemCount)
+                        {
                             Bar(selected).Horizontal = checkbox.IsChecked;
+                            Synchronize(() => SetBarDimensions(Bar(selected), BarCount(selected)));
+                        }
                     };
 
                     for (int i = 0; i < fields.Length; i++)
@@ -305,8 +308,7 @@ namespace Marigold
                         {
                             SetField(0, "Horizontal position", () => bar.X, value => bar.X = value);
                             SetField(1, "Vertical position", () => bar.Y, value => bar.Y = value);
-                            SetField(2, "Width", () => bar.Width, value => bar.Width = value,
-                                HealthBarLayout.MinWidth, HealthBarLayout.MaxWidth);
+                            SetBarDimensions(bar, BarCount(key));
                             SetField(3, "Height", () => bar.Height, value => bar.Height = value,
                                 HealthBarLayout.MinHeight, HealthBarLayout.MaxHeight);
                             SetField(4, "Opacity", () => bar.Opacity, value => bar.Opacity = value);
@@ -315,8 +317,6 @@ namespace Marigold
                         bool stack = bar?.Mode == BarMode.Individual;
                         horizontal.Visible = horizontalText.Visible = stack;
                         horizontal.IsChecked = stack && bar.Horizontal;
-                        if (stack)
-                            SetField(5, "Spacing", () => bar.Gap, value => bar.Gap = value, 0, .05);
                         int visibleFields = stack ? 6 : bar != null ? 5 : Textured ? 8 : 7;
                         for (int i = 0; i < fields.Length; i++)
                         {
@@ -328,6 +328,30 @@ namespace Marigold
                     {
                         syncing = false;
                     }
+                }
+
+                private void SetBarDimensions(HealthBarLayout bar, int count)
+                {
+                    var screen = ScreenSize();
+                    if (bar.Mode == BarMode.Individual)
+                    {
+                        double maxGap = HudLayoutGeometry.MaxGap(screen, bar.Horizontal, count);
+                        bar.Gap = Math.Min(bar.Gap, maxGap);
+                        SetField(5, "Spacing", () => bar.Gap, value =>
+                        {
+                            bar.Gap = value;
+                            if (bar.Horizontal)
+                                Synchronize(() => SetBarWidth(bar, count));
+                        }, 0, maxGap);
+                    }
+                    SetBarWidth(bar, count);
+                }
+
+                private void SetBarWidth(HealthBarLayout bar, int count)
+                {
+                    HudLayoutGeometry.WidthLimits(ScreenSize(), bar, count, out double min, out double max);
+                    bar.Width = Math.Max(min, Math.Min(max, bar.Width));
+                    SetField(2, "Width", () => bar.Width, value => bar.Width = value, min, max);
                 }
 
                 private void ResetHint()
@@ -427,7 +451,11 @@ namespace Marigold
                         && !double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value))
                         return false;
                     value /= 100;
-                    return value >= field.Minimum && value <= field.Maximum;
+                    // Decimal percentages can round a fraction of a ULP past a dynamic bound.
+                    if (double.IsNaN(value) || value < field.Minimum - 1e-12 || value > field.Maximum + 1e-12)
+                        return false;
+                    value = Math.Max(field.Minimum, Math.Min(field.Maximum, value));
+                    return true;
                 }
 
                 private bool ValidateValue(NumericField field)

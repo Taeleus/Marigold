@@ -211,7 +211,7 @@ namespace Marigold
                 int count = store.Profiles.Count;
                 if (confirmShipDeletion)
                 {
-                    Heading("Delete " + markedShips.Count + " saved ship(s)?");
+                    Heading(string.Format(T("Delete selected ships ({0})?"), markedShips.Count));
                     Note("This removes the selected profiles and detaches any ships using them.");
                     ActionRow("Cancel", () =>
                     {
@@ -222,7 +222,7 @@ namespace Marigold
                         int removed = markedShips.Count;
                         owner.DeleteProfiles(markedShips);
                         ResetShipSelection();
-                        Status("Deleted " + removed + " saved ship(s).");
+                        Status(string.Format(T("Saved ships deleted: {0}."), removed));
                     });
                     foreach (string id in markedShips)
                     {
@@ -232,7 +232,7 @@ namespace Marigold
                     return;
                 }
 
-                Heading(count + "/" + ProfileStore.MaxProfiles + " saved ships");
+                Heading(string.Format(T("Saved ships ({0}/{1})"), count, ProfileStore.MaxProfiles));
                 if (count == 0)
                 {
                     ActionRow("Capture this ship", CaptureBaseline, "Import blueprint", () => Switch(2));
@@ -267,8 +267,9 @@ namespace Marigold
                 int pages = Math.Max(1, (matches.Count + perPage - 1) / perPage);
                 shipPage = Math.Min(shipPage, pages - 1);
                 var summary = TextRow("");
-                Action updateCount = () => summary.Text = matches.Count + " matches   |   "
-                    + markedShips.Count + " selected   |   Page " + (shipPage + 1) + "/" + pages;
+                Action updateCount = () => summary.Text = string.Format(
+                    T("Matches: {0}   |   Selected: {1}   |   Page {2}/{3}"),
+                    matches.Count, markedShips.Count, shipPage + 1, pages);
                 updateCount();
                 for (int i = shipPage * perPage; i < Math.Min(matches.Count, (shipPage + 1) * perPage); i++)
                 {
@@ -296,7 +297,7 @@ namespace Marigold
                     store.Put(renamed);
                     shipQuery = "";
                     ResetShipSelection();
-                    Status("Renamed ship to " + renamed.Name);
+                    Status(string.Format(T("Renamed ship to {0}."), renamed.Name));
                 }, "Delete selected", () =>
                 {
                     if (markedShips.Count == 0)

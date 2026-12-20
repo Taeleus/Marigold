@@ -59,8 +59,6 @@ namespace Marigold
                     || n[i] < 0
                     || n[i] > 1)
                     throw new InvalidDataException("Health bar values must be between 0 and 1.");
-            if (n[2] < MinWidth || n[2] > MaxWidth || n[3] < MinHeight || n[3] > MaxHeight)
-                throw new InvalidDataException("Width: 0.05 to 0.8; height: 0.005 to 0.08.");
             int mask = 0;
             if (a.Length >= 8 && (!int.TryParse(a[7], out mask) || mask < 0 || mask > 7))
                 throw new InvalidDataException("Invalid power sections.");
@@ -75,6 +73,10 @@ namespace Marigold
                 || !double.TryParse(a[11], NumberStyles.Float, CultureInfo.InvariantCulture, out gap)
                 || !(gap >= 0 && gap <= .05)))
                 throw new InvalidDataException("Invalid health bar display type or spacing.");
+            double minWidth = mode == (int)BarMode.Individual && horizontal
+                ? MinWidth / CustomHealthBars.MaxIndividual : MinWidth;
+            if (n[2] < minWidth || n[2] > MaxWidth || n[3] < MinHeight || n[3] > MaxHeight)
+                throw new InvalidDataException("Invalid health bar dimensions.");
             return new HealthBarLayout
             {
                 Mode = (BarMode)mode,

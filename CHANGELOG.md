@@ -9,6 +9,8 @@ See the [roadmap](ROADMAP.md) for the current PluginHub version and development 
 - New custom groups start with one integrity segment per block. Single blocks start with a percentage. Existing bars keep their display type.
 - Choose combined integrity on system or custom bars. The fill tracks remaining hit points and colors follow your existing block states.
 - Show up to 32 individual bars in a group. Edit member names and order, then arrange the stack vertically or horizontally in Arrange HUD.
+- Horizontal stacks adapt to the available space. Partial integrity readings near zero or full show `<1%` or `>99%`.
+- Spanish saved-ship controls distinguish clearing a selection from deleting ships and show how many profiles will be removed.
 - Older profiles load in this build. Back up your profiles before testing if you plan to return to 0.17.x. Older builds cannot read the new profile format.
 
 ## 0.17.18 — Profile and editor fixes (development)

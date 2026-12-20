@@ -280,6 +280,8 @@ namespace Marigold
                     else
                     {
                         draft.Layout.Mode = next;
+                        if (next != BarMode.Individual)
+                            draft.Layout.Width = Math.Max(HealthBarLayout.MinWidth, draft.Layout.Width);
                         Status("");
                     }
                     rebuildBarEditor = true;
@@ -290,7 +292,12 @@ namespace Marigold
                 if (group && draft.Layout.Mode >= BarMode.Segmented)
                 {
                     if (draft.Layout.Mode == BarMode.Individual)
-                        CheckField("Horizontal stack", draft.Layout.Horizontal, value => draft.Layout.Horizontal = value);
+                        CheckField("Horizontal stack", draft.Layout.Horizontal, value =>
+                        {
+                            draft.Layout.Horizontal = value;
+                            if (!value)
+                                draft.Layout.Width = Math.Max(HealthBarLayout.MinWidth, draft.Layout.Width);
+                        });
                     if (draft.Members.Length <= CustomHealthBars.MaxSegments)
                         MemberEditor(draft);
                     Note("Individual bars support 32 blocks. Narrow segmented bars show combined integrity. Resize in Arrange HUD.");
