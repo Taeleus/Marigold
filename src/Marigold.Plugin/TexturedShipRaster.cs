@@ -29,6 +29,8 @@ namespace Marigold
         public int Size, RequestedSize;
         public bool Expanded;
         public byte[] Pixels;
+        // Filled only when the raster has an Inspection attached: the model part drawn at each pixel, or -1.
+        public int[] PartIds;
         // Projected depth in ship-radius units. Open pixels are negative infinity.
         public float[] Depth;
         public string Status;
@@ -103,8 +105,18 @@ namespace Marigold
     }
 
     // A small orthographic preview. All inputs are copied mesh data, so it can run off the game thread.
+    // Optional extras for the inspector. Attach before Render. Without one the raster behaves exactly as before.
+    internal sealed class RasterInspection
+    {
+        // Replaces the filter's part opacity when set. 255 is solid, less is faint context, 0 hides the part.
+        public byte[] PartAlphas;
+        // One entry per part. The top byte is the strength of the tint and the low three bytes are its RGB. Zero leaves the part alone.
+        public uint[] PartTints;
+    }
+
     internal sealed class TexturedShipRaster
     {
+        public RasterInspection Inspection;
         private const int TextureCacheLimit = 256;
         private const int DetailedTextureLimit = 96;
         private const int CompactSampleBudget = 2500000;
@@ -137,10 +149,17 @@ namespace Marigold
                 if (filteredMesh != mesh || filter != requestedFilter)
                 {
                     partAlphas = requestedFilter.PartAlphas(mesh.Parts);
-                    hasVisibleParts = partAlphas == null || Array.Exists(partAlphas, alpha => alpha > 0);
                     filteredMesh = mesh;
                     filter = requestedFilter;
                 }
+                var probe = Inspection;
+                if (probe?.PartAlphas != null)
+                {
+                    if (probe.PartAlphas.Length != mesh.Parts.Length) throw new ArgumentException("Part opacity does not match the model.");
+                    partAlphas = probe.PartAlphas;
+                    filteredMesh = null;
+                }
+                hasVisibleParts = partAlphas == null || Array.Exists(partAlphas, alpha => alpha > 0);
                 if (!hasVisibleParts)
                 {
                     image.Pixels = new byte[image.Size * image.Size * 4];
@@ -184,6 +203,17 @@ namespace Marigold
                 depth[i] = float.NegativeInfinity;
 
             var pixels = new byte[count * 4];
+            var probe = Inspection;
+            int[] ids = null;
+            if (probe != null)
+            {
+                ids = new int[count];
+                for (int i = 0; i < ids.Length; i++)
+                    ids[i] = -1;
+                if (probe.PartTints != null && probe.PartTints.Length != mesh.Parts.Length)
+                    throw new ArgumentException("Part tints do not match the model.");
+            }
+            var tints = probe?.PartTints;
             var min = image.Bounds.Min;
             var max = image.Bounds.Max;
             var center = new Point3((min.X + max.X) / 2, (min.Y + max.Y) / 2, (min.Z + max.Z) / 2);
@@ -271,7 +301,8 @@ namespace Marigold
                 float nx = abY * acZ - abZ * acY;
                 float ny = abZ * acX - abX * acZ;
                 float light = .60f + .40f * Math.Abs(area) / (float)Math.Sqrt(nx * nx + ny * ny + area * area);
-                if (DrawTriangle(a, b, c, x0, x1, y0, y1, area, texture, monochrome ?? triangle.PaintRgb, light, alpha, size, pixels))
+                if (DrawTriangle(a, b, c, x0, x1, y0, y1, area, texture, monochrome ?? triangle.PaintRgb, light, alpha, size, pixels,
+                    triangle.Part, ids, tints == null ? 0u : tints[triangle.Part]))
                 {
                     drewSurface = true;
                     foundTexture |= texture != null;
@@ -316,6 +347,7 @@ namespace Marigold
             image.Depth = depth;
             depth = Array.Empty<float>();
             image.Pixels = pixels;
+            image.PartIds = ids;
             return true;
         }
 
@@ -335,7 +367,8 @@ namespace Marigold
         }
 
         private bool DrawTriangle(Vertex a, Vertex b, Vertex c, int x0, int x1, int y0, int y1, float area,
-            TexturedShipTexture texture, uint paint, float light, byte alpha, int size, byte[] pixels)
+            TexturedShipTexture texture, uint paint, float light, byte alpha, int size, byte[] pixels,
+            int part, int[] ids, uint tint)
         {
             float invArea = 1 / area;
             float dBx = (c.Y - a.Y) * invArea, dBy = (a.X - c.X) * invArea;
@@ -391,6 +424,15 @@ namespace Marigold
                         pixels[offset + 1] = (byte)(((rgb >> 8) & 255) * texGreen);
                         pixels[offset + 2] = (byte)((rgb & 255) * texBlue);
                     }
+                    if (tint != 0)
+                    {
+                        float strength = (tint >> 24) / 255f, keep = 1 - strength, mix = strength * light * 255f;
+                        pixels[offset] = (byte)Math.Min(255f, pixels[offset] * keep + ((tint >> 16) & 255) / 255f * mix);
+                        pixels[offset + 1] = (byte)Math.Min(255f, pixels[offset + 1] * keep + ((tint >> 8) & 255) / 255f * mix);
+                        pixels[offset + 2] = (byte)Math.Min(255f, pixels[offset + 2] * keep + (tint & 255) / 255f * mix);
+                    }
+                    if (ids != null)
+                        ids[pixel] = part;
                     if (premultiplied != null)
                     {
                         pixels[offset] = premultiplied[pixels[offset]];

@@ -4,6 +4,13 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
+## Unreleased — Ship inspector (development)
+
+- **Inspect ship** on the Ship page opens a textured 3D view of your ship. Drag with the left button to turn it, drag with the right to pan and use the wheel to zoom. Iso, Front, Side and Top snap to standard views. Spin turns the ship by itself.
+- Damaged blocks are tinted and non-functional blocks are tinted red. Missing blocks are marked where they were. Click a block to see its system, state and integrity. Isolate dims every other system, and Track block adds a custom bar.
+- The view is orthographic, drawn on the CPU from your ship's models. Ships the textured renderer cannot draw open the earlier block map instead, and Block map switches to it at any time.
+- Nothing runs until you open it, and it changes none of your settings.
+
 ## 0.29.9 — Combat HUD, integrity bars and saved ships
 
 Since 0.17.17, Marigold has gained a six-page menu, individual and grouped integrity bars, separate cruise and combat layouts, optional WeaponCore alerts and a larger saved ship library. [Back up your data](README.md#your-saved-data) before upgrading. Saving an older profile database converts it to format 7, which 0.17.x cannot read.

@@ -11,15 +11,6 @@ namespace Marigold
     {
         private sealed partial class Panel
         {
-            private void OpenInspection()
-            {
-                var context = owner.CaptureHudLayout();
-                if (context.Binding?.Blocks == null || owner.lastObservation == null)
-                    throw new InvalidOperationException(T("Load or capture a profile first."));
-                var map = new InspectionMap(context.Binding.Blocks, owner.lastObservation);
-                OpenHudChild(new InspectionScreen(this, context, map));
-            }
-
             private sealed class InspectionScreen : MyGuiScreenBase
             {
                 private readonly System.Collections.Generic.Dictionary<Point3, string> groupNames =

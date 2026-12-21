@@ -43,6 +43,9 @@ namespace Marigold
                         new Action[] { () => RotateView(0, -Math.PI / 12), () => RotateView(0, Math.PI / 12) });
                     Note("Fine adjustments pause automatic rotation.");
                     ActionControl("Systems and filters", () => Switch(5));
+                    Heading("Inspect");
+                    ActionControl("Inspect ship", OpenInspection);
+                    Note("Opens a 3D view of your ship that you can turn and zoom. Damaged blocks are tinted and missing blocks are marked.");
                     Heading("Diagnostics");
                     ActionControl("Show damage report", () => Run("report"));
                     ActionControl("Show performance statistics", () => Run("stats"));

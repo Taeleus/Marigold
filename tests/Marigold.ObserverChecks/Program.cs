@@ -115,6 +115,7 @@ internal static class Program
         CustomHealthBarChecks.Run();
         VisualFeedbackChecks.Run();
         MonochromeChecks.Run();
+        InspectionChecks.Run();
         ColorPickerChecks.Run();
         OffensiveChecks.Run();
         CombatChecks.Run();
