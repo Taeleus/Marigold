@@ -1,6 +1,6 @@
 # Space Engineers and Pulsar API evidence
 
-The game API observations below come from a read-only inspection of Space Engineers 1.210.014. Paths refer to the game-code skill's `Data/Decompiled` tree. The generated game sources stay outside this repository. See the [roadmap](../ROADMAP.md) for current release status and [performance results](PERFORMANCE-RESULTS.md) for measured behavior.
+The game API observations below come from a read-only inspection of Space Engineers 1.210.014. Paths refer to the game-code skill's `Data/Decompiled` tree. The generated game sources stay outside this repository. See the [roadmap](../ROADMAP.md) for planned work and [performance results](PERFORMANCE-RESULTS.md) for measured behavior.
 
 ## Game lifecycle and observations
 

@@ -1,12 +1,6 @@
 # Marigold roadmap
 
-## Published
-
-[PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) lists **0.17.17** for Pulsar Legacy and Interim on Windows and Proton. [PR #413](https://github.com/StarCpt/PluginHub/pull/413) added Monochrome Ship. Native Linux Interim remains unsupported.
-
-## Release candidate
-
-**0.29.9** is the candidate for [draft PluginHub PR #522](https://github.com/StarCpt/PluginHub/pull/522). The Legacy beta passed the in-game checklist, including WeaponCore. Interim gameplay and loading the final source pin on both launchers still need verification.
+## Supported features
 
 - **Saved ships** — manage up to 64 ships and 64 versions per ship. Deleted ship files follow the rolling profile backup.
 - **Layouts** — reorganized menus, first-use guidance, named layouts, HUD editing, duplicate bar previews and group matching across ships.

@@ -14,7 +14,7 @@
 
 ## Test and release
 
-- [Roadmap and release status](../ROADMAP.md)
+- [Roadmap and planned testing](../ROADMAP.md)
 - [Changelog](../CHANGELOG.md)
 - [Build, pinned source test, and release procedure](RELEASE.md)
 - [PluginHub update guide](PLUGINHUB-PLAN.md)

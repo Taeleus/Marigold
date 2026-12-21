@@ -2,9 +2,9 @@
 
 Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare your ship with a saved baseline, spot damaged or missing blocks, and track individual systems.
 
-**Install from PluginHub.** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Both launchers support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
+**Install from [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-**Check your version in `/mg ui`.** This guide covers the **0.29.9 release candidate** in [draft PR #522](https://github.com/StarCpt/PluginHub/pull/522). [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) currently offers **0.17.17**. Its menus differ, and features such as combat layouts and integrity bars are available in development builds. See the [roadmap](ROADMAP.md) for release status.
+Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.29.9**.
 
 ## Get started
 
@@ -83,7 +83,7 @@ Under **Named layouts**, preview placement or select a saved layout and enter an
 
 On the **Combat** page, **Enable combat HUD** is the master switch. Leave it off to keep your usual HUD. When it is on, enable **Expand schematic during combat**, **Use combat layout**, or both. Switching layouts alone keeps your current compact or expanded view. In **Arrange HUD**, the button at the top left switches between **Cruise HUD** and **Combat HUD**, so you can arrange each one directly. Custom bars you change in the Combat HUD view look different only in combat; the rest keep following their normal look. **Arrange combat HUD** on the Combat page opens Arrange HUD on that view.
 
-On 0.29.9, new setups respond to a shared WeaponCore target lock, weapons fire or a new hit. Automatic turret fire, **WeaponCore enemy detected** and **Torpedoes inbound** are off by default. The Combat page lists every trigger, so you can choose which events count. The timer and triggers are always visible and also drive combat-only bars, even with the master switch off. [Set up a combat layout](docs/COMMANDS.md#combat-layouts-and-alerts).
+The default combat triggers are a shared WeaponCore target lock, weapons fire and a new hit. Automatic turret fire, **WeaponCore enemy detected** and **Torpedoes inbound** are off by default. The Combat page lists every trigger, so you can choose which events count. The timer and triggers are always visible and also drive combat-only bars, even with the master switch off. [Set up a combat layout](docs/COMMANDS.md#combat-layouts-and-alerts).
 
 The optional PDC warning flashes when WeaponCore detects a threat and a point defense weapon on your grid is switched off. It does not check ammunition or the Projectiles toggle. Combat sounds and PDC warnings work even with automatic HUD changes off. Use `/mg hide` to silence both until you show Marigold again.
 
@@ -157,7 +157,7 @@ Wireframe modes draw from block bounds. **Textured Ship** uses available models,
 
 ## Install a local package
 
-**Back up before testing 0.29.9.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Saving a profile upgrades older databases to format 7. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your pre-test copy. Keep newer data separately.
+**Back up before upgrading.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Saving a profile upgrades older databases to format 7. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your backup from before the upgrade. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 
@@ -181,7 +181,7 @@ Profiles and settings live in **`<game user data>/Storage/Marigold`**. Normally 
 
 Deleting a ship moves its saved versions and display settings into `deleted-ships/<profile ID>`. Restoring its profile database brings those files back without replacing newer copies. Deleting the same ship again archives its latest settings.
 
-**Recovery lasts until the next successful save of the main profile database**, even if you save a different ship. That save replaces `profiles.bin.bak` and clears expired ship archives. Restarting the game or saving display settings alone does not expire them. For long-term recovery, back up the entire Marigold folder before deleting ships or upgrading from 0.29.4. An old copy of `profiles.bin` alone cannot restore expired files.
+**Recovery lasts until the next successful save of the main profile database**, even if you save a different ship. That save replaces `profiles.bin.bak` and clears expired ship archives. Restarting the game or saving display settings alone does not expire them. For long-term recovery, back up the entire Marigold folder before deleting ships or upgrading. An old copy of `profiles.bin` alone cannot restore expired files.
 
 ## Help and feedback
 

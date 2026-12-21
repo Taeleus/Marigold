@@ -1,6 +1,6 @@
 # Marigold commands
 
-All Marigold commands are handled locally. Use `/mg` or `/marigold`. Space Engineers uses `/m` for whispers. This reference follows the development build. Check your version in `/mg ui` and see the [roadmap](../ROADMAP.md) for release status.
+All Marigold commands are handled locally. Use `/mg` or `/marigold`. Space Engineers uses `/m` for whispers. Check your installed version in `/mg ui`.
 
 ## Start and save a baseline
 
@@ -90,7 +90,7 @@ Capture/clear/delete/recover and blueprint acceptance require a second identical
 
 ## Combat layouts and alerts
 
-On **0.29.9**, open the **Combat** page. **Enable combat HUD** is the master switch; leave it off for a fixed HUD. **Expand schematic during combat** works on its own. To switch layouts without changing your compact or expanded view, enable only **Use combat layout**.
+Open the **Combat** page. **Enable combat HUD** is the master switch. Leave it off for a fixed HUD. **Expand schematic during combat** works on its own. To switch layouts without changing your compact or expanded view, enable only **Use combat layout**.
 
 1. Save your normal layout, then choose **Arrange combat HUD** on the Combat page. Arrange HUD opens on the Combat HUD view, which you can switch with the button at the top left.
 2. Arrange the HUD you want in combat and apply it, then enable **Use combat layout**. Custom bars you change in this view look different only in combat.
@@ -102,7 +102,7 @@ On **0.29.9**, open the **Combat** page. **Enable combat HUD** is the master swi
 - **Weapons firing** watches fixed guns and directly controlled turrets on the grid you are piloting. Scripted fixed guns can also count.
 - **Automatic turret fire** is off by default. Enable it to include turrets the game reports as unattended.
 - **Sounds** (Combat page, off by default, needs WeaponCore) can play one of the game's own cues when an enemy is detected or a torpedo is inbound after a quiet spell. They follow your game volume.
-- **Taking damage** reacts to a new hit. Upgrading from 0.29.7 preserves your triggers and enables the master switch only if automatic expansion or layout switching was enabled.
+- **Taking damage** reacts to a new hit.
 
 **WeaponCore enemy detected** looks for hostile grids. **Torpedoes inbound** uses WeaponCore’s count of locked projectiles, which can include other ammunition. The optional PDC warning checks for switched-off weapons that list projectiles first, regardless of the Projectiles toggle. Sounds and PDC warnings are independent of layout switching. `/mg hide` pauses both.
 
@@ -176,7 +176,7 @@ Coarse wireframe detail may merge small gaps. Outer extents still follow the act
 
 ## Data location
 
-Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.29.9](../README.md#install-a-local-package).
+Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before upgrading](../README.md#install-a-local-package).
 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
 

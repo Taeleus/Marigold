@@ -1,6 +1,6 @@
 # Build and release Marigold
 
-See the [roadmap](../ROADMAP.md) for the published version and development status.
+Check the [PluginHub listing](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) for the published source commit. See the [changelog](../CHANGELOG.md) for changes by version.
 
 ## Development screenshots
 
