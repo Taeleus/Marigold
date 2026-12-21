@@ -12,7 +12,7 @@
 
 ## Review and submission
 
-[Draft PR #522](https://github.com/StarCpt/PluginHub/pull/522) now proposes **0.29.6** from `dev` in place of 0.18.0. The comparison starts at the published 0.17.17 pin. The update includes integrity bars, saved ship management, interactive inspection, combat layouts and rendering changes.
+[Draft PR #522](https://github.com/StarCpt/PluginHub/pull/522) targets **0.29.9** from `master`. The comparison starts at the published 0.17.17 pin. The update includes integrity bars, saved ship management, optional WeaponCore alerts, combat layouts and rendering changes.
 
 Keep the PR in draft until in-game testing on Legacy and Interim is complete. [Back up the full data folder](../README.md#your-saved-data) before testing. Older releases cannot read profiles saved in format 7.
 

@@ -4,7 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
-## 0.29.9 — Combat HUD fixes (development)
+## 0.29.9 — Release candidate
+
+Since 0.17.17, Marigold has gained a six-page menu, individual and grouped integrity bars, separate cruise and combat layouts, optional WeaponCore alerts and a larger saved ship library. [Back up your data](README.md#your-saved-data) before upgrading. Saving an older profile database converts it to format 7, which 0.17.x cannot read.
+
+### Fixes since 0.29.8
 
 - Moving to another grid clears manual combat view. Hiding Marigold pauses PDC warnings and combat sounds.
 - Custom bars keep following cruise when you edit both layouts together, unless you change that bar in combat.
@@ -25,7 +29,7 @@ See the [roadmap](ROADMAP.md) for the current PluginHub version and development 
 - Choose whether combat expands the schematic, switches to a saved layout, does both or leaves your HUD alone. Both changes are off by default.
 - Combat can start on a shared WeaponCore lock, weapons fire or damage. Automatic turret fire is optional. Combat-only bars use the same triggers and return timer. Existing automatic HUD setups keep their damage-only trigger.
 
-## 0.29.6 — Release candidate
+## 0.29.6 — Earlier release candidate
 
 This candidate includes the changes since 0.17.17, including integrity bars, saved ship management, interactive inspection and combat layouts. [Back up your saved data](README.md#your-saved-data) before testing. Saving upgrades older profile databases to format 7.
 

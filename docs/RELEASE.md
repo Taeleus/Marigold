@@ -27,9 +27,9 @@ For a single command that covers both launchers, run `./verify-candidate.ps1 -St
 
 ## Verification status
 
-For the 0.29.6 release candidate, `verify-candidate.ps1 -Stress` passed the Release package builds, runtime tags, observer checks, manifest source builds and [offline stress test](PERFORMANCE-RESULTS.md). A separate offline check ran the installed Pulsar Legacy and Interim compilers against the manifest sources in Debug and Release. The compiler logs are local. A fresh clone can run the candidate script, but it does not reproduce the separate Pulsar compiler check. Neither check starts the game.
+For the 0.29.9 beta, `verify-candidate.ps1 -Stress` passed the Release package builds, runtime tags, observer checks, manifest source builds and [offline stress test](PERFORMANCE-RESULTS.md). A separate offline check ran the installed Pulsar Legacy and Interim compilers against the manifest sources in Debug and Release. The compiler logs are local. A fresh clone can run the candidate script, but it does not reproduce the separate Pulsar compiler check. Neither check starts the game.
 
-Test the final source pin separately on each launcher. Fresh installation, in-game rendering, reconnects and loading from the public listing remain separate checks.
+The local Legacy 0.29.9 beta passed the in-game checklist, including layout persistence, segmented bar warnings, combat transitions and WeaponCore alerts. Interim gameplay and in-game loading of the final source pin on both launchers remain unverified. Fresh installation, in-game rendering, reconnects and loading from the public listing remain separate checks.
 
 ## Profile compatibility
 
