@@ -20,6 +20,12 @@ try {
         if ($dll.FileVersion -ne "$version.0" -or $manifest.PluginData.Runtimes -ne $target.Manifest) {
             throw "Unexpected version or runtime in $folder ($($dll.FileVersion), $($manifest.PluginData.Runtimes))"
         }
+        $image = [IO.File]::ReadAllBytes("$folder/plugin.dll")
+        if ([Text.Encoding]::ASCII.GetString($image).Contains('StartShots') -or
+            [Text.Encoding]::Unicode.GetString($image).Contains('/mg ui shots') -or
+            [Text.Encoding]::Unicode.GetString($image, 1, $image.Length - 1).Contains('/mg ui shots')) {
+            throw "Development screenshot tools found in $folder"
+        }
         Write-Output "PASS $version $($target.Runtime) package"
     }
     & "$PSScriptRoot/verify-source.ps1" -Runtime Both -Bin64 $Bin64

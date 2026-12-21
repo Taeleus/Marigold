@@ -11,19 +11,41 @@ namespace Marigold
         Target = 2,
         Weapons = 4,
         Turrets = 8,
+        // WeaponCore sees a hostile grid, or reports projectiles locked on to you. Both are opt-in.
+        Enemy = 16,
+        Torpedoes = 32,
         Default = Damage | Target | Weapons,
-        All = Default | Turrets
+        All = Default | Turrets | Enemy | Torpedoes
     }
 
     internal sealed class CombatActivity
     {
-        private double lastTarget, lastWeapons, lastTurrets;
+        private double lastTarget, lastWeapons, lastTurrets, lastEnemy, lastTorpedoes;
+
+        private bool? manual;
+        private bool lastAutomatic;
+
+        public bool ResolveView(bool enabled, bool automatic)
+        {
+            if (!enabled || automatic != lastAutomatic) manual = null;
+            lastAutomatic = automatic;
+            return manual ?? automatic;
+        }
+
+        public void SetManualView(bool combat) => manual = combat;
 
         public CombatActivity() => Reset();
 
         public void Reset()
         {
-            lastTarget = lastWeapons = lastTurrets = double.NegativeInfinity;
+            manual = null;
+            lastAutomatic = false;
+            ClearSignals();
+        }
+
+        public void ClearSignals()
+        {
+            lastTarget = lastWeapons = lastTurrets = lastEnemy = lastTorpedoes = double.NegativeInfinity;
         }
 
         public void Observe(double now, CombatTrigger active)
@@ -31,6 +53,15 @@ namespace Marigold
             if ((active & CombatTrigger.Target) != 0) lastTarget = now;
             if ((active & CombatTrigger.Weapons) != 0) lastWeapons = now;
             if ((active & CombatTrigger.Turrets) != 0) lastTurrets = now;
+            if ((active & CombatTrigger.Enemy) != 0) lastEnemy = now;
+            if ((active & CombatTrigger.Torpedoes) != 0) lastTorpedoes = now;
+        }
+
+        // True when any of the given signals was seen within the last few seconds.
+        public bool Recent(CombatTrigger signals, double now, double seconds)
+        {
+            return ((signals & CombatTrigger.Enemy) != 0 && lastEnemy > now - seconds)
+                || ((signals & CombatTrigger.Torpedoes) != 0 && lastTorpedoes > now - seconds);
         }
 
         public bool Active(SchematicControls settings, double now, double lastDamage)
@@ -40,7 +71,9 @@ namespace Marigold
             return ((enabled & CombatTrigger.Damage) != 0 && lastDamage > cutoff)
                 || ((enabled & CombatTrigger.Target) != 0 && lastTarget > cutoff)
                 || ((enabled & CombatTrigger.Weapons) != 0 && lastWeapons > cutoff)
-                || ((enabled & CombatTrigger.Turrets) != 0 && lastTurrets > cutoff);
+                || ((enabled & CombatTrigger.Turrets) != 0 && lastTurrets > cutoff)
+                || ((enabled & CombatTrigger.Enemy) != 0 && lastEnemy > cutoff)
+                || ((enabled & CombatTrigger.Torpedoes) != 0 && lastTorpedoes > cutoff);
         }
     }
 
@@ -90,12 +123,19 @@ namespace Marigold
         public bool UseGpuTexturedShip = true;
         public int CombatSeconds = 30;
         public CombatTrigger CombatTriggers = CombatTrigger.Default;
+        // Master switch. Off keeps the HUD unchanged in combat, whatever the options below say.
+        public bool CombatHud;
         public bool ExpandInCombat;
 
-        public bool ExpandedForFlight(bool combat) => Expanded || (ExpandInCombat && combat);
-        public bool UseCombatLayout;
+        public bool ExpandedForFlight(bool combat) => Expanded || (CombatHud && ExpandInCombat && combat);
+        // On by default, but it only matters once the combat HUD master switch is turned on.
+        public bool UseCombatLayout = true;
         public bool CriticalAlerts;
         public bool GpuWireframe;
+        // Warn when PDCs are turned off while enemies or torpedoes are near. Off by default.
+        public bool PdcWarning;
+        // Optional combat sounds. Off by default.
+        public CombatSoundSettings Sounds = new CombatSoundSettings();
         public int GpuPreviewHz = 30;
         public bool CopyDiagnostics;
         public int Page = 1;

@@ -4,6 +4,22 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for the current PluginHub version and development status.
 
+## 0.29.9 — Combat HUD fixes (development)
+
+- Moving to another grid clears manual combat view. Hiding Marigold pauses PDC warnings and combat sounds.
+- Custom bars keep following cruise when you edit both layouts together, unless you change that bar in combat.
+- Upgrading from 0.29.7 keeps your combat actions, triggers, timer and system alerts.
+- Restored access to systems and filters and the damage report. Updated navigation focus and saving hints.
+
+## 0.29.8 — Menu rebuild, combat layouts and PDC warning (development)
+
+- The menu now has six pages. Ship handles capture and import. Display controls rendering and pulses. Bars brings system and custom bars together. Combat has the timer, triggers, PDC warning and sounds. Ships manages saved ships and matching. Options covers language, performance and shortcuts. The interactive block inspector is parked for now.
+- In Arrange HUD, switch between Cruise HUD and Combat HUD to edit each directly. Combat can give individual custom bars their own appearance and warning thresholds.
+- Compact and expanded schematics remember separate positions, scales, background dimensions and opacities. Expanded scale now reaches 100%.
+- **Enable combat HUD** and automatic expansion start off. **Use combat layout** starts checked once a layout exists and requires the master switch. The optional cruise/combat shortcut works until automatic combat status changes.
+- WeaponCore can trigger combat when it detects hostile grids or reports incoming locked projectiles. Optional sounds and a flashing warning for switched-off point defense weapons work independently of layout switching. PDC detection uses WeaponCore’s projectiles-first targeting order and ignores the current Projectiles toggle.
+- Segmented bars can show percentages and warn per member. Visibility thresholds use the weakest member while individual numbers fit and the group average otherwise. Selecting a visibility rule enables the bar.
+
 ## 0.29.7 — Combat HUD (development)
 
 - Choose whether combat expands the schematic, switches to a saved layout, does both or leaves your HUD alone. Both changes are off by default.

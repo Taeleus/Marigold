@@ -20,6 +20,8 @@ namespace Marigold
 
         private HudLayoutDraft hudLayoutPreview;
         private SchematicControls combatLayout;
+        private Dictionary<string, HealthBarLayout> combatBars = new Dictionary<string, HealthBarLayout>();
+        private readonly Dictionary<string, CustomHealthBar> combatBarViews = new Dictionary<string, CustomHealthBar>();
         private SchematicControls flightOverride;
         private HudAppearance DrawingAppearance => hudLayoutPreview?.Appearance ?? flightOverride?.Appearance ?? controls.Appearance;
         private HealthBarSettings DrawingBars => hudLayoutPreview?.Bars ?? flightOverride?.HealthBars ?? controls.HealthBars;
@@ -56,6 +58,70 @@ namespace Marigold
                 ReferenceId = profile?.ReferenceId,
                 CustomBars = customBars
             };
+        }
+
+        // The combat layout starts from the saved combat layout, or from the live HUD when there is none yet.
+        // Custom bars live with the ship. Each starts from its combat look when it has one, else its normal look.
+        private HudLayoutDraft CaptureCombatHudLayout(HudLayoutDraft cruise)
+        {
+            var source = combatLayout ?? controls;
+            var appearance = HudAppearance.Parse(source.Appearance.Encode());
+            appearance.Rendering = controls.Appearance.Rendering;
+            var customBars = new List<CustomHealthBar>();
+            foreach (var bar in cruise.CustomBars)
+            {
+                var draft = new CustomHealthBar
+                {
+                    Id = bar.Id,
+                    Name = bar.Name,
+                    Members = bar.Members,
+                    Aliases = bar.Aliases
+                };
+                if (combatBars.TryGetValue(bar.Id, out var own))
+                    draft.Layout = HealthBarLayout.Parse(own.Encode());
+                else
+                    draft.InheritLayout(bar.Layout);
+                customBars.Add(draft);
+            }
+            return new HudLayoutDraft
+            {
+                Grid = cruise.Grid,
+                Binding = cruise.Binding,
+                Appearance = appearance,
+                Bars = HealthBarSettings.Parse(source.HealthBars.Encode()),
+                ShipVisible = source.SchematicVisible,
+                Expanded = controls.ExpandedForFlight(true),
+                ReferenceId = cruise.ReferenceId,
+                CustomBars = customBars
+            };
+        }
+
+        private static string HudSignature(HudLayoutDraft draft)
+        {
+            string signature = draft.Appearance.Encode() + "|" + draft.Bars.Encode() + "|" + draft.ShipVisible;
+            foreach (var bar in draft.CustomBars)
+                if (!bar.FollowsCruise) signature += "|" + bar.Id + ":" + bar.Layout.Encode();
+            return signature;
+        }
+
+        private void ApplyCombatHudLayout(HudLayoutDraft draft, HudLayoutDraft cruise)
+        {
+            if (grid == null || !ReferenceEquals(grid, draft.Grid) || grid.Closed || grid.MarkedForClose)
+                throw new InvalidOperationException(UiText.Get(controls.Language, "The controlled grid changed. Reopen Arrange HUD."));
+            combatLayout = DisplaySettings.SaveCombatArrangement(settingsPath, combatLayout ?? controls,
+                draft.Appearance, draft.Bars, draft.ShipVisible);
+            // Keep only the custom bars that differ from their normal look, so the rest keep following it.
+            var bars = new Dictionary<string, HealthBarLayout>(combatBars);
+            foreach (var bar in draft.CustomBars)
+            {
+                var normal = cruise.CustomBars.Find(other => other.Id == bar.Id);
+                if (bar.FollowsCruise || (normal != null && normal.Layout.Encode() == bar.Layout.Encode()))
+                    bars.Remove(bar.Id);
+                else
+                    bars[bar.Id] = HealthBarLayout.Parse(bar.Layout.Encode());
+            }
+            DisplaySettings.SaveCombatBars(settingsPath, bars);
+            combatBars = bars;
         }
 
         private bool ApplyHudLayout(HudLayoutDraft draft)

@@ -255,7 +255,7 @@ namespace Marigold
             // Page IDs are also used by navigation history and child-screen state.
             private static readonly string[] PageNames =
             {
-                "Overview",
+                "Ship",
                 "Ships",
                 "Import a blueprint",
                 "", // View controls moved to Ship.
@@ -263,11 +263,11 @@ namespace Marigold
                 "Systems and filters",
                 "Baseline versions",
                 "Recovery alignment",
-                "Health bars",
+                "Bars",
                 "",
                 "Saved ships",
                 "Keyboard shortcuts",
-                "Settings",
+                "Options",
                 "Save and share",
                 "", // Damage report and diagnostics moved to Ship.
                 "Recovery tools",
@@ -282,7 +282,8 @@ namespace Marigold
                 "", // Background opacity moved to Systems and filters.
                 "Health bar colors",
                 "Choose a color",
-                "Named layouts"
+                "Named layouts",
+                "Combat"
             };
 
             public override void RecreateControls(bool constructor)
@@ -290,6 +291,7 @@ namespace Marigold
                 RememberScroll();
                 pendingSourceRefresh = null;
                 rebuildBarEditor = false;
+                rebuildBars = false;
                 base.RecreateControls(constructor);
                 scroll = null;
                 content = null;
@@ -328,7 +330,7 @@ namespace Marigold
                     case 8: HealthBars(); break;
                     case 10: Profiles(); break;
                     case 11: Shortcuts(); break;
-                    case 12: Preferences(); break;
+                    case 12: Options(); break;
                     case 13: SavedDisplays(); break;
                     case 15: Recovery(); break;
                     case 16: Colors(); break;
@@ -340,6 +342,7 @@ namespace Marigold
                     case 25: BarColors(); break;
                     case 26: ColorPicker(); break;
                     case 27: NamedLayouts(); break;
+                    case 28: Combat(); break;
                 }
                 FinishWorkspace();
             }
@@ -512,11 +515,91 @@ namespace Marigold
                 return visible;
             }
 
+#if LOCAL_BUILD && MARIGOLD_UI_SHOTS
+            // Diagnostic page capture, started by "/mg ui shots". One picture per page, saved under the data folder.
+            private Queue<int> shotQueue;
+            private string shotFolder;
+            private int shotWait, shotCurrent = -1, shotIndex;
+            private const int HudShot = 100;
+            private HudLayoutScreen shotHudScreen;
+
+            public string StartShots()
+            {
+                shotFolder = Path.Combine(owner.DataRoot, "ui-shots", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+                Directory.CreateDirectory(shotFolder);
+                shotQueue = new Queue<int>(new[] { 0, 4, 8, 28, 1, 12, 13, 10, HudShot });
+                shotCurrent = -1;
+                shotIndex = 0;
+                shotWait = 30;
+                string note = "";
+                try
+                {
+                    new Sandbox.Graphics.MyClipboardService().SetText(shotFolder);
+                    note = " The folder path is on your clipboard.";
+                }
+                catch (Exception) { }
+                return "Capturing the menu pages. Keep the panel open for a few seconds. Pictures go to " + shotFolder + "." + note;
+            }
+
+            private void StepShots()
+            {
+                if (shotWait > 0)
+                {
+                    shotWait--;
+                    return;
+                }
+                if (shotCurrent < 0)
+                {
+                    if (shotQueue.Count == 0)
+                    {
+                        shotQueue = null;
+                        Status("Captured. Pictures are in " + shotFolder);
+                        return;
+                    }
+                    shotCurrent = shotQueue.Dequeue();
+                    if (shotCurrent == HudShot)
+                    {
+                        shotHudScreen = null;
+                        ArrangeHud();
+                        shotWait = 60;
+                        return;
+                    }
+                    tab = shotCurrent;
+                    history.Clear();
+                    confirm = null;
+                    status = "";
+                    renderedTab = -1;
+                    RecreateControls(false);
+                    shotWait = 30;
+                    return;
+                }
+                string page = shotCurrent == HudShot ? "Arrange HUD" : PageNames[tab];
+                string name = string.Format("{0:D2}-{1}.png", ++shotIndex, page.Replace(' ', '-').Replace("&", "and"));
+                VRageRender.MyRenderProxy.TakeScreenshot(Vector2.One, Path.Combine(shotFolder, name), false, false, false);
+                if (shotCurrent == HudShot && shotHudScreen != null)
+                {
+                    shotHudScreen.CloseScreen();
+                    shotHudScreen = null;
+                }
+                shotCurrent = -1;
+                shotWait = 45;
+            }
+
+#endif
+            // Set from input callbacks. The page is rebuilt on the next update, after the game finishes its input loop.
+            private bool rebuildBars;
+
             public override bool Update(bool hasFocus)
             {
+#if LOCAL_BUILD && MARIGOLD_UI_SHOTS
+                if (shotQueue != null)
+                    StepShots();
+#endif
                 if (PreviewingHud)
                     return base.Update(false);
                 if (tab == 22 && rebuildBarEditor)
+                    RecreateControls(false);
+                if (tab == 8 && rebuildBars)
                     RecreateControls(false);
                 if (tab == 21 && pendingSourceRefresh != null)
                 {

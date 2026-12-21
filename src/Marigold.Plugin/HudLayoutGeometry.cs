@@ -32,11 +32,13 @@ namespace Marigold
 
         // Keep the original default footprint. Above it, use the whole slider travel
         // to reach the available screen edge instead of clipping half the range.
-        private static float Dimension(float height, float limit, double value, bool expanded)
+        private static float Dimension(float height, float limit, double value, bool expanded, bool ship = false)
         {
             if (!expanded) return Math.Min(limit, height * (float)value);
             float normal = Math.Min(height * .7f, limit * .8f);
             if (value <= .32) return normal * (float)(value / .32);
+            // Only the ship may grow beyond the screen edge limit, up to half again at the top of its slider.
+            if (ship && value > .7) return limit * (1 + .5f * (float)((value - .7) / (HudAppearance.MaxExpandedSize - .7)));
             return normal + (limit - normal) * (float)Math.Min(1, (value - .32) / .38);
         }
 
@@ -47,13 +49,14 @@ namespace Marigold
             float limit = Math.Min(screen.X * .6f, Math.Max(1, screen.Y - verticalInsets));
             if (expanded)
                 limit = Math.Min(Math.Max(1, screen.X - horizontalInsets), Math.Max(1, screen.Y - verticalInsets));
-            float side = Dimension(screen.Y, limit, appearance.Size, expanded);
-            float backgroundWidth = Dimension(screen.Y, limit, appearance.BackgroundWidth, expanded);
-            float backgroundHeight = Dimension(screen.Y, limit, appearance.BackgroundHeight, expanded);
-            double x = expanded ? appearance.ExpandedX : appearance.X;
+            var look = appearance.View(expanded);
+            float side = Dimension(screen.Y, limit, look.Size, expanded, true);
+            float backgroundWidth = Dimension(screen.Y, limit, look.BackgroundWidth, expanded);
+            float backgroundHeight = Dimension(screen.Y, limit, look.BackgroundHeight, expanded);
+            double x = look.X;
             // Anchor to the visible panel so unused space in the square projection can overhang the screen.
             float left = Inset + Travel(screen.X, backgroundWidth, horizontalInsets) * (float)x;
-            float top = Inset + Travel(screen.Y, backgroundHeight, verticalInsets) * (float)appearance.Y;
+            float top = Inset + Travel(screen.Y, backgroundHeight, verticalInsets) * (float)look.Y;
             float centerX = left + backgroundWidth / 2, centerY = top + backgroundHeight / 2;
             var model = new RectangleF(centerX - side / 2, centerY - side / 2, side, side);
             float backgroundTop = top - Inset;
@@ -124,6 +127,14 @@ namespace Marigold
                 bounds.Y + (horizontal ? 0 : index * (height + gap)), width, height);
         }
 
+        // Minimum pixel width of one segment that still shows a readable "100%".
+        public const float SegmentNumberWidth = 30;
+
+        public static bool SegmentNumbersFit(float barWidth, int segments)
+        {
+            return segments > 0 && (barWidth - 2 * (segments - 1)) / segments >= SegmentNumberWidth;
+        }
+
         public static float CaptionLeft(float screenWidth, float preferredLeft, float textWidth)
         {
             return Math.Max(0, Math.Min(preferredLeft, screenWidth - textWidth - 2));
@@ -132,11 +143,9 @@ namespace Marigold
         public static void MoveShip(Vector2 screen, HudAppearance appearance, bool expanded, Vector2 position)
         {
             var bounds = Ship(screen, appearance, expanded);
-            if (expanded)
-                appearance.ExpandedX = Anchor(position.X, Travel(screen.X, bounds.Width, ExpandedHorizontalInsets), appearance.ExpandedX);
-            else
-                appearance.X = Anchor(position.X, Travel(screen.X, bounds.Width, CompactHorizontalInsets), appearance.X);
-            appearance.Y = Anchor(position.Y, Travel(screen.Y, bounds.Height, ShipVerticalInsets(appearance)), appearance.Y);
+            var look = appearance.View(expanded);
+            look.X = Anchor(position.X, Travel(screen.X, bounds.Width, expanded ? ExpandedHorizontalInsets : CompactHorizontalInsets), look.X);
+            look.Y = Anchor(position.Y, Travel(screen.Y, bounds.Height, ShipVerticalInsets(appearance)), look.Y);
         }
 
         private static float ShipVerticalInsets(HudAppearance appearance)

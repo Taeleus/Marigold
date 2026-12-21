@@ -6,7 +6,7 @@
 
 ## In development
 
-**0.29.7** separates combat layout switching from schematic expansion. Test shared WeaponCore locks, firing, damage and the return timer with each option alone and together.
+**0.29.9** on `dev-patch` stabilizes the six-page menu, independent cruise and combat layouts, WeaponCore warnings and combat preferences. The interactive block inspector is parked. Revisit it with deck slicing in a future release.
 
 ## Release candidate
 

@@ -6,66 +6,47 @@ namespace Marigold
     {
         private sealed partial class Panel
         {
-            private bool dismissedCaptureHint;
-
             private void Display()
             {
+                Sandbox.Graphics.GUI.MyGuiControlCheckbox spin = null;
                 if (owner.grid == null)
+                    Note("Sit in a cockpit to inspect a ship. You can still change display preferences here.");
+                Columns(() =>
                 {
-                    Intro("Sit in a cockpit to inspect a ship. You can still change display preferences here.");
-                }
-                else
-                {
-                    Intro(owner.grid.DisplayName);
-                    if (owner.references.TryGetValue(owner.grid, out var binding) && binding.Blocks != null)
-                        TextRow(T("Current baseline: ") + owner.profileStore.Find(binding.ProfileId)?.Name);
-                    else if (!dismissedCaptureHint)
-                    {
+                    CheckField("Show Marigold HUD", owner.controls.Visible, visible => Run(visible ? "show" : "hide"));
+
+                    Heading("Baseline");
+                    string baseline = BaselineName();
+                    if (baseline != null)
+                        TextRow(T("Damage and repairs are compared with ") + baseline + ".");
+                    else
                         Note("No baseline selected. Capture this ship or import a blueprint to get started.");
-                        ActionRow("Capture this ship", CaptureBaseline, "Import blueprint", () => Switch(2));
-                        ActionRow("Saved ships", () => Switch(10), "Dismiss", () =>
-                        {
-                            dismissedCaptureHint = true;
-                            RecreateControls(false);
-                        });
-                    }
-                }
-                CheckField("Show Marigold HUD", owner.controls.Visible, visible => Run(visible ? "show" : "hide"));
+                    ActionRow("Capture this ship", CaptureBaseline, "Import blueprint", () => Switch(2));
+                    Note("Capture and import keep the previous baseline in Saved versions. Click capture again to confirm.");
 
-                Heading("Inspect damage");
-                ActionRow("Inspect blocks", OpenInspection);
-                Note("Select a block or slice through a deck. This view uses a snapshot of your ship.");
-                string[] states = DisplayFilter.States.Split(' ');
-                var labels = Array.ConvertAll(states, state => state == "all" ? "All states"
-                    : state == "faults" ? "Damage and missing" : state == "broken" ? "Non-functional"
-                    : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(state));
-                ChoiceField("Show these block states", labels, Math.Max(0, Array.IndexOf(states, owner.controls.StateFilter)),
-                    selected => Run("filter " + states[selected]));
-                ActionRow("Systems and filters", () => Switch(5), "Show damage report", () => Run("report"));
-
-                Heading("View and zoom");
-                var spin = CheckField("Rotate the schematic automatically", owner.controls.Spin, spinning =>
+                    Heading("Rotate the view");
+                    spin = CheckField("Rotate automatically", owner.controls.Spin, spinning =>
+                    {
+                        if (owner.controls.Spin != spinning)
+                            Run("spin");
+                    });
+                    ButtonRow(new[] { "Left", "Right", "Top", "Bottom" },
+                        new Action[] { () => SetView("left"), () => SetView("right"), () => SetView("top"), () => SetView("bottom") });
+                    ButtonRow(new[] { "Zoom out", "Zoom in", "Reset" },
+                        new Action[] { () => Run("out"), () => Run("in"), () => SetView("reset") });
+                }, () =>
                 {
-                    if (owner.controls.Spin != spinning)
-                        Run("spin");
+                    Heading("Fine rotation");
+                    ButtonRow(new[] { "Turn left", "Turn right" },
+                        new Action[] { () => RotateView(-Math.PI / 12, 0), () => RotateView(Math.PI / 12, 0) });
+                    ButtonRow(new[] { "Tilt up", "Tilt down" },
+                        new Action[] { () => RotateView(0, -Math.PI / 12), () => RotateView(0, Math.PI / 12) });
+                    Note("Fine adjustments pause automatic rotation.");
+                    ActionControl("Systems and filters", () => Switch(5));
+                    Heading("Diagnostics");
+                    ActionControl("Show damage report", () => Run("report"));
+                    ActionControl("Show performance statistics", () => Run("stats"));
                 });
-                ActionRow("Left side", () => SetView("left"), "Right side", () => SetView("right"));
-                ActionRow("Top", () => SetView("top"), "Bottom", () => SetView("bottom"));
-                ActionRow("Zoom out", () => Run("out"), "Zoom in", () => Run("in"));
-                ActionControl("Reset rotating view", () => SetView("reset"));
-
-                if (!advancedControls)
-                    return;
-                Heading("Fine rotation");
-                Note("Fine adjustments pause automatic rotation.");
-                ActionRow("Turn left", () => RotateView(-Math.PI / 12, 0), "Turn right", () => RotateView(Math.PI / 12, 0));
-                ActionRow("Tilt up", () => RotateView(0, -Math.PI / 12), "Tilt down", () => RotateView(0, Math.PI / 12));
-
-                Heading("Diagnostics");
-                ActionControl("Show performance statistics", () => Run("stats"));
-                Heading("Damage marker pages");
-                Note("Use these when individual markers are spread over several pages. Health bars still count the whole baseline.");
-                ActionRow("Previous page", () => Run("page prev"), "Next page", () => Run("page next"));
 
                 void SetView(string command)
                 {
@@ -78,6 +59,24 @@ namespace Marigold
                     owner.controls.RotateView(yaw, pitch);
                     spin.IsChecked = owner.controls.Spin;
                 }
+            }
+
+            // Damage inspection is parked: it is not shown in the menu for now and returns in a later release.
+            // Nothing calls this. The commands and pages behind it (report, filters, inspector, marker pages) still work.
+            private void InspectDamageSection()
+            {
+                Heading("Inspect damage");
+                string[] states = DisplayFilter.States.Split(' ');
+                var labels = Array.ConvertAll(states, state => state == "all" ? "All states"
+                    : state == "faults" ? "Damage and missing" : state == "broken" ? "Non-functional"
+                    : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(state));
+                ChoiceField("Block states", labels, Math.Max(0, Array.IndexOf(states, owner.controls.StateFilter)),
+                    selected => Run("filter " + states[selected]));
+                ActionRow("Show damage report", () => Run("report"), "Systems and filters", () => Switch(5));
+                ActionRow("Inspect blocks", OpenInspection);
+                Note("Opens the block inspector on its own screen.");
+                Heading("Damage marker pages");
+                ButtonRow(new[] { "Previous page", "Next page" }, new Action[] { () => Run("page prev"), () => Run("page next") });
             }
         }
     }

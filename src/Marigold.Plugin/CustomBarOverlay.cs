@@ -222,6 +222,16 @@ namespace Marigold
             profileStore.Put(updated);
             alerts.Remove(id);
             customBarViews = Array.FindAll(customBarViews, view => view.Bar.Id != id);
+            // Its combat look goes with it.
+            if (combatBars.Remove(id))
+            {
+                combatBarViews.Remove(id);
+                try { DisplaySettings.SaveCombatBars(settingsPath, combatBars); }
+                catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+                {
+                    VRage.Utils.MyLog.Default.WriteLineAndConsole("[Marigold] Combat bar layouts: " + e.Message);
+                }
+            }
             RefreshReference("Custom bar deleted.");
             return "Custom bar deleted. The ship baseline is unchanged.";
         }
@@ -256,10 +266,26 @@ namespace Marigold
                 var draft = FindCustomBar(hudLayoutPreview?.CustomBars, saved.Id);
                 if (draft == null && editorDraft?.Id == saved.Id)
                     draft = editorDraft;
-                DrawCustomBar(screen, view, draft ?? saved, draft != null);
+                var shown = draft ?? saved;
+                if (draft == null && flightOverride != null && combatBars.TryGetValue(saved.Id, out var combatLook))
+                    shown = CombatBarView(saved, combatLook);
+                DrawCustomBar(screen, view, shown, draft != null);
                 if (editorDraft?.PreviewSourceId == saved.Id)
                     DrawCustomBar(screen, view, editorDraft, true);
             }
+        }
+
+        // The bar as the combat layout draws it. The wrapper keeps its own transient fault timers.
+        private CustomHealthBar CombatBarView(CustomHealthBar saved, HealthBarLayout layout)
+        {
+            if (!combatBarViews.TryGetValue(saved.Id, out var view))
+                combatBarViews[saved.Id] = view = new CustomHealthBar { Id = saved.Id };
+            view.Name = saved.Name;
+            view.GroupName = saved.GroupName;
+            view.Members = saved.Members;
+            view.Aliases = saved.Aliases;
+            view.Layout = layout;
+            return view;
         }
 
         private void DrawCustomBar(Vector2 screen, CustomBarView view, CustomHealthBar bar, bool preview)
@@ -274,6 +300,17 @@ namespace Marigold
             var bounds = HudLayoutGeometry.Bar(screen, layout, false, count);
             float gap = HudLayoutGeometry.Gap(screen, layout, count);
             bool crowded = layout.Mode == BarMode.Segmented && bounds.Width < total * 4;
+            // Segment numbers need room. When they do not fit, the bar shows its combined integrity as before.
+            bool segmentNumbers = layout.Mode == BarMode.Segmented && layout.SegmentPercent && !crowded
+                && HudLayoutGeometry.SegmentNumbersFit(bounds.Width, total);
+            double weakestFraction = double.NaN;
+            // The visibility rules follow the weakest segment only while the bar shows each segment's percentage,
+            // so what you see always matches the rule. Warnings follow every segment either way.
+            if (segmentNumbers)
+            {
+                var weakest = CustomHealthBars.Weakest(bar, health);
+                if (weakest.Maximum > 0) weakestFraction = weakest.Sum / weakest.Maximum;
+            }
             for (int i = 0; i < count; i++)
             {
                 var item = HudLayoutGeometry.Item(bounds, layout.Horizontal, i, count, gap);
@@ -289,6 +326,7 @@ namespace Marigold
                         : health.Counts[2] + health.Counts[3] > 0;
                     bool fault = disabled || (individual ? member.State == 1 : health.Counts[1] > 0);
                     double fraction = individual ? (member.State == 4 ? double.NaN : member.Fraction)
+                        : !double.IsNaN(weakestFraction) ? weakestFraction
                         : health.Integrity.KnownFraction;
                     if (bar.FaultUntil == null || bar.FaultUntil.Length != count)
                         bar.FaultUntil = new double[count];
@@ -305,7 +343,7 @@ namespace Marigold
                             text += ": " + health.Counts[0] + "/" + total + " " + UiText.Get(controls.Language, "healthy blocks");
                         else if (layout.Mode == BarMode.Individual)
                             text += ": " + (member.State == 4 ? "?" : IntegrityTotals.Format(member.Fraction));
-                        else
+                        else if (!segmentNumbers)
                             text += ": " + health.Integrity.Percent;
                         if (crowded) text += " (" + UiText.Get(controls.Language, "Combined integrity") + ")";
                     }
@@ -336,6 +374,25 @@ namespace Marigold
                     for (int slot = 0; slot < total; slot++)
                         if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
                             DrawMember(HudLayoutGeometry.Item(item, true, slot, total, 2), member, layout.Opacity);
+                    if (segmentNumbers)
+                    {
+                        // Each segment's own percentage sits centered on it, at a readable size whatever the bar height.
+                        const float scale = .42f;
+                        Vector2 full = MyGuiManager.GetScreenSizeFromNormalizedSize(Vector2.One, true);
+                        Vector2 safe = MyGuiManager.GetScreenSizeFromNormalizedSize(Vector2.One);
+                        for (int slot = 0; slot < total; slot++)
+                            if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
+                            {
+                                var cell = HudLayoutGeometry.Item(item, true, slot, total, 2);
+                                string text = member.State == 4 ? "?" : IntegrityTotals.Format(member.Fraction);
+                                Vector2 size = MyGuiManager.MeasureString("White", text, scale);
+                                float left = cell.X + (cell.Width - size.X * safe.X) / 2;
+                                float top = cell.Y + (cell.Height - size.Y * safe.Y) / 2;
+                                MyGuiManager.DrawString("White", text, new Vector2(left / full.X, top / full.Y), scale,
+                                    new Color(255, 255, 255, (byte)(255 * layout.Opacity)),
+                                    useFullClientArea: true);
+                            }
+                    }
                 }
                 else
                     DrawIntegrity(item, health.Integrity, layout.Opacity);

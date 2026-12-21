@@ -26,18 +26,30 @@ internal static class HudLayoutChecks
                 foreach (double scale in new[] { .32, .3466, .45, .55, .65, .70 })
                 {
                     var large = new HudAppearance();
-                    large.ResizeShip(scale);
+                    large.Expanded.ResizeShip(scale, true);
                     var model = HudLayoutGeometry.ShipLayout(screen, large, true).Model;
                     Check(model.Width > previous && model.Height <= screen.Y, "Expanded scale remains responsive");
                     previous = model.Width;
                 }
+                foreach (double scale in new[] { .85, 1.0 })
+                {
+                    var larger = new HudAppearance();
+                    larger.Expanded.ResizeShip(scale, true);
+                    var model = HudLayoutGeometry.ShipLayout(screen, larger, true).Model;
+                    Check(model.Width > previous, "The expanded ship keeps growing above 70 percent");
+                    previous = model.Width;
+                    var saved = HudAppearance.Parse(larger.Encode());
+                    Check(Math.Abs(saved.Expanded.Size - scale) < 1e-9, "An expanded ship scale above 70 percent is saved and loaded");
+                }
             }
-            var appearance = new HudAppearance { Y = 1, ShowShipLabel = false };
+            var appearance = new HudAppearance { ShowShipLabel = false };
+            var look = appearance.View(expanded);
+            look.Y = 1;
             var square = HudLayoutGeometry.ShipLayout(screen, appearance, expanded);
             Check(Near(square.Bounds.Y, screen.Y - square.Model.Height), "Square layouts retain their bottom position");
 
-            appearance.BackgroundWidth = .17;
-            appearance.BackgroundHeight = .10;
+            look.BackgroundWidth = .17;
+            look.BackgroundHeight = .10;
             var shortPanel = HudLayoutGeometry.ShipLayout(screen, appearance, expanded);
             Check(shortPanel.Bounds.Width < square.Bounds.Width && shortPanel.Bounds.Height < square.Bounds.Height,
                 "Selection bounds follow both background dimensions");
@@ -50,14 +62,14 @@ internal static class HudLayoutChecks
             var moved = HudLayoutGeometry.Ship(screen, appearance, expanded);
             Check(Near(moved.X, position.X) && Near(moved.Y, position.Y), "Dragging uses the same bounds as selection");
 
-            appearance.Y = 1;
+            look.Y = 1;
             appearance.ShowShipLabel = true;
             var labeled = HudLayoutGeometry.ShipLayout(screen, appearance, expanded);
             Check(Near(labeled.Background.Bottom, screen.Y - 49) && labeled.Model.Bottom > labeled.Background.Bottom,
                 "The background reserves space for its caption even when the model viewport extends below it");
 
             appearance.X = appearance.ExpandedX = 1;
-            appearance.BackgroundWidth = .05;
+            look.BackgroundWidth = .05;
             var rightPanel = HudLayoutGeometry.ShipLayout(screen, appearance, expanded).Background;
             float captionLeft = HudLayoutGeometry.CaptionLeft(screen.X, rightPanel.X, 320);
             Check(captionLeft < rightPanel.X && Near(captionLeft + 320 + 2, screen.X),

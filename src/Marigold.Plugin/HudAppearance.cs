@@ -15,39 +15,97 @@ namespace Marigold
         public const int Monochrome = 6;
         public bool UsesShipModel => Rendering == Textured || Rendering == Monochrome;
         public const double MinBackgroundSize = .05, MaxBackgroundSize = .95;
+        // The expanded ship can grow past the point where it fills the screen. The compact view stops at .7.
+        public const double MaxExpandedSize = 1;
 
         private const double DefaultShipOpacity = .7;
         private const double DefaultExpandedX = .5;
         private const double DefaultSize = .32;
-        public double X = .98, Y = .12, Background = .75, Outline = 1, Fill = 1, Pulse = 1;
-        private double size = DefaultSize, backgroundWidth = DefaultSize, backgroundHeight = DefaultSize;
-        private double linkedWidth, linkedHeight;
+        public double Outline = 1, Fill = 1, Pulse = 1;
         private bool scaleBackgroundWithShip = true;
 
-        public double Size
+        // Where the ship display sits and how it looks in one view. Compact and expanded each keep their own.
+        public sealed class ViewLook
         {
-            get { return size; }
-            set { size = value; linkedWidth = 0; }
+            public double X, Y = .12, Background = .75, ShipOpacity = DefaultShipOpacity;
+            private double size = DefaultSize, backgroundWidth = DefaultSize, backgroundHeight = DefaultSize;
+            internal double LinkedWidth, LinkedHeight;
+
+            public ViewLook(double x)
+            {
+                X = x;
+            }
+
+            public double Size
+            {
+                get { return size; }
+                set { size = value; LinkedWidth = 0; }
+            }
+
+            public double BackgroundWidth
+            {
+                get { return backgroundWidth; }
+                set { backgroundWidth = value; LinkedWidth = 0; }
+            }
+
+            public double BackgroundHeight
+            {
+                get { return backgroundHeight; }
+                set { backgroundHeight = value; LinkedWidth = 0; }
+            }
+
+            public ViewLook Copy()
+            {
+                return new ViewLook(X)
+                {
+                    Y = Y, Background = Background, ShipOpacity = ShipOpacity, size = size,
+                    backgroundWidth = backgroundWidth, backgroundHeight = backgroundHeight,
+                    LinkedWidth = LinkedWidth, LinkedHeight = LinkedHeight
+                };
+            }
+
+            public void ResizeShip(double newSize, bool scaleBackground)
+            {
+                if (scaleBackground && newSize != Size)
+                {
+                    if (LinkedWidth == 0)
+                    {
+                        LinkedWidth = BackgroundWidth / Size;
+                        LinkedHeight = BackgroundHeight / Size;
+                    }
+                    // Clamp the visible panel without changing its reference proportions.
+                    double minimum = MinBackgroundSize / Math.Min(LinkedWidth, LinkedHeight);
+                    double maximum = MaxBackgroundSize / Math.Max(LinkedWidth, LinkedHeight);
+                    double factor = Math.Max(minimum, Math.Min(maximum, newSize));
+                    backgroundWidth = ClampBackgroundSize(LinkedWidth * factor);
+                    backgroundHeight = ClampBackgroundSize(LinkedHeight * factor);
+                }
+                size = newSize;
+            }
         }
 
-        public double BackgroundWidth
+        public ViewLook Compact = new ViewLook(.98);
+        public ViewLook Expanded = new ViewLook(DefaultExpandedX);
+
+        public ViewLook View(bool expanded)
         {
-            get { return backgroundWidth; }
-            set { backgroundWidth = value; linkedWidth = 0; }
+            return expanded ? Expanded : Compact;
         }
 
-        public double BackgroundHeight
-        {
-            get { return backgroundHeight; }
-            set { backgroundHeight = value; linkedWidth = 0; }
-        }
-        public double ExpandedX = DefaultExpandedX;
+        // The compact view, under the names older code and saved layouts use.
+        public double X { get { return Compact.X; } set { Compact.X = value; } }
+        public double Y { get { return Compact.Y; } set { Compact.Y = value; } }
+        public double Background { get { return Compact.Background; } set { Compact.Background = value; } }
+        public double Size { get { return Compact.Size; } set { Compact.Size = value; } }
+        public double BackgroundWidth { get { return Compact.BackgroundWidth; } set { Compact.BackgroundWidth = value; } }
+        public double BackgroundHeight { get { return Compact.BackgroundHeight; } set { Compact.BackgroundHeight = value; } }
+        public double ShipOpacity { get { return Compact.ShipOpacity; } set { Compact.ShipOpacity = value; } }
+        public double ExpandedX { get { return Expanded.X; } set { Expanded.X = value; } }
         public bool NewDamagePulse = true;
         public int Rendering = HdWireframe;
         public double ContextOpacity = .15;
         public string HealthyBarColor = "3296FF";
         public bool MatchHealthyBarColor;
-        public double ShipOpacity = DefaultShipOpacity;
         public bool ShowShipLabel = true;
         public bool ScaleBackgroundWithShip
         {
@@ -55,7 +113,7 @@ namespace Marigold
             set
             {
                 if (scaleBackgroundWithShip != value)
-                    linkedWidth = 0;
+                    Compact.LinkedWidth = Expanded.LinkedWidth = 0;
                 scaleBackgroundWithShip = value;
             }
         }
@@ -108,8 +166,17 @@ namespace Marigold
                     N(BackgroundWidth),
                     N(BackgroundHeight),
                     ScaleBackgroundWithShip.ToString(),
-                    N(linkedWidth == 0 ? BackgroundWidth / Size : linkedWidth),
-                    N(linkedWidth == 0 ? BackgroundHeight / Size : linkedHeight)
+                    N(Compact.LinkedWidth == 0 ? BackgroundWidth / Size : Compact.LinkedWidth),
+                    N(Compact.LinkedWidth == 0 ? BackgroundHeight / Size : Compact.LinkedHeight),
+                    // The expanded view's own look. X is the expanded horizontal position above.
+                    N(Expanded.Y),
+                    N(Expanded.Size),
+                    N(Expanded.BackgroundWidth),
+                    N(Expanded.BackgroundHeight),
+                    N(Expanded.Background),
+                    N(Expanded.ShipOpacity),
+                    N(Expanded.LinkedWidth == 0 ? Expanded.BackgroundWidth / Expanded.Size : Expanded.LinkedWidth),
+                    N(Expanded.LinkedWidth == 0 ? Expanded.BackgroundHeight / Expanded.Size : Expanded.LinkedHeight)
                 }
             );
         }
@@ -118,7 +185,7 @@ namespace Marigold
         {
             var a = text.Split(';');
             if (a.Length != 8 && a.Length != 9 && a.Length != 10 && a.Length != 13 && a.Length != 14 && a.Length != 15
-                && a.Length != 16 && a.Length != 18 && a.Length != 19 && a.Length != 21)
+                && a.Length != 16 && a.Length != 18 && a.Length != 19 && a.Length != 21 && a.Length != 29)
                 throw new InvalidDataException("Invalid HUD appearance.");
             var n = new double[7];
             for (int i = 0; i < 7; i++)
@@ -211,15 +278,50 @@ namespace Marigold
                 Pulse = n[6],
                 Colors = a[7]
             };
-            if (a.Length == 21)
+            if (a.Length >= 21)
             {
-                appearance.linkedWidth = ParseBackgroundRatio(a[19]);
-                appearance.linkedHeight = ParseBackgroundRatio(a[20]);
-                if (Math.Max(appearance.linkedWidth, appearance.linkedHeight) * MinBackgroundSize
-                    > Math.Min(appearance.linkedWidth, appearance.linkedHeight) * MaxBackgroundSize + 1e-12)
-                    throw new InvalidDataException("Linked background proportions exceed the size limits.");
+                appearance.Compact.LinkedWidth = ParseBackgroundRatio(a[19]);
+                appearance.Compact.LinkedHeight = ParseBackgroundRatio(a[20]);
+                CheckLinkedRatio(appearance.Compact);
             }
+            // Layouts saved before the views were separated give both views the same look.
+            var expandedView = appearance.Compact.Copy();
+            expandedView.X = expandedX;
+            if (a.Length == 29)
+            {
+                expandedView = new ViewLook(expandedX)
+                {
+                    Y = ParseUnit(a[21], "Expanded vertical position"),
+                    Background = ParseUnit(a[25], "Expanded background opacity"),
+                    ShipOpacity = ParseUnit(a[26], "Expanded textured ship opacity")
+                };
+                double expandedSize = double.TryParse(a[22], NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedSize)
+                    && parsedSize >= .12 && parsedSize <= MaxExpandedSize ? parsedSize
+                    : throw new InvalidDataException("Expanded HUD size must be 0.12 to 1.");
+                expandedView.Size = expandedSize;
+                expandedView.BackgroundWidth = ParseBackgroundSize(a[23]);
+                expandedView.BackgroundHeight = ParseBackgroundSize(a[24]);
+                expandedView.LinkedWidth = ParseBackgroundRatio(a[27]);
+                expandedView.LinkedHeight = ParseBackgroundRatio(a[28]);
+                CheckLinkedRatio(expandedView);
+            }
+            appearance.Expanded = expandedView;
             return appearance;
+        }
+
+        private static void CheckLinkedRatio(ViewLook view)
+        {
+            if (Math.Max(view.LinkedWidth, view.LinkedHeight) * MinBackgroundSize
+                > Math.Min(view.LinkedWidth, view.LinkedHeight) * MaxBackgroundSize + 1e-12)
+                throw new InvalidDataException("Linked background proportions exceed the size limits.");
+        }
+
+        private static double ParseUnit(string text, string name)
+        {
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                || double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > 1)
+                throw new InvalidDataException(name + " must be between 0 and 1.");
+            return value;
         }
 
         private static double ParseBackgroundSize(string text)
@@ -233,31 +335,17 @@ namespace Marigold
         private static double ParseBackgroundRatio(string text)
         {
             if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double ratio)
-                || !(ratio >= MinBackgroundSize / .7 && ratio <= MaxBackgroundSize / .12))
+                || !(ratio >= MinBackgroundSize / MaxExpandedSize && ratio <= MaxBackgroundSize / .12))
                 throw new InvalidDataException("Invalid linked background proportions.");
             return ratio;
         }
 
         public void ResizeShip(double size)
         {
-            if (ScaleBackgroundWithShip && size != Size)
-            {
-                if (linkedWidth == 0)
-                {
-                    linkedWidth = BackgroundWidth / Size;
-                    linkedHeight = BackgroundHeight / Size;
-                }
-                // Clamp the visible panel without changing its reference proportions.
-                double minimum = MinBackgroundSize / Math.Min(linkedWidth, linkedHeight);
-                double maximum = MaxBackgroundSize / Math.Max(linkedWidth, linkedHeight);
-                double factor = Math.Max(minimum, Math.Min(maximum, size));
-                backgroundWidth = ClampBackgroundSize(linkedWidth * factor);
-                backgroundHeight = ClampBackgroundSize(linkedHeight * factor);
-            }
-            this.size = size;
+            Compact.ResizeShip(size, ScaleBackgroundWithShip);
         }
 
-        private static double ClampBackgroundSize(double size)
+        internal static double ClampBackgroundSize(double size)
         {
             return Math.Max(MinBackgroundSize, Math.Min(MaxBackgroundSize, size));
         }

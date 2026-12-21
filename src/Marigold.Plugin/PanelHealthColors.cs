@@ -1,55 +1,178 @@
+using System;
+using System.Collections.Generic;
+using Sandbox.Graphics.GUI;
+using VRageMath;
+
 namespace Marigold
 {
     internal sealed partial class SchematicOverlay
     {
         private sealed partial class Panel
         {
-            private void VisibilityRule(HealthBarLayout layout)
+            private bool customBarSelected;
+
+            private void VisibilityRule(HealthBarLayout layout, Action changed = null)
             {
-                ChoiceField("Show when", new[] { "Always", "Damaged or missing", "Non-functional or missing",
-                    "Below 75%", "Below 50%", "Below 25%", "Until 5 s after repair", "In combat" },
-                    (int)layout.Visibility, index => layout.Visibility = (BarVisibility)index);
-                Note("Combat-only bars use the triggers and timer in Settings. Arrange HUD shows enabled bars.");
+                ChoiceField("Show when", new[] { "Always", "Damaged or missing", "Non-functional/missing",
+                    "Below 75%", "Below 50%", "Below 25%", "Until 5 s after fix", "In combat" },
+                    (int)layout.Visibility, index =>
+                    {
+                        layout.Visibility = (BarVisibility)index;
+                        // A rule only applies to a bar that is on. Choosing one means the player wants the bar.
+                        if (layout.Visibility != BarVisibility.Always && !layout.Enabled)
+                        {
+                            layout.Enabled = true;
+                            rebuildBars = true;
+                            Status("This bar was off. It is on now so the rule can apply.");
+                        }
+                        changed?.Invoke();
+                    }, true, .66f);
+                Note("Combat-only bars use the Combat page triggers and timer.");
+                var flight = owner.combatLayout;
+                if (owner.controls.CombatHud && owner.controls.UseCombatLayout && flight != null)
+                {
+                    Note("The combat layout can override these bars. Edit it separately below.");
+                    ButtonRow(new[] { "Edit combat bars..." }, new Action[] { () => ArrangeHud(true) });
+                }
+            }
+
+            // The saved ship's custom bars, or none when there is no baseline yet.
+            private List<CustomHealthBar> CustomBarList()
+            {
+                try
+                {
+                    var profile = owner.SelectedProfile();
+                    if (profile.Blocks != null)
+                        return profile.CustomBars;
+                }
+                catch (InvalidOperationException) { }
+                return null;
+            }
+
+            private void SaveCustom(CustomHealthBar bar)
+            {
+                try { Status(owner.SaveCustomBar(bar)); }
+                catch (Exception e) { Status(e.Message); }
             }
 
             private void HealthBars()
             {
-                Intro("Choose which bars to show. Use Arrange HUD to move or resize them.");
-                ActionRow("Custom bars", () => Switch(20), "Bar colors", () => Switch(25));
-                Heading("System bars");
-                ChoiceField("Health bar", ShipHealth.Names, healthBarSelected, i =>
+                Action customBarButtons = null;
+                Note("Choose which bars to show. Use Arrange HUD to move or resize them.");
+                var bars = owner.controls.HealthBars.Bars;
+                var customBars = CustomBarList();
+                var custom = customBarSelected && customBars != null ? customBars.Find(item => item.Id == customBarId) : null;
+                customBarSelected = custom != null;
+                var layout = bars[healthBarSelected];
+                customBarButtons = () =>
                 {
-                    healthBarSelected = i;
-                    RecreateControls(false);
+                    Heading("Add or manage");
+                    if (customBars == null)
+                        Note("Custom bars need a baseline. Capture one on the Ship page.");
+                    else
+                        ButtonRow(new[] { "Add custom bar...", "Manage custom bars..." },
+                            new Action[] { AddCustomBar, () => Switch(20) });
+                };
+                Columns(() =>
+                {
+                    Heading("System bars");
+                    for (int i = 0; i < bars.Length; i++)
+                    {
+                        int index = i;
+                        var bar = bars[i];
+                        BarRow(ShipHealth.Names[i], bar.Enabled, on => bar.Enabled = on, !customBarSelected && i == healthBarSelected, () =>
+                        {
+                            healthBarSelected = index;
+                            customBarSelected = false;
+                            RecreateControls(false);
+                        });
+                    }
+                    if (customBars != null && customBars.Count > 0)
+                        Heading("Custom bars");
+                    foreach (var item in customBars ?? new List<CustomHealthBar>())
+                    {
+                        var bar = item;
+                        BarRow(bar.Name, bar.Layout.Enabled, on =>
+                        {
+                            var changed = bar.Copy();
+                            changed.Layout.Enabled = on;
+                            SaveCustom(changed);
+                        }, customBarSelected && bar.Id == customBarId, () =>
+                        {
+                            customBarId = bar.Id;
+                            customBarSelected = true;
+                            RecreateControls(false);
+                        });
+                    }
+                }, () =>
+                {
+                    if (custom != null)
+                    {
+                        Heading(custom.Name);
+                        VisibilityRule(custom.Layout, () => SaveCustom(custom));
+                        CheckField("Show its label", custom.Layout.Label, value =>
+                        {
+                            custom.Layout.Label = value;
+                            SaveCustom(custom);
+                        });
+                        if (custom.Layout.Mode == BarMode.Segmented)
+                            CheckField("Show each segment's percentage", custom.Layout.SegmentPercent, value =>
+                            {
+                                custom.Layout.SegmentPercent = value;
+                                SaveCustom(custom);
+                            });
+                        ButtonRow(new[] { "Edit bar", "Duplicate" }, new Action[] { EditCustomBar, DuplicateCustomBar });
+                        customBarButtons();
+                        return;
+                    }
+                    Heading(ShipHealth.Names[healthBarSelected]);
+                    ChoiceField("Display type", new[] { "Block states", "Combined integrity" },
+                        (int)layout.Mode, i => layout.Mode = (BarMode)i, true, .66f);
+                    VisibilityRule(layout);
+                    CheckField("Show its label", layout.Label, value => layout.Label = value);
+                    if (healthBarSelected == 2)
+                        PowerSections(layout);
+                    customBarButtons();
                 });
-                var layout = owner.controls.HealthBars.Bars[healthBarSelected];
-                ChoiceField("Display type", new[] { "Block states", "Combined integrity" },
-                    (int)layout.Mode, i => layout.Mode = (BarMode)i);
-                CheckField("Show this bar", layout.Enabled, value => layout.Enabled = value);
-                VisibilityRule(layout);
-                CheckField("Show its label", layout.Label, value => layout.Label = value);
-                if (healthBarSelected == 2)
-                    PowerSections(layout);
 
-                if (!advancedControls)
-                    return;
-                Heading("Reset and visibility");
-                ActionRow("Reset this bar", () =>
+                MoreOptions("bar colors, reset", () =>
                 {
-                    owner.controls.HealthBars.Bars[healthBarSelected] = new HealthBarSettings().Bars[healthBarSelected];
-                    RecreateControls(false);
-                }, "Hide system bars", () =>
-                {
-                    foreach (var bar in owner.controls.HealthBars.Bars)
-                        bar.Enabled = false;
-                    RecreateControls(false);
+                    ActionRow("Bar colors", () => Switch(25), "Reset this bar", () =>
+                    {
+                        if (customBarSelected)
+                            throw new InvalidOperationException("Reset applies to the system bars. Use Edit bar for a custom bar.");
+                        owner.controls.HealthBars.Bars[healthBarSelected] = new HealthBarSettings().Bars[healthBarSelected];
+                        RecreateControls(false);
+                    });
+                    ActionRow("Hide system bars", () =>
+                    {
+                        foreach (var bar in owner.controls.HealthBars.Bars)
+                            bar.Enabled = false;
+                        RecreateControls(false);
+                    });
                 });
+            }
+
+            // One bar: a tick box for on or off, and its name. Clicking the name shows that bar's settings.
+            private void BarRow(string name, bool enabledNow, Action<bool> setEnabled, bool selected, Action pick)
+            {
+                var row = new MyGuiControlParent(size: new Vector2(ContentWidth, .036f));
+                var enabled = new MyGuiControlCheckbox(new Vector2(-ContentWidth / 2 + .016f, 0), isChecked: enabledNow);
+                enabled.IsCheckedChanged += box => setEnabled(box.IsChecked);
+                row.Controls.Add(enabled);
+                float width = ContentWidth - .044f;
+                var button = MakeAction(string.IsNullOrEmpty(name) ? T("Custom bar") : T(name), pick, width, .62f);
+                button.Position = new Vector2(ContentWidth / 2 - width / 2, 0);
+                button.Checked = selected;
+                row.Controls.Add(button);
+                AddContent(row, row.Size.Y);
+                if (firstContentFocus == null)
+                    firstContentFocus = enabled;
             }
 
             private void PowerSections(HealthBarLayout layout)
             {
-                Heading("Power bar sections");
-                Note("Give selected power sources their own labeled section within the Power bar.");
+                Heading("Power sections");
                 for (int i = 0; i < 3; i++)
                 {
                     int bit = 1 << i;
@@ -58,7 +181,7 @@ namespace Marigold
                         layout.PowerMask = value ? layout.PowerMask | bit : layout.PowerMask & ~bit;
                     });
                 }
-                Note("Unchecked sources stay in Other. Every baseline power block is still counted.");
+                Note("Unchecked sources stay in Other.");
             }
 
             private void Colors()
@@ -79,7 +202,7 @@ namespace Marigold
                     owner.controls.Appearance.Colors = new HudAppearance().Colors;
                     RecreateControls(false);
                 });
-                Note("Use Save display to keep your colors.");
+                Note("Use Save & share to keep your colors.");
             }
 
             private void BarColors()
@@ -99,9 +222,9 @@ namespace Marigold
                     appearance.HealthyBarColor = "3296FF";
                     appearance.MatchHealthyBarColor = false;
                     RecreateControls(false);
-                    Status("Color updated. Save display to keep it.");
+                    Status("Color updated. Save & share to keep it.");
                 });
-                Note("Use Save display to keep your colors.");
+                Note("Use Save & share to keep your colors.");
             }
         }
     }

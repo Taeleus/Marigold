@@ -2,6 +2,10 @@
 
 See the [roadmap](../ROADMAP.md) for the published version and development status.
 
+## Development screenshots
+
+Keep `/mg ui shots` out of distributed builds. The capture code is retained behind both `LOCAL_BUILD` and `MARIGOLD_UI_SHOTS`. For local menu work only, build with `-p:MarigoldUiShots=true`. Never enable this property for tester or release packages. Confirm the command is absent from each release DLL and from Pulsar source builds.
+
 ## Build and check
 
 Build from the repository root on Windows with the .NET 10 SDK, .NET Framework 4.8 reference assemblies, and Space Engineers installed. Pass `-Bin64 '<path to Space Engineers Bin64>'` if the game is installed outside the default path in the scripts.

@@ -41,7 +41,10 @@ $check = Join-Path $PSScriptRoot 'artifacts\SourceCheck'
 New-Item -ItemType Directory -Path $check -Force | Out-Null
 
 [xml]$project = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'src\Marigold.Plugin\Marigold.Plugin.csproj') -Raw
-$project.Project.PropertyGroup.DefineConstants = ''
+# Pulsar compiles without local or optional development symbols.
+foreach ($constant in $project.SelectNodes('/Project/PropertyGroup/DefineConstants')) {
+    [void]$constant.ParentNode.RemoveChild($constant)
+}
 $project.Project.PropertyGroup.AssemblyName = 'Marigold.SourceCheck'
 foreach ($pair in @(
     @('EnableDefaultCompileItems', 'false'),

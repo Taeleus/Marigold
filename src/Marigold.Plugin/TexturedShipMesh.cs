@@ -55,6 +55,10 @@ namespace Marigold
         private const int MaximumMaterialParts = 12000;
         private const int BoxTriangles = 12;
         private const int MaximumDetailWeight = 64;
+        private const float LargeModelMeters = 10f;
+        private const int DetailTriangleCap = 1500;
+        private const int DetailTrianglesPerWeight = 150;
+        private const int LargeModelWeight = 256;
         private const int MaximumAssets = 256;
         private const int MaximumRoots = 256;
         private const int MaximumLods = 16;
@@ -728,6 +732,15 @@ namespace Marigold
                     // Weight by the visual cost of flattening this shape. The binary
                     // search below still accounts for every instance in the same cap.
                     int minimum = model.ThinPanel ? 12 : model.Curved ? 6 : 1;
+                    // Big hull-sized blocks (cargo containers, hangars) are few but flat-faced. Grid
+                    // reduction tears their faces apart, so give them room to keep their authored mesh.
+                    float longest = Math.Max(model.Size.X, Math.Max(model.Size.Y, model.Size.Z)) * entry.Value.LargestScale;
+                    if (Finite(longest) && longest >= LargeModelMeters)
+                        minimum = Math.Max(minimum, LargeModelWeight);
+                    // Small but intricate blocks (flush connectors, sensors) have few cells yet many
+                    // triangles. Their size alone would crush them into torn faces, so weigh their mesh too.
+                    minimum = Math.Max(minimum, (Math.Min(model.TriangleCount, DetailTriangleCap) + DetailTrianglesPerWeight - 1)
+                        / DetailTrianglesPerWeight);
                     entry.Value.DetailWeight = Math.Max(minimum, weight);
                 }
                 int sharedBudget = SharedTriangleBudget(uses, proxyTriangles);

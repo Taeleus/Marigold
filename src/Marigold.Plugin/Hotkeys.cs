@@ -7,7 +7,7 @@ namespace Marigold
 {
     internal sealed partial class SchematicOverlay
     {
-        private readonly string[] hotkeys = new string[5];
+        private readonly string[] hotkeys = new string[6];
         private bool hotkeysLoaded;
 
         private string HotkeyPath
@@ -54,7 +54,7 @@ namespace Marigold
                 if (File.Exists(HotkeyPath))
                 {
                     var lines = File.ReadAllLines(HotkeyPath);
-                    if (lines.Length != 3 && lines.Length != 5)
+                    if (lines.Length != 3 && lines.Length != 5 && lines.Length != 6)
                         return;
                     for (int i = 0; i < lines.Length; i++)
                     {
@@ -95,6 +95,16 @@ namespace Marigold
             return "Shortcut saved. Game and other plugin bindings still apply; choose an unused combination.";
         }
 
+        // Manual switch between the cruise and combat views. Automatic detection takes over again when it changes.
+        private string ToggleCombatView()
+        {
+            if (!controls.CombatHud)
+                return UiText.Get(controls.Language, "Turn on Enable combat HUD on the Combat page first.");
+            bool combat = !InCombat;
+            combatActivity.SetManualView(combat);
+            return UiText.Get(controls.Language, combat ? "Combat view on (manual)." : "Cruise view on (manual).");
+        }
+
         private void UpdateHotkeys()
         {
             LoadHotkeys();
@@ -116,6 +126,11 @@ namespace Marigold
                     || !MyInput.Static.IsNewKeyPressed(key))
                     continue;
                 string command;
+                if (i == 5)
+                {
+                    commandUtilities?.ShowMessage("Marigold", ToggleCombatView());
+                    continue;
+                }
                 if (i == 4)
                     command = "ui";
                 else if (i == 3)

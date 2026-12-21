@@ -231,6 +231,9 @@ internal static class DisplayChecks
         DisplaySettings.Import(string.Join("\n", firstDisplay, 0, 8), c);
         Check(!c.Appearance.ScaleBackgroundWithShip, "Saved layouts from before the appearance record remain independent");
 
+        VerifyViewLooks();
+        VerifyCombatBars(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "marigold-combat-bars-" + System.Guid.NewGuid().ToString("N"), "settings.txt"));
+
         var explicitSd = new HudAppearance { Rendering = HudAppearance.SdWireframe, Size = .5 }.Encode();
         Check(HudAppearance.Parse(explicitSd).Rendering == HudAppearance.SdWireframe,
             "Explicit SD Wireframe remains selected after saving");
@@ -260,6 +263,100 @@ internal static class DisplayChecks
             "Saved separate textured toggle maps to the unified rendering mode");
 
         Console.WriteLine("PASS: " + count + " display/settings/profile-suggestion checks.");
+    }
+
+    private static void VerifyCombatBars(string settingsPath)
+    {
+        Check(DisplaySettings.LoadCombatBars(settingsPath).Count == 0, "No custom bar looks exist until the combat layout sets one");
+        var bars = new System.Collections.Generic.Dictionary<string, HealthBarLayout>
+        {
+            ["abc123"] = new HealthBarLayout { Enabled = true, Y = .33, X = .4 },
+            ["def456"] = new HealthBarLayout { Enabled = false, Y = .5 }
+        };
+        DisplaySettings.SaveCombatBars(settingsPath, bars);
+        var loaded = DisplaySettings.LoadCombatBars(settingsPath);
+        Check(loaded.Count == 2 && loaded["abc123"].Y == .33 && loaded["abc123"].X == .4 && loaded["abc123"].Enabled
+            && !loaded["def456"].Enabled, "Combat custom bar looks save and load by bar id");
+        bars.Remove("abc123");
+        DisplaySettings.SaveCombatBars(settingsPath, bars);
+        Check(DisplaySettings.LoadCombatBars(settingsPath).Count == 1, "A bar that follows its normal look is dropped from the file");
+        string file = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath), "combat-bars.txt");
+        bool rejected = false;
+        System.IO.File.WriteAllText(file, "no tab here");
+        try { DisplaySettings.LoadCombatBars(settingsPath); }
+        catch (System.IO.InvalidDataException) { rejected = true; }
+        Check(rejected, "A damaged combat bar file is rejected");
+        System.IO.File.Delete(file);
+    }
+
+    private static void VerifyViewLooks()
+    {
+        var screen = new VRageMath.Vector2(1920, 1080);
+        var a = new HudAppearance { Rendering = HudAppearance.Textured };
+        var compactBefore = HudLayoutGeometry.ShipLayout(screen, a, false);
+        var expanded = a.View(true);
+        expanded.Y = .5;
+        expanded.ResizeShip(.6, true);
+        expanded.Background = .2;
+        expanded.ShipOpacity = .3;
+        expanded.X = .1;
+        var compactAfter = HudLayoutGeometry.ShipLayout(screen, a, false);
+        Check(compactBefore.Model.Equals(compactAfter.Model) && compactBefore.Background.Equals(compactAfter.Background)
+            && a.X == .98 && a.Y == .12 && a.Size == .32 && a.Background == .75 && a.ShipOpacity == .7
+            && a.BackgroundWidth == .32, "Editing the expanded view leaves compact untouched");
+        var expandedBefore = HudLayoutGeometry.ShipLayout(screen, a, true);
+        a.Y = .9;
+        a.Size = .2;
+        a.Background = .4;
+        a.ShipOpacity = .9;
+        HudLayoutGeometry.MoveShip(screen, a, false, new VRageMath.Vector2(300, 700));
+        var expandedAfter = HudLayoutGeometry.ShipLayout(screen, a, true);
+        Check(expandedBefore.Model.Equals(expandedAfter.Model) && expanded.Y == .5 && expanded.Size == .6 && expanded.Background == .2
+            && expanded.ShipOpacity == .3 && expanded.X == .1, "Editing the compact view leaves expanded untouched");
+        double compactX = a.X, compactY = a.Y;
+        HudLayoutGeometry.MoveShip(screen, a, true, new VRageMath.Vector2(200, 100));
+        Check(a.X == compactX && a.Y == compactY && expanded.Y != .5 && expanded.X != .1, "Dragging moves only the view being dragged");
+
+        var loaded = HudAppearance.Parse(a.Encode());
+        Check(loaded.Compact.Y == a.Compact.Y && loaded.Expanded.Y == a.Expanded.Y && loaded.Expanded.Size == a.Expanded.Size
+            && loaded.Expanded.Background == .2 && loaded.Expanded.ShipOpacity == .3 && loaded.Compact.ShipOpacity == .9
+            && loaded.Expanded.BackgroundWidth == a.Expanded.BackgroundWidth && loaded.Expanded.BackgroundHeight == a.Expanded.BackgroundHeight
+            && loaded.Expanded.X == a.Expanded.X && loaded.Compact.X == a.Compact.X, "Both views save and load their own values");
+        loaded.Expanded.ResizeShip(.65, true);
+        Check(loaded.Encode() != a.Encode() && loaded.Compact.Size == .2, "Resizing one loaded view leaves the other alone");
+
+        // A layout saved before the views were separated gives both views the same look.
+        var old = new HudAppearance { X = .4, Y = .3, Size = .5, Background = .6, ShipOpacity = .45, ExpandedX = .7, BackgroundWidth = .5, BackgroundHeight = .4 };
+        string[] fields = old.Encode().Split(';');
+        var legacy = HudAppearance.Parse(string.Join(";", fields, 0, 21));
+        Check(legacy.Expanded.Y == .3 && legacy.Expanded.Size == .5 && legacy.Expanded.Background == .6 && legacy.Expanded.ShipOpacity == .45
+            && legacy.Expanded.BackgroundWidth == .5 && legacy.Expanded.BackgroundHeight == .4 && legacy.Expanded.X == .7 && legacy.Compact.X == .4,
+            "A layout saved before the split loads with both views matching, keeping each horizontal position");
+        var shortLegacy = HudAppearance.Parse(string.Join(";", fields, 0, 16));
+        Check(shortLegacy.Expanded.Y == .3 && shortLegacy.Expanded.Size == .5 && shortLegacy.Expanded.Background == .6,
+            "Older layouts without background fields also match in both views");
+        legacy.Expanded.Y = .8;
+        Check(legacy.Compact.Y == .3, "Editing one view of a migrated layout leaves the other as it was");
+        var copy = legacy.Compact.Copy();
+        copy.Y = .01;
+        Check(legacy.Compact.Y == .3, "A copied look is independent");
+
+        foreach (int index in new[] { 21, 22, 23, 24, 25, 26, 27, 28 })
+        foreach (string bad in new[] { "NaN", "-1", "9", "x" })
+        {
+            string[] broken = a.Encode().Split(';');
+            broken[index] = bad;
+            bool rejected = false;
+            try { HudAppearance.Parse(string.Join(";", broken)); }
+            catch (System.IO.InvalidDataException) { rejected = true; }
+            Check(rejected, "An invalid expanded value at field " + index + " is rejected");
+        }
+
+        var controls = new SchematicControls { Appearance = a };
+        var imported = new SchematicControls();
+        DisplaySettings.Import(DisplaySettings.Export(controls), imported);
+        Check(imported.Appearance.Expanded.Y == a.Expanded.Y && imported.Appearance.Compact.Y == a.Compact.Y
+            && imported.Appearance.Expanded.ShipOpacity == .3, "Copy and paste layouts carry both views");
     }
 
     private static void CheckDisplaySources(string folder)
@@ -374,22 +471,77 @@ internal static class DisplayChecks
         DisplaySettings.LoadCombat(defaultsPath, restarted);
         Check(restarted.CombatSeconds == 60 && restarted.CriticalAlerts && restarted.UseCombatLayout, "Combat preferences survive restart");
         string preference = Path.Combine(Path.GetDirectoryName(defaultsPath), "combat.txt");
-        File.WriteAllText(preference, "0,True");
-        DisplaySettings.LoadCombat(defaultsPath, restarted);
-        Check(!restarted.ExpandInCombat && !restarted.UseCombatLayout && restarted.CombatSeconds == 30,
-            "Old disabled layout stays disabled");
-        File.WriteAllText(preference, "60,False,True");
-        DisplaySettings.LoadCombat(defaultsPath, restarted, alternate);
-        Check(restarted.ExpandInCombat && restarted.UseCombatLayout && restarted.CombatTriggers == CombatTrigger.Damage,
-            "Old saved expanded layout retains damage-only activation");
-        DisplaySettings.SaveCombat(defaultsPath, restarted, 120, false, true, false, CombatTrigger.Weapons);
-        restarted = new SchematicControls();
-        DisplaySettings.LoadCombat(defaultsPath, restarted, alternate);
-        Check(restarted.UseCombatLayout && !restarted.ExpandedForFlight(true) && restarted.CombatSeconds == 120
-            && restarted.CombatTriggers == CombatTrigger.Weapons, "Switching layouts need not expand the schematic");
-        File.WriteAllText(preference, "15,True,False,True,16");
-        DisplaySettings.LoadCombat(defaultsPath, restarted);
-        Check(restarted.CombatSeconds == 120 && restarted.UseCombatLayout, "Reject unknown flags without partial changes");
+        foreach (bool expand in new[] { true, false })
+        foreach (bool layout in new[] { true, false })
+        {
+            string old = $"60,True,{layout},{expand},12";
+            File.WriteAllText(preference, old);
+            var migrated = new SchematicControls();
+            DisplaySettings.LoadCombat(defaultsPath, migrated);
+            Check(migrated.CombatHud == (layout || expand) && migrated.ExpandInCombat == expand
+                && migrated.UseCombatLayout == layout && migrated.CriticalAlerts && migrated.CombatSeconds == 60
+                && migrated.CombatTriggers == (CombatTrigger.Weapons | CombatTrigger.Turrets)
+                && File.ReadAllText(preference) == old, "Preserve 0.29.7 preferences without writing on load");
+        }
+        var normalBar = new CustomHealthBar();
+        var inherited = new CustomHealthBar();
+        inherited.InheritLayout(normalBar.Layout);
+        normalBar.Layout.X = .42;
+        Check(inherited.FollowsCruise && inherited.Layout.X != .42, "Cruise edits do not create combat overrides");
+        inherited.InheritLayout(normalBar.Layout);
+        inherited.Layout.X = .23;
+        Check(!inherited.FollowsCruise && normalBar.Layout.X == .42, "Combat edits are independent");
+        inherited.Layout.X = .42;
+        Check(inherited.FollowsCruise && !normalBar.FollowsCruise, "Undo restores inheritance without affecting explicit layouts");
+        foreach (string unsupported in new[] { "0,True", "60,False", "60,False,True", "15,True,False,True,16", "15,True,False,True,64,True", "15,True,False,True,3,maybe" })
+        {
+            File.WriteAllText(preference, unsupported);
+            var ignored = new SchematicControls();
+            DisplaySettings.LoadCombat(defaultsPath, ignored);
+            Check(!ignored.CombatHud && !ignored.ExpandInCombat && ignored.UseCombatLayout && ignored.CombatSeconds == 30
+                && !ignored.ExpandedForFlight(true), "Unsupported combat files never turn combat HUD changes on: " + unsupported);
+        }
+        File.Delete(preference);
+        var fresh = new SchematicControls();
+        DisplaySettings.LoadCombat(defaultsPath, fresh);
+        Check(!fresh.CombatHud && !fresh.ExpandInCombat && fresh.UseCombatLayout && fresh.CombatSeconds == 30,
+            "A profile with no combat file starts with the combat HUD and expansion off");
+        DisplaySettings.SaveCombat(defaultsPath, fresh, 120, false, true, false, CombatTrigger.Weapons);
+        var reloaded = new SchematicControls();
+        DisplaySettings.LoadCombat(defaultsPath, reloaded);
+        Check(reloaded.CombatHud && reloaded.UseCombatLayout && !reloaded.ExpandedForFlight(true) && reloaded.CombatSeconds == 120
+            && reloaded.CombatTriggers == CombatTrigger.Weapons, "Switching layouts need not expand the schematic");
+        DisplaySettings.SaveCombat(defaultsPath, fresh, 60, true, hud: false);
+        Check(!fresh.CombatHud && fresh.UseCombatLayout, "The master switch can be saved off with its options kept");
+        DisplaySettings.SaveCombat(defaultsPath, fresh, 30, true);
+        Check(!fresh.CombatHud, "Other combat changes never switch the HUD back on");
+        DisplaySettings.SaveCombat(defaultsPath, fresh, 30, true, expand: true);
+        Check(fresh.CombatHud && fresh.ExpandInCombat, "Choosing an option switches the combat HUD on");
+        reloaded = new SchematicControls();
+        DisplaySettings.LoadCombat(defaultsPath, reloaded);
+        Check(reloaded.CombatHud && reloaded.ExpandInCombat && reloaded.CombatSeconds == 30, "Combat preferences survive restart");
+        File.Delete(preference);
+        // Arrange HUD edits the combat layout directly, without touching the live HUD.
+        var live = new SchematicControls();
+        live.Appearance.X = .31;
+        live.HealthBars.Bars[0].X = .52;
+        var arranged = HudAppearance.Parse(live.Appearance.Encode());
+        arranged.X = .66;
+        var arrangedBars = HealthBarSettings.Parse(live.HealthBars.Encode());
+        arrangedBars.Bars[0].X = .12;
+        var savedCombat = DisplaySettings.SaveCombatArrangement(defaultsPath, live, arranged, arrangedBars, false);
+        var storedCombat = DisplaySettings.LoadCombatLayout(defaultsPath);
+        Check(savedCombat.Appearance.X == .66 && storedCombat.Appearance.X == .66 && storedCombat.HealthBars.Bars[0].X == .12
+            && !storedCombat.SchematicVisible, "The arranged combat layout is saved");
+        Check(live.Appearance.X == .31 && live.HealthBars.Bars[0].X == .52 && live.SchematicVisible,
+            "Arranging the combat layout leaves the cruise HUD alone");
+        arranged.X = .2;
+        Check(storedCombat.Appearance.X == .66 && savedCombat.Appearance.X == .66, "The saved combat layout does not share editable settings");
+        Check(!DisplaySettings.LoadPdcWarning(defaultsPath), "The PDC warning is opt-in");
+        DisplaySettings.SavePdcWarning(defaultsPath, true);
+        Check(DisplaySettings.LoadPdcWarning(defaultsPath), "The PDC warning preference survives restart");
+        DisplaySettings.SavePdcWarning(defaultsPath, false);
+        Check(!DisplaySettings.LoadPdcWarning(defaultsPath), "The PDC warning can be turned back off");
         Check(!DisplaySettings.LoadGpuWireframe(defaultsPath), "GPU wireframe is opt-in");
         DisplaySettings.SaveGpuWireframe(defaultsPath, true);
         restarted.GpuWireframe = DisplaySettings.LoadGpuWireframe(defaultsPath);

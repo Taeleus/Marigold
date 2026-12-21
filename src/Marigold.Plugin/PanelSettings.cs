@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Sandbox.Graphics.GUI;
+using VRageMath;
 
 namespace Marigold
 {
@@ -12,54 +13,86 @@ namespace Marigold
         {
             private void Appearance()
             {
-                Intro("Choose how the schematic looks. Use Arrange HUD to move, resize or fade it.");
-                CheckField("Show ship schematic", owner.controls.SchematicVisible, visible =>
+                Note("Choose how the schematic looks. Use Arrange HUD to move, resize or fade it.");
+                Columns(() =>
                 {
-                    owner.controls.SchematicVisible = visible;
-                    Status("Updated. Save display to keep this setting.");
-                });
-                CheckField("Show ship label", owner.controls.Appearance.ShowShipLabel, visible =>
-                {
-                    owner.controls.Appearance.ShowShipLabel = visible;
-                    Status("Updated. Save display to keep this setting.");
-                });
-                ChoiceField("Schematic layout", new[] { "Compact", "Expanded" }, owner.controls.Expanded ? 1 : 0,
-                    i => Run("layout " + (i == 1 ? "expanded" : "compact")));
-                RenderingMode();
-                ActionControl("State colors", () => Switch(16));
-
-                if (!advancedControls)
-                    return;
-                Heading("Rendering detail");
-                var details = new[] { "low", "medium", "high" };
-                ChoiceField("Outline detail", new[] { "Low", "Medium", "High" },
-                    Math.Max(0, Array.IndexOf(details, owner.controls.DetailName)), i => Run("detail " + details[i]));
-                var fill = TextField("Damage fill opacity (0 to 1)", Number(owner.controls.Appearance.Fill), 24);
-                ActionControl("Apply opacity", () =>
-                {
-                    owner.controls.Appearance.Set("fill", fill.Text);
-                    Status("Updated. Save display to keep this setting.");
-                });
-                Heading("Reset layout");
-                ActionControl("Reset HUD layout", () =>
-                {
-                    var previous = owner.controls.Appearance;
-                    owner.controls.Appearance = new HudAppearance
+                    CheckField("Show ship schematic", owner.controls.SchematicVisible, visible =>
                     {
-                        Colors = previous.Colors,
-                        Pulse = previous.Pulse,
-                        NewDamagePulse = previous.NewDamagePulse,
-                        HealthyBarColor = previous.HealthyBarColor,
-                        MatchHealthyBarColor = previous.MatchHealthyBarColor,
-                        ContextOpacity = previous.ContextOpacity,
-                        Rendering = previous.Rendering,
-                        ShowShipLabel = previous.ShowShipLabel,
-                        ScaleBackgroundWithShip = previous.ScaleBackgroundWithShip
-                    };
-                    RecreateControls(false);
-                    Status("Position, size and opacity reset. Colors unchanged.");
+                        owner.controls.SchematicVisible = visible;
+                        Status("Updated. Save & share to keep this setting.");
+                    });
+                    CheckField("Show ship label", owner.controls.Appearance.ShowShipLabel, visible =>
+                    {
+                        owner.controls.Appearance.ShowShipLabel = visible;
+                        Status("Updated. Save & share to keep this setting.");
+                    });
+                    Heading("Layout");
+                    ChoiceField("Schematic layout", new[] { "Compact", "Expanded" }, owner.controls.Expanded ? 1 : 0,
+                        i => Run("layout " + (i == 1 ? "expanded" : "compact")));
+                    Note("Compact and expanded each remember their own position, size and opacity.");
+                    Heading("Rendering");
+                    RenderingMode();
+                    DamagePulses();
+                }, () =>
+                {
+                    Heading("State colors");
+                    foreach (int state in new[] { 0, 2, 6, 1 })
+                        ColorRow(state);
+                    ActionControl("More colors...", () => Switch(16));
+                    Heading("Reset");
+                    ActionControl("Reset this view's layout", ResetHudLayout);
+                    Note("Resets position, size and transparency of the view you are using. Colors and pulses stay.");
+                    MoreOptions("outline detail, damage fill opacity", () =>
+                    {
+                        var details = new[] { "low", "medium", "high" };
+                        ChoiceField("Outline detail", new[] { "Low", "Medium", "High" },
+                            Math.Max(0, Array.IndexOf(details, owner.controls.DetailName)), i => Run("detail " + details[i]));
+                        var fill = TextField("Fill opacity (0-1)", Number(owner.controls.Appearance.Fill), 24);
+                        ActionControl("Apply opacity", () =>
+                        {
+                            owner.controls.Appearance.Set("fill", fill.Text);
+                            Status("Updated. Save & share to keep this setting.");
+                        });
+                    });
                 });
-                Note("Reset changes position, size and transparency. Your colors and pulse settings stay as they are.");
+            }
+
+            // A state color as a swatch and name. Clicking it opens the color picker.
+            private void ColorRow(int state)
+            {
+                uint rgb = owner.controls.Appearance.Color(state);
+                var row = new MyGuiControlParent(size: new Vector2(ContentWidth, .036f));
+                row.Controls.Add(new ColorSwatchControl(new Vector2(-ContentWidth / 2 + .014f, 0), new Vector2(.022f, .030f), () => rgb));
+                float width = ContentWidth - .036f;
+                var pick = MakeAction(T(ColorStateNames[state]) + "   " + rgb.ToString("X6"), () => OpenColorPicker(state), width, .60f);
+                pick.Position = new Vector2(ContentWidth / 2 - width / 2, 0);
+                pick.SetToolTip(T("Choose color visually..."));
+                row.Controls.Add(pick);
+                AddContent(row, row.Size.Y);
+            }
+
+            // Only the view you are using is reset. The other keeps its own look.
+            private void ResetHudLayout()
+            {
+                var previous = owner.controls.Appearance;
+                bool expanded = owner.controls.Expanded;
+                owner.controls.Appearance = new HudAppearance
+                {
+                    Colors = previous.Colors,
+                    Pulse = previous.Pulse,
+                    NewDamagePulse = previous.NewDamagePulse,
+                    HealthyBarColor = previous.HealthyBarColor,
+                    MatchHealthyBarColor = previous.MatchHealthyBarColor,
+                    ContextOpacity = previous.ContextOpacity,
+                    Rendering = previous.Rendering,
+                    ShowShipLabel = previous.ShowShipLabel,
+                    ScaleBackgroundWithShip = previous.ScaleBackgroundWithShip,
+                    Compact = expanded ? previous.Compact : new HudAppearance().Compact,
+                    Expanded = expanded ? new HudAppearance().Expanded : previous.Expanded
+                };
+                RecreateControls(false);
+                Status(expanded ? "Expanded view position, size and opacity reset. Colors and the compact view unchanged."
+                    : "Compact view position, size and opacity reset. Colors and the expanded view unchanged.");
             }
 
             private static string Number(double value)
@@ -84,9 +117,9 @@ namespace Marigold
                     owner.drawSamples = 0;
                     owner.drawTotalMs = owner.drawMaxMs = 0;
                     owner.RefreshReference("Rendering mode changed.");
-                    Status("Updated. Save display to keep this setting.");
+                    Status("Updated. Save & share to keep this setting.");
                 });
-                Note("Textured Ship shows models and paint. Monochrome Ship uses your healthy block color with depth shading. HD Wireframe draws sharper lines. Outlines only skips damage shading.");
+                Note("Textured Ship shows models and paint. Outlines only skips damage shading.");
             }
 
             private void DamagePulses()
@@ -95,14 +128,14 @@ namespace Marigold
                 CheckField("Pulse missing blocks", owner.controls.Appearance.Pulse > 0, enabled =>
                 {
                     owner.controls.Appearance.Pulse = enabled ? 1 : 0;
-                    Status("Updated. Save display to keep this setting.");
+                    Status("Updated. Save & share to keep this setting.");
                 });
                 CheckField("Flash new hits and repairs", owner.controls.Appearance.NewDamagePulse, enabled =>
                 {
                     owner.controls.Appearance.NewDamagePulse = enabled;
-                    Status("Updated. Save display to keep this setting.");
+                    Status("Updated. Save & share to keep this setting.");
                 });
-                Note("Fresh orange/red faults pulse together for four seconds. Yellow stays steady. Turn both options off for a still display.");
+                Note("New faults pulse for four seconds. Turn both off for a still display.");
             }
 
             private void Shortcuts()
@@ -111,7 +144,7 @@ namespace Marigold
                 owner.LoadHotkeys();
                 var action = ChoiceField("Action", new[]
                 {
-                    "Cycle system", "Cycle block states", "Toggle expanded HUD", "Show / hide HUD", "Open this panel"
+                    "Cycle system", "Cycle block states", "Toggle expanded HUD", "Show / hide HUD", "Open this panel", "Switch cruise / combat view"
                 }, 0);
                 var binding = TextField("Shortcut", owner.hotkeys[0] ?? "", 80);
                 shortcutBox = binding;
@@ -135,15 +168,15 @@ namespace Marigold
                 Note("Shortcuts save immediately. Escape cancels key recording. The game still receives bound keys, so choose combinations that suit your controls.");
             }
 
-            private bool showCombatTriggers;
 
             private void ChangeCombat(int seconds, bool alerts, bool? useLayout = null,
-                bool? expand = null, CombatTrigger? triggers = null)
+                bool? expand = null, CombatTrigger? triggers = null, bool? hud = null)
             {
                 try
                 {
-                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts, useLayout, expand, triggers);
-                    if (useLayout.HasValue || expand.HasValue || triggers.HasValue)
+                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts, useLayout, expand, triggers, hud);
+                    if (!owner.controls.CombatHud) owner.combatActivity.ResolveView(false, false);
+                    if (useLayout.HasValue || expand.HasValue || triggers.HasValue || hud.HasValue)
                         RecreateControls(false);
                     if (!alerts)
                         foreach (string name in ShipHealth.Names)
@@ -156,146 +189,182 @@ namespace Marigold
                 }
             }
 
-            private void Preferences()
+            private void Combat()
             {
-                Heading("Ships and connections");
-                CheckField("Automatically match saved ships", owner.controls.AutoAssociate,
-                    enabled => Run("auto " + (enabled ? "on" : "off")));
-                Note("After reconnecting, Marigold looks for a unique matching baseline. Ambiguous layouts still need manual selection.");
-                if (owner.CanUseStationMode())
-                {
-                    CheckField("Show connector-docked ships", owner.controls.Station,
-                        enabled => Run("station " + (enabled ? "on" : "off")));
-                    Note("Shows connector-docked grids you own or that are shared with your faction.");
-                }
-                else
-                    Note(StationModeRequirement);
-
-                Heading("Combat HUD");
                 var settings = owner.controls;
-                CheckField("Expand schematic during combat", settings.ExpandInCombat,
-                    value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, expand: value));
-                CheckField("Use combat layout", settings.UseCombatLayout && owner.combatLayout != null,
-                    value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, useLayout: value))
-                    .Enabled = owner.combatLayout != null;
-                ActionControl("Save current HUD as combat layout", () =>
+                bool hasFocus = CombatMonitor.HasTargetQuery(owner.weaponDefinitions.WeaponApi);
+                bool hasEnemy = CombatMonitor.HasEnemyQuery(owner.weaponDefinitions.WeaponApi);
+                bool hasInbound = CombatMonitor.HasInboundQuery(owner.weaponDefinitions.WeaponApi);
+                void Trigger(string label, CombatTrigger flag, bool available, string tip)
                 {
-                    if (confirm != "combat-layout")
-                    {
-                        confirm = "combat-layout";
-                        Status(T("Click the same action again to confirm. No changes yet."));
-                        return;
-                    }
-                    confirm = null;
-                    owner.combatLayout = DisplaySettings.SaveCombatLayout(owner.settingsPath, owner.controls);
-                    RecreateControls(false);
-                    Status(T("Combat layout saved. Enable it here, then return to your normal HUD."));
-                });
-                if (owner.combatLayout == null)
-                    Note("Save a combat layout to enable switching. Leave both options off to keep your usual HUD.");
-                if (settings.ExpandInCombat || (settings.UseCombatLayout && owner.combatLayout != null)
-                    || owner.HasCombatBars())
+                    var box = CheckField(label, (settings.CombatTriggers & flag) != 0, enabled =>
+                        ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts,
+                            triggers: enabled ? settings.CombatTriggers | flag : settings.CombatTriggers & ~flag));
+                    box.Enabled = available;
+                    box.SetToolTip(T(tip));
+                }
+                Columns(() =>
                 {
+                    CheckField("Enable combat HUD", settings.CombatHud,
+                        value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, hud: value));
+                    Note("Off keeps your HUD as it is during combat. Combat-only bars still follow the triggers.");
+                    Heading("When combat starts");
+                    CheckField("Expand schematic during combat", settings.ExpandInCombat,
+                        value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, expand: value))
+                        .Enabled = settings.CombatHud;
+                    CheckField("Use combat layout", settings.UseCombatLayout && owner.combatLayout != null,
+                        value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, useLayout: value))
+                        .Enabled = settings.CombatHud && owner.combatLayout != null;
+                    ActionControl("Arrange combat HUD...", () => ArrangeHud(true));
+                    if (owner.combatLayout == null)
+                        Note("Arrange and apply a combat HUD once to create it. Leave both options off to keep your usual HUD.");
                     int[] durations = { 15, 30, 60, 120 };
                     ChoiceField("Return to normal after", new[] { "15 s", "30 s", "60 s", "120 s" },
                         Array.IndexOf(durations, settings.CombatSeconds), index =>
                         ChangeCombat(durations[index], settings.CriticalAlerts));
-                    ActionControl(showCombatTriggers ? "Hide advanced triggers" : "Advanced triggers", () =>
-                    {
-                        showCombatTriggers = !showCombatTriggers;
-                        RecreateControls(false);
-                    });
-                    bool hasFocus = CombatMonitor.HasTargetQuery(owner.weaponDefinitions.WeaponApi);
-                    if (showCombatTriggers)
-                    {
-                        void Trigger(string label, CombatTrigger flag)
-                        {
-                            CheckField(label, (settings.CombatTriggers & flag) != 0, enabled =>
-                                ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts,
-                                    triggers: enabled ? settings.CombatTriggers | flag : settings.CombatTriggers & ~flag));
-                        }
-                        if (hasFocus)
-                        {
-                            Trigger("WeaponCore target lock", CombatTrigger.Target);
-                            Note("A shared target keeps combat active until the lock is released.");
-                        }
-                        Trigger("Weapons firing", CombatTrigger.Weapons);
-                        Trigger("Automatic turret fire", CombatTrigger.Turrets);
-                        Trigger("Taking damage", CombatTrigger.Damage);
-                        Note("The timer restarts with each selected trigger. Combat-only bars use the same timer.");
-                    }
-                    if ((settings.CombatTriggers & (hasFocus ? CombatTrigger.All : ~CombatTrigger.Target)) == 0)
-                        Note("No active triggers. Choose one under Advanced triggers.");
-                }
-                CheckField("Warn when a system falls below 25%", owner.controls.CriticalAlerts, enabled =>
-                    ChangeCombat(owner.controls.CombatSeconds, enabled));
-                Heading("Language");
-                ChoiceField("Interface language", new[] { "English", "Español" },
-                    owner.controls.Language == "es" ? 1 : 0, i =>
-                    {
-                        Run("language " + (i == 1 ? "es" : "en"));
-                        RecreateControls(false);
-                    });
-                Note("Language and automatic matching save when changed. Station mode saves with this ship's profile once it has one.");
-
-                ActionControl("Keyboard shortcuts", () => Switch(11));
-
-                Heading("Performance");
-                var renderer = ChoiceField("Textured Ship renderer", new[] { "CPU", "GPU (experimental)" },
-                    owner.controls.UseGpuTexturedShip ? 1 : 0);
-                renderer.ItemSelected += () =>
+                    CheckField("Warn when a system falls below 25%", settings.CriticalAlerts, enabled =>
+                        ChangeCombat(settings.CombatSeconds, enabled));
+                    Heading("Sounds");
+                    var sounds = owner.controls.Sounds;
+                    SoundRow("Enemy detected sound", sounds.Enemy, sounds.EnemyCue,
+                        on => sounds.Enemy = on, cue => sounds.EnemyCue = cue);
+                    SoundRow("Torpedo inbound sound", sounds.Torpedo, sounds.TorpedoCue,
+                        on => sounds.Torpedo = on, cue => sounds.TorpedoCue = cue);
+                    Note("Needs WeaponCore. Off by default. Each plays once when the signal appears after a quiet spell, and follows your game volume.");
+                }, () =>
                 {
-                    bool useGpu = renderer.GetSelectedKey() == 1;
-                    if (useGpu == owner.controls.UseGpuTexturedShip)
-                        return;
+                    Heading("What counts as combat");
+                    Trigger("WeaponCore target lock", CombatTrigger.Target, hasFocus,
+                        "A shared target keeps combat active until the lock is released.");
+                    Trigger("Weapons firing", CombatTrigger.Weapons, true, "Your weapons are firing.");
+                    Trigger("Automatic turret fire", CombatTrigger.Turrets, true, "Automatic turrets are firing.");
+                    Trigger("Taking damage", CombatTrigger.Damage, true, "Your ship takes damage.");
+                    Trigger("WeaponCore enemy detected", CombatTrigger.Enemy, hasEnemy,
+                        "Hostile grids WeaponCore detects. Neutral and friendly grids do not count.");
+                    Trigger("Torpedoes inbound", CombatTrigger.Torpedoes, hasInbound,
+                        "Uses WeaponCore's own count of projectiles locked on to you, whoever fired them.");
+                    var available = CombatTrigger.Damage | CombatTrigger.Weapons | CombatTrigger.Turrets
+                        | (hasFocus ? CombatTrigger.Target : 0) | (hasEnemy ? CombatTrigger.Enemy : 0)
+                        | (hasInbound ? CombatTrigger.Torpedoes : 0);
+                    if ((settings.CombatTriggers & available) == 0)
+                        Note("No active triggers. Choose at least one above.");
+                    else if (!hasFocus || !hasEnemy || !hasInbound)
+                        Note("Greyed triggers need WeaponCore.");
+                    Heading("Point defense");
+                    var pdc = CheckField("Warn when PDCs are not ready", settings.PdcWarning, enabled =>
+                    {
+                        try
+                        {
+                            DisplaySettings.SavePdcWarning(owner.settingsPath, enabled);
+                            owner.controls.PdcWarning = enabled;
+                        }
+                        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                        {
+                            RecreateControls(false);
+                            Status(error.Message);
+                        }
+                    });
+                    pdc.SetToolTip(T("Needs WeaponCore. Flashes a warning when enemies are detected or torpedoes are inbound and a PDC is turned off. Off by default."));
+                });
+                Note("The timer restarts with each selected trigger. Combat-only bars use the same timer.");
+            }
 
-                    string message = "Textured Ship renderer saved for all ships.";
-                    try
-                    {
-                        DisplaySettings.SaveTexturedShipRenderer(owner.settingsPath, useGpu);
-                        owner.controls.UseGpuTexturedShip = useGpu;
-                    }
-                    catch (Exception error)
-                    {
-                        renderer.SelectItemByKey(owner.controls.UseGpuTexturedShip ? 1 : 0, false);
-                        message = error.Message;
-                    }
-                    Status(message);
-                };
-                Note("Switch to CPU here if the experimental GPU renderer cannot draw the ship.");
-                CheckField("Use GPU for HD Wireframe (experimental)", owner.controls.GpuWireframe, enabled =>
+            private void SoundRow(string label, bool on, int cue, Action<bool> setOn, Action<int> setCue)
+            {
+                Action save = () =>
                 {
-                    try
-                    {
-                        DisplaySettings.SaveGpuWireframe(owner.settingsPath, enabled);
-                        owner.controls.GpuWireframe = enabled;
-                    }
+                    try { DisplaySettings.SaveCombatSounds(owner.settingsPath, owner.controls.Sounds); }
                     catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
                     {
-                        RecreateControls(false);
-                        Status(error.Message);
-                    }
-                });
-                int[] rates = { 15, 24, 30 };
-                var rate = ChoiceField("GPU preview limit", new[] { "15 FPS", "24 FPS", "30 FPS" },
-                    Array.IndexOf(rates, owner.controls.GpuPreviewHz));
-                rate.ItemSelected += () =>
-                {
-                    int index = (int)rate.GetSelectedKey();
-                    if (index < 0 || index >= rates.Length) return;
-                    try
-                    {
-                        DisplaySettings.SaveGpuRate(owner.settingsPath, rates[index]);
-                        owner.controls.GpuPreviewHz = rates[index];
-                    }
-                    catch (Exception error)
-                    {
-                        rate.SelectItemByKey(Array.IndexOf(rates, owner.controls.GpuPreviewHz), false);
                         Status(error.Message);
                     }
                 };
-                Note("Limits GPU ship previews for all ships. Does not cap game FPS.");
-                DamagePulses();
+                CheckField(label, on, value =>
+                {
+                    setOn(value);
+                    save();
+                });
+                int selected = cue;
+                var choice = ChoiceField("Sound", SchematicOverlay.SoundCueNames, cue, index =>
+                {
+                    selected = index;
+                    setCue(index);
+                    save();
+                });
+                ActionControl("Play this sound", () => SchematicOverlay.PlayCue(selected));
+            }
+
+            private void Options()
+            {
+                Columns(() =>
+                {
+                    Heading("Language");
+                    ChoiceField("Interface language", new[] { "English", "Español" },
+                        owner.controls.Language == "es" ? 1 : 0, i =>
+                        {
+                            Run("language " + (i == 1 ? "es" : "en"));
+                            RecreateControls(false);
+                        });
+                    Heading("Shortcuts");
+                    ActionControl("Keyboard shortcuts", () => Switch(11));
+                }, () =>
+                {
+                    Heading("Ship rendering");
+                    var renderer = ChoiceField("Ship renderer", new[] { "CPU", "GPU (experimental)" },
+                        owner.controls.UseGpuTexturedShip ? 1 : 0, share: .66f);
+                    renderer.ItemSelected += () =>
+                    {
+                        bool useGpu = renderer.GetSelectedKey() == 1;
+                        if (useGpu == owner.controls.UseGpuTexturedShip)
+                            return;
+
+                        string message = "Textured Ship renderer saved for all ships.";
+                        try
+                        {
+                            DisplaySettings.SaveTexturedShipRenderer(owner.settingsPath, useGpu);
+                            owner.controls.UseGpuTexturedShip = useGpu;
+                        }
+                        catch (Exception error)
+                        {
+                            renderer.SelectItemByKey(owner.controls.UseGpuTexturedShip ? 1 : 0, false);
+                            message = error.Message;
+                        }
+                        Status(message);
+                    };
+                    Note("Switch to CPU here if the experimental GPU renderer cannot draw the ship.");
+                    CheckField("Use GPU for HD Wireframe (experimental)", owner.controls.GpuWireframe, enabled =>
+                    {
+                        try
+                        {
+                            DisplaySettings.SaveGpuWireframe(owner.settingsPath, enabled);
+                            owner.controls.GpuWireframe = enabled;
+                        }
+                        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                        {
+                            RecreateControls(false);
+                            Status(error.Message);
+                        }
+                    });
+                    int[] rates = { 15, 24, 30 };
+                    var rate = ChoiceField("GPU preview limit", new[] { "15 FPS", "24 FPS", "30 FPS" },
+                        Array.IndexOf(rates, owner.controls.GpuPreviewHz));
+                    rate.ItemSelected += () =>
+                    {
+                        int index = (int)rate.GetSelectedKey();
+                        if (index < 0 || index >= rates.Length) return;
+                        try
+                        {
+                            DisplaySettings.SaveGpuRate(owner.settingsPath, rates[index]);
+                            owner.controls.GpuPreviewHz = rates[index];
+                        }
+                        catch (Exception error)
+                        {
+                            rate.SelectItemByKey(Array.IndexOf(rates, owner.controls.GpuPreviewHz), false);
+                            Status(error.Message);
+                        }
+                    };
+                    Note("Limits GPU ship previews for all ships. Does not cap game FPS.");
+                });
             }
 
             private void StarterBars(bool combat)
@@ -319,7 +388,7 @@ namespace Marigold
                         bar.Visibility = BarVisibility.RecentFault;
                 }
                 owner.controls.HealthBars = bars;
-                Status(T("Starter bars applied. Save display to keep them."));
+                Status(T("Starter bars applied. Save & share to keep them."));
             }
 
             private void SavedDisplays()
@@ -466,7 +535,7 @@ namespace Marigold
                     confirm = "delete-layout";
                     RecreateControls(false);
                 });
-                Note("Loading applies the layout now. Use Save display to keep it as your default or for this ship.");
+                Note("Loading applies the layout now. Use Save & share to keep it as your default or for this ship.");
             }
 
             private void ClipboardConfig()
@@ -481,10 +550,10 @@ namespace Marigold
                 {
                     DisplaySettings.Import(new Sandbox.Graphics.MyClipboardService().GetText(), owner.controls);
                     owner.RefreshReference("Display config imported.");
-                    Status("Imported. Use Save display to keep it after restarting.");
+                    Status("Imported. Use Save & share to keep it after restarting.");
                 });
                 Note("Pasting applies immediately. Invalid configurations leave your settings unchanged.");
-                Note("Use Save display to keep the imported layout as your default, for this ship, or as a named copy.");
+                Note("Use Save & share to keep the imported layout as your default, for this ship, or as a named copy.");
             }
 
             private void Systems()
@@ -631,7 +700,7 @@ namespace Marigold
             {
                 owner.controls.Appearance.ContextOpacity = opacity;
                 owner.RefreshReference("Other systems presentation updated.");
-                Status("Updated. Save display to keep this setting.");
+                Status("Updated. Save & share to keep this setting.");
             }
         }
     }

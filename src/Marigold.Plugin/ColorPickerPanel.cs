@@ -71,7 +71,7 @@ namespace Marigold
                 ActionControl("Set RGB", ReadPickerHex);
                 Note(pickingBarColor && owner.controls.Appearance.MatchHealthyBarColor
                     ? "Choosing a bar color turns off outline matching."
-                    : "Use color applies now. Save display keeps your choice.");
+                    : "Use color applies now. Save & share keeps your choice.");
             }
 
             private void PickerLabel(MyGuiControlParent host, float x, float y, string text, float width)
@@ -101,7 +101,7 @@ namespace Marigold
                     owner.controls.Appearance.Set("colors", string.Join(",", colors));
                 }
                 Back();
-                Status("Color updated. Save display to keep it.");
+                Status("Color updated. Save & share to keep it.");
             }
 
             private void ReadPickerHex()

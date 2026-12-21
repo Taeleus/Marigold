@@ -14,27 +14,37 @@ namespace Marigold
     {
         private sealed partial class Panel
         {
-            private void ArrangeHud()
+            private void ArrangeHud(bool combat = false)
             {
                 if (hudPreview != null)
                     return;
 
                 var screen = new HudLayoutScreen(this, owner.CaptureHudLayout());
+#if LOCAL_BUILD && MARIGOLD_UI_SHOTS
+                shotHudScreen = screen;
+#endif
+                if (combat)
+                    screen.StartInCombat();
                 OpenHudChild(screen, () =>
                 {
                     if (screen.Applied)
                     {
                         RecreateControls(false);
-                        Status(screen.CustomBarsSaved
-                            ? "Custom bars saved for this ship. Use Save display to keep the schematic and system bars."
-                            : "Layout applied. Use Save display to keep it.");
+                        string combatNote = screen.CombatSaved
+                            ? (owner.controls.CombatHud && owner.controls.UseCombatLayout
+                                ? " Combat layout saved."
+                                : " Combat layout saved. Turn on Enable combat HUD and Use combat layout on the Combat page.")
+                            : "";
+                        Status(T(screen.CustomBarsSaved
+                            ? "Custom bars saved for this ship. Use Save & share to keep the schematic and system bars."
+                            : "Layout applied. Save cruise changes in Save & share.") + (combatNote.Length > 0 ? T(combatNote) : ""));
                     }
                 });
             }
 
             private sealed partial class HudLayoutScreen : MyGuiScreenBase
             {
-                private static readonly Vector2 ToolbarSize = new Vector2(.94f, .34f);
+                private static readonly Vector2 ToolbarSize = new Vector2(.94f, .27f);
                 private static readonly Vector4 InvalidValueColor = new Vector4(1, .65f, .55f, 1);
 
                 private sealed class NumericField
@@ -48,7 +58,11 @@ namespace Marigold
                 }
 
                 private readonly Panel editor;
-                private readonly HudLayoutDraft draft;
+                private HudLayoutDraft draft;
+                private HudLayoutDraft cruiseDraft, combatDraft;
+                private string combatBaseline;
+                private MyGuiControlButton layoutButton;
+                private bool editingCombat;
                 private readonly List<MyGuiControlBase> toolbar = new List<MyGuiControlBase>();
                 private readonly NumericField[] fields = new NumericField[8];
                 private MyGuiControlCombobox element;
@@ -59,10 +73,17 @@ namespace Marigold
                 private Vector2 dragOrigin, dragOffset, dragScreen, dragCursor;
                 private Vector2 resizeAnchor, resizeBodySize;
 
+                public void StartInCombat()
+                {
+                    if (!editingCombat)
+                        SwitchLayout();
+                }
+
                 public bool Applied { get; private set; }
                 public bool CustomBarsSaved { get; private set; }
+                public bool CombatSaved { get; private set; }
 
-                private float ToolbarY => controlsAtTop ? -.325f : .325f;
+                private float ToolbarY => controlsAtTop ? -.355f : .355f;
                 private int SystemCount => draft.Bars.Bars.Length;
                 private int BarCount(int key)
                 {
@@ -77,7 +98,7 @@ namespace Marigold
                     : base(new Vector2(.5f, .5f), null, Vector2.One)
                 {
                     this.editor = editor;
-                    this.draft = draft;
+                    this.draft = cruiseDraft = draft;
                     CanHideOthers = true;
                     EnabledBackgroundFade = false;
                     RecreateControls(true);
@@ -92,32 +113,34 @@ namespace Marigold
                 {
                     base.RecreateControls(constructor);
                     toolbar.Clear();
-                    AddLabel("Arrange HUD", -.445f, -.132f, .142f, .70f);
-                    undoButton = AddButton("Undo", -.26f, -.132f, .08f, () => Restore(undo, redo));
-                    redoButton = AddButton("Redo", -.17f, -.132f, .08f, () => Restore(redo, undo));
+                    // The title doubles as the layout selector: your normal HUD or your combat HUD.
+                    layoutButton = AddButton(editingCombat ? "Combat HUD" : "Cruise HUD", -.374f, -.110f, .142f, SwitchLayout);
+                    layoutButton.SetToolTip(editor.T("Choose which HUD you are arranging. Click to switch between your cruise HUD and your combat HUD."));
+                    undoButton = AddButton("Undo", -.26f, -.110f, .08f, () => Restore(undo, redo));
+                    redoButton = AddButton("Redo", -.17f, -.110f, .08f, () => Restore(redo, undo));
                     undoButton.SetToolTip(editor.T("Ctrl+Z to undo. Ctrl+Y to redo."));
                     redoButton.SetToolTip(editor.T("Ctrl+Y to redo."));
-                    AddButton("Move controls", -.024f, -.132f, .195f, MoveToolbar);
-                    AddButton("Cancel", .16f, -.132f, .15f, () => CloseScreen());
-                    var apply = AddButton("Apply layout", .341f, -.132f, .19f, Apply);
+                    AddButton("Move controls", -.024f, -.110f, .195f, MoveToolbar);
+                    AddButton("Cancel", .16f, -.110f, .15f, () => CloseScreen());
+                    var apply = AddButton("Apply layout", .341f, -.110f, .19f, Apply);
                     apply.ColorMask = new Vector4(.52f, .79f, .83f, 1);
-                    hint = AddLabel("", -.445f, -.09f, .89f);
+                    hint = AddLabel("", -.445f, -.072f, .89f);
 
-                    AddLabel("Element", -.445f, -.047f, .09f);
+                    AddLabel("Element", -.445f, -.040f, .09f);
                     element = new MyGuiControlCombobox(
-                        position: new Vector2(-.215f, -.047f), size: new Vector2(.265f, .044f),
+                        position: new Vector2(-.215f, -.040f), size: new Vector2(.265f, .036f),
                         openAreaItemsCount: 7, isAutoEllipsisEnabled: true
                     );
                     element.AddItem(0, editor.T("Ship schematic"), sort: false);
                     for (int i = 0; i < SystemCount; i++)
                         element.AddItem(i + 1, editor.T(ShipHealth.Names[i]), sort: false);
                     for (int i = 0; i < draft.CustomBars.Count; i++)
-                        element.AddItem(1 + SystemCount + i, draft.CustomBars[i].Name, sort: false);
+                        element.AddItem(1 + SystemCount + i, Panel.Shorten(draft.CustomBars[i].Name, 22), sort: false);
                     element.ItemSelected += () => { linked.Clear(); Select((int)element.GetSelectedKey()); };
                     Add(element);
 
                     showElement = AddCheckbox(-.06f, "Show element");
-                    AddLabel("Show element", -.036f, -.047f, .116f);
+                    AddLabel("Show element", -.036f, -.040f, .116f);
                     showElement.IsCheckedChanged += checkbox =>
                     {
                         if (syncing)
@@ -129,7 +152,7 @@ namespace Marigold
                             Bar(selected).Enabled = checkbox.IsChecked;
                     };
                     showLabel = AddCheckbox(.097f, "Show label");
-                    AddLabel("Show label", .121f, -.047f, .118f);
+                    AddLabel("Show label", .121f, -.040f, .118f);
                     showLabel.IsCheckedChanged += checkbox =>
                     {
                         if (syncing)
@@ -145,7 +168,7 @@ namespace Marigold
                         }
                     };
                     simpleLabel = AddCheckbox(.255f, "Show only the bar title.");
-                    simpleLabelText = AddLabel("Simple label", .279f, -.047f, .176f);
+                    simpleLabelText = AddLabel("Simple label", .279f, -.040f, .176f);
                     simpleLabel.IsCheckedChanged += checkbox =>
                     {
                         if (!syncing && selected != 0)
@@ -155,7 +178,7 @@ namespace Marigold
                         }
                     };
                     scaleBackground = AddCheckbox(.255f, "Scale background with ship");
-                    scaleBackgroundText = AddLabel("Scale background with ship", .279f, -.047f, .176f, .57f);
+                    scaleBackgroundText = AddLabel("Scale background with ship", .279f, -.040f, .176f, .57f);
                     scaleBackground.IsCheckedChanged += checkbox =>
                     {
                         if (!syncing && selected == 0)
@@ -165,8 +188,8 @@ namespace Marigold
                         }
                     };
 
-                    horizontal = AddCheckbox(.015f, "Horizontal stack", .118f);
-                    horizontalText = AddLabel("Horizontal stack", .039f, .118f, .176f);
+                    horizontal = AddCheckbox(.015f, "Horizontal stack", .110f);
+                    horizontalText = AddLabel("Horizontal stack", .039f, .110f, .176f);
                     horizontal.IsCheckedChanged += checkbox =>
                     {
                         if (!syncing && selected > SystemCount)
@@ -179,10 +202,10 @@ namespace Marigold
 
                     for (int i = 0; i < fields.Length; i++)
                     {
-                        float x = -.445f + .224f * (i % 4), y = .034f + .084f * (i / 4);
+                        float x = -.445f + .224f * (i % 4), y = .034f + .076f * (i / 4);
                         var field = new NumericField
                         {
-                            Label = AddLabel("", x, y - .028f, .212f),
+                            Label = AddLabel("", x, y - .034f, .212f),
                             Slider = new MyGuiControlSlider(new Vector2(x + .052f, y), width: .104f),
                             Input = new MyGuiControlTextbox(new Vector2(x + .153f, y), maxLength: 10, textScale: .65f)
                             {
@@ -232,7 +255,7 @@ namespace Marigold
                     return button;
                 }
 
-                private MyGuiControlCheckbox AddCheckbox(float x, string tooltip, float y = -.047f)
+                private MyGuiControlCheckbox AddCheckbox(float x, string tooltip, float y = -.040f)
                 {
                     var checkbox = new MyGuiControlCheckbox(new Vector2(x, y));
                     checkbox.SetToolTip(editor.T(tooltip));
@@ -249,6 +272,37 @@ namespace Marigold
                         control.Position += delta;
                 }
 
+                private void SwitchLayout()
+                {
+                    foreach (var field in fields)
+                        if (field.Input.Visible && !ValidateValue(field))
+                            return;
+                    if (!editingCombat && combatDraft == null)
+                    {
+                        combatDraft = editor.owner.CaptureCombatHudLayout(cruiseDraft);
+                        // With no combat layout yet, Apply saves the one you arrange even if it matches the live HUD.
+                        combatBaseline = editor.owner.combatLayout == null ? "" : HudSignature(combatDraft);
+                    }
+                    else if (!editingCombat)
+                    {
+                        foreach (var bar in combatDraft.CustomBars)
+                            if (bar.FollowsCruise)
+                                bar.InheritLayout(cruiseDraft.CustomBars.Find(other => other.Id == bar.Id).Layout);
+                    }
+                    editingCombat = !editingCombat;
+                    draft = editingCombat ? combatDraft : cruiseDraft;
+                    // Each layout has its own edits. History from the other layout no longer applies.
+                    undo.Clear();
+                    redo.Clear();
+                    linked.Clear();
+                    locked.Clear();
+                    layoutButton.Text = editor.T(editingCombat ? "Combat HUD" : "Cruise HUD");
+                    Select(selected < ElementCount ? selected : 0);
+                    hint.Text = editor.T(editingCombat
+                        ? "Arranging your combat HUD. Custom bars you change here look different only in combat."
+                        : "Arranging your cruise HUD.");
+                }
+
                 private void Apply()
                 {
                     foreach (var field in fields)
@@ -256,7 +310,13 @@ namespace Marigold
                             return;
                     try
                     {
-                        CustomBarsSaved = editor.owner.ApplyHudLayout(draft);
+                        CustomBarsSaved = editor.owner.ApplyHudLayout(cruiseDraft);
+                        // Visiting the combat layout without changing it never creates or rewrites one.
+                        if (combatDraft != null && HudSignature(combatDraft) != combatBaseline)
+                        {
+                            editor.owner.ApplyCombatHudLayout(combatDraft, cruiseDraft);
+                            CombatSaved = true;
+                        }
                         Applied = true;
                         CloseScreen();
                     }
@@ -276,14 +336,8 @@ namespace Marigold
 
                 private double ShipX
                 {
-                    get { return draft.Expanded ? draft.Appearance.ExpandedX : draft.Appearance.X; }
-                    set
-                    {
-                        if (draft.Expanded)
-                            draft.Appearance.ExpandedX = value;
-                        else
-                            draft.Appearance.X = value;
-                    }
+                    get { return draft.Appearance.View(draft.Expanded).X; }
+                    set { draft.Appearance.View(draft.Expanded).X = value; }
                 }
 
                 private void Select(int key)
@@ -305,19 +359,21 @@ namespace Marigold
                         ResetHint();
 
                         var appearance = draft.Appearance;
+                        // Compact and expanded each keep their own placement, size and opacity.
+                        var look = appearance.View(draft.Expanded);
                         if (bar == null)
                         {
                             SetField(0, "Horizontal position", () => ShipX, value => ShipX = value);
-                            SetField(1, "Vertical position", () => appearance.Y, value => appearance.Y = value);
-                            SetField(2, "Ship scale", () => appearance.Size, ResizeShip, .12, .7);
+                            SetField(1, "Vertical position", () => look.Y, value => look.Y = value);
+                            SetField(2, "Ship scale", () => look.Size, ResizeShip, .12, draft.Expanded ? HudAppearance.MaxExpandedSize : .7);
                             SetField(3, "Outline opacity", () => appearance.Outline, value => appearance.Outline = value);
-                            SetField(4, "Background width", () => appearance.BackgroundWidth, value => appearance.BackgroundWidth = value,
+                            SetField(4, "Background width", () => look.BackgroundWidth, value => look.BackgroundWidth = value,
                                 HudAppearance.MinBackgroundSize, HudAppearance.MaxBackgroundSize);
-                            SetField(5, "Background height", () => appearance.BackgroundHeight, value => appearance.BackgroundHeight = value,
+                            SetField(5, "Background height", () => look.BackgroundHeight, value => look.BackgroundHeight = value,
                                 HudAppearance.MinBackgroundSize, HudAppearance.MaxBackgroundSize);
-                            SetField(6, "Background opacity", () => appearance.Background, value => appearance.Background = value);
+                            SetField(6, "Background opacity", () => look.Background, value => look.Background = value);
                             if (Textured)
-                                SetField(7, "Textured ship opacity", () => appearance.ShipOpacity, value => appearance.ShipOpacity = value);
+                                SetField(7, "Textured ship opacity", () => look.ShipOpacity, value => look.ShipOpacity = value);
                         }
                         else
                         {
@@ -381,18 +437,20 @@ namespace Marigold
                             return;
                         }
                     }
-                    hint.Text = editor.T(selected == 0
-                        ? "Drag to move. Apply updates the HUD. Save display keeps it."
+                    hint.Text = editor.T(editingCombat
+                        ? "Apply layout saves your combat HUD. Untouched custom bars follow cruise."
+                        : selected == 0
+                        ? "Drag to move. Apply updates the HUD. Save & share keeps it."
                         : selected > SystemCount
                         ? "Drag the corner to resize. Apply layout saves custom bars for this ship."
-                        : "Drag the corner to resize. Apply, then Save display.");
+                        : "Drag the corner to resize. Apply, then Save & share.");
                     hint.ColorMask = Vector4.One;
                 }
 
                 private void ResizeShip(double size)
                 {
                     var appearance = draft.Appearance;
-                    appearance.ResizeShip(size);
+                    appearance.View(draft.Expanded).ResizeShip(size, appearance.ScaleBackgroundWithShip);
                     if (appearance.ScaleBackgroundWithShip)
                         Synchronize(() =>
                         {

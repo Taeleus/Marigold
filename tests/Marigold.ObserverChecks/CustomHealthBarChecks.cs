@@ -69,6 +69,48 @@ internal static partial class CustomHealthBarChecks
         };
     }
 
+    private static void VerifySegmentPercent()
+    {
+        // Existing layouts keep their exact stored form until the option is used.
+        string plain = new HealthBarLayout { Mode = BarMode.Segmented, AlertPercent = 25 }.Encode();
+        Check(plain.Split(',').Length == 14 && !plain.EndsWith(",True"), "Default layouts encode as before");
+        var on = HealthBarLayout.Parse(new HealthBarLayout { Mode = BarMode.Segmented, SegmentPercent = true }.Encode());
+        Check(on.SegmentPercent && on.AlertPercent == 0 && on.Visibility == BarVisibility.Always,
+            "Segment percentages round-trip with no alert or visibility rule");
+        var both = HealthBarLayout.Parse(new HealthBarLayout
+        {
+            Mode = BarMode.Segmented, SegmentPercent = true, AlertPercent = 50, Visibility = BarVisibility.Below75
+        }.Encode());
+        Check(both.SegmentPercent && both.AlertPercent == 50 && both.Visibility == BarVisibility.Below75,
+            "Segment percentages keep alert and visibility rules");
+        Check(!HealthBarLayout.Parse(plain).SegmentPercent, "Older layouts load with segment percentages off");
+        Reject(() => HealthBarLayout.Parse(plain + ",maybe"), "Unknown segment setting is rejected");
+
+        var blocks = new BlockSample[10];
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            blocks[i] = Block(i);
+            blocks[i].Definition = "MyObjectBuilder_Reactor/Large";
+            blocks[i].MaxIntegrity = blocks[i].BuildIntegrity = blocks[i].Integrity = 100;
+        }
+        var group = CustomHealthBars.Create("Drives", "Drives", blocks);
+        var current = new Dictionary<Point3, BlockSample>();
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            var copy = blocks[i];
+            if (i == 3) copy.Integrity = 5;
+            current[copy.Position] = copy;
+        }
+        var seen = CustomHealthBars.Observe(group, current);
+        var weakest = CustomHealthBars.Weakest(group, seen);
+        Check(seen.Integrity.Percent == "91%" && weakest.Percent == "5%",
+            "One failing drive among nine healthy ones is visible on its own, not averaged away");
+        Check(weakest.Sum < weakest.Maximum * .25, "A weakest-member total falls under the warning threshold");
+        Check(CustomHealthBars.Weakest(group, null).Maximum == 0, "No observation yields an empty weakest total");
+        Check(HudLayoutGeometry.SegmentNumbersFit(400, 10) && !HudLayoutGeometry.SegmentNumbersFit(200, 10),
+            "Segment numbers are drawn only when each segment is wide enough");
+    }
+
     private static void VerifyIntegrity(string directory)
     {
         Check(IntegrityTotals.Format(0) == "0%" && IntegrityTotals.Format(1) == "100%",
@@ -355,6 +397,7 @@ internal static partial class CustomHealthBarChecks
         try
         {
             VerifyIntegrity(directory);
+            VerifySegmentPercent();
             VerifyStabilization(Path.Combine(directory, "stabilization"));
             var profile = Profile(baseline);
             profile.CustomBars.Add(bar);

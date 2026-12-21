@@ -12,6 +12,17 @@ namespace Marigold
         public string GroupName = "";
         // Only a new, unsaved duplicate borrows another bar's observations.
         public string PreviewSourceId;
+
+        // Only set on a combat draft that inherited this bar from cruise. The snapshot
+        // distinguishes an actual combat edit from a later move in the cruise editor.
+        private string inheritedLayout;
+        public bool FollowsCruise => inheritedLayout != null && Layout.Encode() == inheritedLayout;
+
+        public void InheritLayout(HealthBarLayout normal)
+        {
+            inheritedLayout = normal.Encode();
+            Layout = HealthBarLayout.Parse(inheritedLayout);
+        }
         // Transient, indexed by display slot. Never persisted or copied into a draft.
         public double[] FaultUntil = null;
         public HealthBarLayout Layout = new HealthBarLayout
@@ -242,6 +253,26 @@ namespace Marigold
             public readonly int[] Counts = new int[5];
             public readonly IntegrityTotals Integrity = new IntegrityTotals();
             public Dictionary<Point3, MemberHealth> Details;
+        }
+
+        // The lowest readable member, as a one-member total. Segmented bars that show every segment's
+        // percentage use it for their visibility rules, so one failing drive is never hidden by healthy ones.
+        // Warnings do not use it: each segment warns on its own.
+        public static IntegrityTotals Weakest(CustomHealthBar bar, Observation health)
+        {
+            var totals = new IntegrityTotals();
+            if (bar == null || health?.Details == null) return totals;
+            MemberHealth worst = default;
+            bool found = false;
+            foreach (var member in bar.Members)
+                if (health.Details.TryGetValue(member.Position, out var item) && item.State != 4
+                    && (!found || item.Fraction < worst.Fraction))
+                {
+                    worst = item;
+                    found = true;
+                }
+            if (found) totals.Add(worst);
+            return totals;
         }
 
         public static Observation Observe(CustomHealthBar aligned, IDictionary<Point3, BlockSample> current,

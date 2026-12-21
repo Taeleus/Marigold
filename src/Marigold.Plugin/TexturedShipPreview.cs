@@ -79,7 +79,8 @@ namespace Marigold
             if (useGpu && gpuRendererFaulted)
                 return false;
 
-            if (!useGpu && appearance.ShipOpacity <= 0)
+            double shipOpacity = appearance.View(expanded).ShipOpacity;
+            if (!useGpu && shipOpacity <= 0)
             {
                 ReleaseTexturedShip();
                 texturedStatus = "Textured ship model opacity is zero.";
@@ -88,7 +89,7 @@ namespace Marigold
 
             try
             {
-                return DrawTexturedShip(ref view, left, top, side, appearance.ShipOpacity, expanded, useGpu);
+                return DrawTexturedShip(ref view, left, top, side, shipOpacity, expanded, useGpu);
             }
             catch (Exception e)
             {

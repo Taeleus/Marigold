@@ -56,8 +56,8 @@ Yellow is faint damage, orange is non-functional, pulsing red is absent from the
 
 Turn off **Display → Show ship schematic** to keep only the bars. Under **Display → Rendering mode**, choose HD Wireframe, SD Wireframe, Outlines only, Textured Ship or Monochrome Ship.
 
-- **HD Wireframe** is the default. To try GPU rendering, enable **Settings → Performance → Use GPU for HD Wireframe (experimental)**. CPU wireframe remains available while waiting for GPU output.
-- **Textured Ship** shows available models, paint and textures. **Monochrome Ship** shades the models in the healthy block color. Both use **Settings → Performance → Textured Ship renderer**. GPU is the default for these views. Choose CPU to change both for all ships.
+- **HD Wireframe** is the default. To try GPU rendering, enable **Options → Performance → Use GPU for HD Wireframe (experimental)**. CPU wireframe remains available while waiting for GPU output.
+- **Textured Ship** shows available models, paint and textures. **Monochrome Ship** shades the models in the healthy block color. Both use **Options → Ship renderer**. GPU is the default for these views. Choose CPU to change both for all ships.
 - **GPU preview limit** sets the preview target to 15, 24 or 30 FPS. Use `/mg stats` to check the active renderer.
 
 Display preferences live in `display.txt` under the [Marigold data folder](#data-location). Saving retains the previous file as `.bak`. Marigold logs unreadable preferences and uses defaults at startup. View angle, spin, and marker page reset each launch.
@@ -78,38 +78,35 @@ Station changes save to the selected ship profile, or remain session-local until
 
 ## Graphical interface
 
-Use `/mg ui` for **Overview**, **Ships**, **Display**, **Health bars**, **Settings**, and **Save & share**. Switch to **Advanced** on a section for more controls. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
+Open `/mg ui` for **Ship**, **Display**, **Bars**, **Combat**, **Ships** and **Options**. The sidebar also has **Arrange HUD** and **Save & share**. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
 
-To browse blueprints, open **Ships → Import blueprint → Find blueprint**. Select any combination of Local, Workshop, and Cloud, enter part of a name, and select a search result to load it. Prepare the target grid, choose the corresponding cockpit, and preview before choosing **Use baseline**. Workshop searches check up to 10,000 folders and local searches check up to 2,000. Each checks up to 500 blueprint files and 16 folder levels. **Partial results** stays visible if the scan was cut short. To locate a specific file, enter its full path under **Import blueprint** instead.
+To browse blueprints, open **Ship → Import blueprint → Find blueprint**. Select any combination of Local, Workshop, and Cloud, enter part of a name, and select a search result to load it. Prepare the target grid, choose the corresponding cockpit, and preview before choosing **Use baseline**. Workshop searches check up to 10,000 folders and local searches check up to 2,000. Each checks up to 500 blueprint files and 16 folder levels. **Partial results** stays visible if the scan was cut short. To locate a specific file, enter its full path under **Import blueprint** instead.
 
 Capture/clear/delete/recover and blueprint acceptance require a second identical panel click. Chat commands execute directly. Ship changes close the panel.
 
-**Settings → Keyboard shortcuts** lets you assign shortcuts for cycling systems or block states, toggling the expanded layout, showing or hiding the HUD, and opening the panel. Record a combination or type a binding such as `Ctrl+Shift+F6`. Escape cancels recording. **Remove shortcut** or a blank binding clears it. Bindings start empty and save immediately in `hotkeys.txt`. The game still receives these keys, so choose unused combinations. Marigold ignores shortcuts while chat or an interactive menu is open.
+**Options → Keyboard shortcuts** lets you assign shortcuts for cycling systems or block states, toggling the expanded layout, showing or hiding the HUD, opening the panel, and switching between your cruise and combat views by hand. The manual switch needs **Enable combat HUD**; automatic combat detection takes over again when it next changes. Record a combination or type a binding such as `Ctrl+Shift+F6`. Escape cancels recording. **Remove shortcut** or a blank binding clears it. Bindings start empty and save immediately in `hotkeys.txt`. The game still receives these keys, so choose unused combinations. Marigold ignores shortcuts while chat or an interactive menu is open.
 
 `/mg language en|es` changes UI label language. Controls, headings and menu descriptions are translated; dynamic diagnostic messages may remain English.
 
-## Inspect blocks
-
-With a baseline loaded, open **Overview → Inspect blocks**. Click a block to see its condition, integrity, system and terminal groups. **Track block** immediately saves a custom bar for it. **Isolate** focuses on its system. **All systems** restores the other systems.
-
-Choose **Axis** to change the viewing direction and **Rotate** for a quarter turn. Right-drag to pan. Enable **Slice** to move through layers with the mouse wheel. Hold Shift to move ten at a time. **Hull context** shows the surrounding silhouette. Above 6,000 visible blocks, zoom or slice for individual footprints. Reopen inspection for a fresh snapshot.
-
 ## Combat layouts and alerts
 
-On **0.29.7**, open **Settings → Combat HUD**. Leave both boxes unchecked for a fixed HUD. **Expand schematic during combat** works on its own. To switch layouts without changing your compact or expanded view, enable only **Use combat layout**.
+On **0.29.9**, open the **Combat** page. **Enable combat HUD** is the master switch; leave it off for a fixed HUD. **Expand schematic during combat** works on its own. To switch layouts without changing your compact or expanded view, enable only **Use combat layout**.
 
-1. Save your normal layout, then arrange and apply the HUD you want in combat.
-2. Confirm **Save current HUD as combat layout** and enable **Use combat layout**.
-3. Reload your normal layout from **Save & share**. Combat temporarily changes ship placement and system bars. Custom bars, filters and rendering mode stay with the active ship. Opening the panel shows the normal layout.
+1. Save your normal layout, then choose **Arrange combat HUD** on the Combat page. Arrange HUD opens on the Combat HUD view, which you can switch with the button at the top left.
+2. Arrange the HUD you want in combat and apply it, then enable **Use combat layout**. Custom bars you change in this view look different only in combat.
+3. Return to flight. Your cruise layout stays in place until combat starts. Combat temporarily changes ship placement and system bars. Custom bars, filters and rendering mode stay with the active ship. Opening the panel shows the normal layout.
 
-With either option or an **In combat** bar enabled, choose **Return to normal after** (15, 30, 60 or 120 seconds). The timer restarts with each trigger. Under **Advanced triggers**, choose any combination.
+**Use combat layout** starts on, but it only applies once **Enable combat HUD** is on. With the master switch on, the combat bars follow the combat layout's own settings, so use **Edit combat bars...** on the Bars page to change them. With either option or an **In combat** bar enabled, choose **Return to normal after** (15, 30, 60 or 120 seconds). The timer restarts with each trigger. Choose any combination of triggers on the same page.
 
 - **WeaponCore target lock** appears when supported. A crewmate’s shared lock also counts. The countdown starts when the lock ends.
 - **Weapons firing** watches fixed guns and directly controlled turrets on the grid you are piloting. Scripted fixed guns can also count.
 - **Automatic turret fire** is off by default. Enable it to include turrets the game reports as unattended.
-- **Taking damage** reacts to a new hit. Earlier automatic expansion or layout setups keep this as their only trigger until you change it.
+- **Sounds** (Combat page, off by default, needs WeaponCore) can play one of the game's own cues when an enemy is detected or a torpedo is inbound after a quiet spell. They follow your game volume.
+- **Taking damage** reacts to a new hit. Upgrading from 0.29.7 preserves your triggers and enables the master switch only if automatic expansion or layout switching was enabled.
 
-In **0.29.6**, new hits trigger **Use combat layout on damage**, which takes priority over **Expand on damage**.
+**WeaponCore enemy detected** looks for hostile grids. **Torpedoes inbound** uses WeaponCore’s count of locked projectiles, which can include other ammunition. The optional PDC warning checks for switched-off weapons that list projectiles first, regardless of the Projectiles toggle. Sounds and PDC warnings are independent of layout switching. `/mg hide` pauses both.
+
+In **Options → Keyboard shortcuts**, bind **Switch cruise / combat view** to switch manually until the next automatic transition or grid change. The master switch must be on.
 
 Enable **Warn when a system falls below 25%** for system alerts. For a custom bar, open **Edit bar → Warn below total integrity** and select Off, 25%, 50% or 75%. This checks the whole group even when each member has its own bar. Alerts share a five-second cooldown.
 
@@ -117,7 +114,7 @@ Enable **Warn when a system falls below 25%** for system alerts. For a custom ba
 
 `/mg profile force NUMBER` searches surviving blocks for an alignment when the original cockpit is gone. Wait for a preview, then use `/mg recovery next`, `/mg recovery accept`, or `/mg recovery cancel`. In **Recovery tools → Preview recovery**, drag the model or scroll to inspect it. The X/Y/Z buttons move the baseline by one cell or rotate it by 90 degrees around the baseline origin. If the search finds no alignment, the preview gives you an unverified starting point. Acceptance requires three exact matches and saves the alignment without recapturing. Closing an unaccepted preview discards its changes. Automatic matching can reuse the latest accepted alignment for that baseline when the remnant is still recognizable.
 
-`/mg isolate thrusters,power,tanks` combines categories; legacy `gas` settings/commands migrate to `tanks`, and `mechanical` migrates to `other`. `none` hides all. In **Overview → Systems and filters**, choose **Advanced** to style a system or all systems. **Normal** follows the selected rendering mode. **Wireframe** draws lines in place of a system’s model while keeping damage fills visible. Other choices are **Hidden**, **Faint outline** and **Highlighted**. Damage markers retain their state colors.
+`/mg isolate thrusters,power,tanks` combines categories; legacy `gas` settings/commands migrate to `tanks`, and `mechanical` migrates to `other`. `none` hides all. In **Ship → Systems and filters**, choose **Advanced** to style a system or all systems. **Normal** follows the selected rendering mode. **Wireframe** draws lines in place of a system’s model while keeping damage fills visible. Other choices are **Hidden**, **Faint outline** and **Highlighted**. Damage markers retain their state colors.
 
 Use **Other systems opacity** to dim systems outside the selection or set it to zero to hide them.
 
@@ -131,15 +128,15 @@ Named layouts accept up to 40 letters, digits, spaces, periods, hyphens or under
 
 ### Colors and damage effects
 
-Under **Settings → Damage pulses**, **Pulse missing blocks** controls the recurring pulse. **Flash new hits and repairs** briefly marks hits in their state color and repairs in green.
+Under **Display → Damage pulses**, **Pulse missing blocks** controls the recurring pulse. **Flash new hits and repairs** briefly marks hits in their state color and repairs in green.
 
-Under **Display → State colors**, **Choose color visually...** opens a hue strip and a saturation and brightness square. Compare the draft and original swatches or use **Set RGB** to enter a six-digit hex value. **Use color** applies the selection. Back or Cancel discards it. Save your display to keep the color. The same picker under **Health bars → Bar colors** lets you choose an independent bar color.
+Under **Display → State colors**, **Choose color visually...** opens a hue strip and a saturation and brightness square. Compare the draft and original swatches or use **Set RGB** to enter a six-digit hex value. **Use color** applies the selection. Back or Cancel discards it. Save your display to keep the color. The same picker under **Bars → More options → Bar colors** lets you choose an independent bar color.
 
 ### Saved ships and baseline versions
 
 **Ships → Saved versions** holds independent named copies and shows their source and date. Capture, import, or loading a baseline archives the previous reference when needed. Restoring a version with a different anchor opens a recovery preview before changing the active baseline. Each ship can have up to 64 saved versions.
 
-**Ships → Saved ships** holds up to 64 profiles. Search by name or sort by last use. Select one ship to load or rename it. To remove several, select them across pages, choose **Delete selected**, review the names and choose **Confirm delete**. Searching clears the selection. Deleting a profile detaches it from live ships.
+**Ships → All saved ships** holds up to 64 profiles. Search by name or sort by last use. Select one ship to load or rename it. To remove several, select them across pages, choose **Delete selected**, review the names and choose **Confirm delete**. Searching clears the selection. Deleting a profile detaches it from live ships.
 
 The main profile database and each ship’s version database each hold up to 250,000 saved blocks and 64 MiB.
 
@@ -151,11 +148,11 @@ The main profile database and each ship’s version database each hold up to 250
 
 Choose **Combined integrity** for a system or group to show the percentage of maximum integrity remaining. Missing and replaced blocks count as zero. A partial reading that would round to zero or full shows `<1%` or `>99%`. Unknown readings show `?`. State colors still distinguish a functional damaged block from a non-functional one.
 
-**Health bars → Bar colors** changes the healthy segment color or links it to the healthy schematic outline. Other segments use the state colors. Select **Power** to give reactors, batteries, or solar panels their own sections. Unchecked sources stay in **Other**, so every expected power block still counts. Save the display to keep these settings.
+**Bars → More options → Bar colors** changes the healthy segment color or links it to the healthy schematic outline. Other segments use the state colors. Select **Power** to give reactors, batteries, or solar panels their own sections. Unchecked sources stay in **Other**, so every expected power block still counts. Save the display to keep these settings.
 
 ### Custom bars
 
-In **Health bars → Custom bars**, create up to 16 bars per ship. Search by block or terminal group name. Only blocks currently on the main grid that match the baseline can become members.
+In **Bars → Add custom bar**, create up to 16 bars per ship. Search by block or terminal group name. Only blocks currently on the main grid that match the baseline can become members.
 
 Damage and repairs update automatically. Destroyed and replaced members stay red until restored, even if the terminal group disappears. Use **Update tracked blocks** only to change membership. Confirming replaces the tracked list with the group’s current matching blocks. Members absent from that list stop counting.
 
@@ -179,7 +176,7 @@ Coarse wireframe detail may merge small gaps. Outer extents still follow the act
 
 ## Data location
 
-Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.29.6](../README.md#install-a-local-package).
+Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before testing 0.29.9](../README.md#install-a-local-package).
 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
 

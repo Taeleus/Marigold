@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -166,45 +167,51 @@ namespace Marigold
 
         private static string CombatPath(string path) => Path.Combine(Path.GetDirectoryName(path), "combat.txt");
 
-        public static void LoadCombat(string path, SchematicControls controls, SchematicControls savedLayout = null)
+        public static void LoadCombat(string path, SchematicControls controls, Action<string> log = null)
         {
             string file = CombatPath(path);
-            if (!File.Exists(file) || new FileInfo(file).Length > 64) return;
-            var parts = File.ReadAllText(file).Trim().Split(',');
-            bool layout = false;
-            if ((parts.Length != 2 && parts.Length != 3 && parts.Length != 5)
-                || !int.TryParse(parts[0], out int seconds) || !bool.TryParse(parts[1], out bool alerts)
-                || (parts.Length >= 3 && !bool.TryParse(parts[2], out layout))) return;
-
-            // Older files used zero for no expansion and the saved layout took priority.
-            bool expand = layout ? savedLayout?.Expanded == true : seconds > 0;
-            var triggers = (layout || expand) ? CombatTrigger.Damage : CombatTrigger.Default;
-            if (parts.Length == 5)
+            if (!File.Exists(file)) return;
+            if (new FileInfo(file).Length > 64)
             {
-                if (!bool.TryParse(parts[3], out expand) || !int.TryParse(parts[4], out int mask)
-                    || (mask & ~(int)CombatTrigger.All) != 0) return;
-                triggers = (CombatTrigger)mask;
+                log?.Invoke("Combat settings: ignored a combat.txt that is too large.");
+                return;
             }
-            else if (seconds == 0) seconds = 30;
-            if (!ValidDuration(seconds)) return;
+            var parts = File.ReadAllText(file).Trim().Split(',');
+            // 0.29.7 stored the two actions independently, before there was a master switch.
+            bool previous = parts.Length == 5;
+            bool hud = false;
+            var allowed = previous ? CombatTrigger.Default | CombatTrigger.Turrets : CombatTrigger.All;
+            if ((!previous && parts.Length != 6) || !int.TryParse(parts[0], out int seconds) || !bool.TryParse(parts[1], out bool alerts)
+                || !bool.TryParse(parts[2], out bool layout) || !bool.TryParse(parts[3], out bool expand)
+                || !int.TryParse(parts[4], out int mask) || (mask & ~(int)allowed) != 0
+                || (!previous && !bool.TryParse(parts[5], out hud)) || !ValidDuration(seconds))
+            {
+                log?.Invoke("Combat settings: ignored a combat.txt in an old or invalid format.");
+                return;
+            }
+            if (previous) hud = layout || expand;
+            controls.CombatHud = hud;
             controls.ExpandInCombat = expand;
             controls.UseCombatLayout = layout;
             controls.CombatSeconds = seconds;
-            controls.CombatTriggers = triggers;
+            controls.CombatTriggers = (CombatTrigger)mask;
             controls.CriticalAlerts = alerts;
         }
 
         private static bool ValidDuration(int seconds) => seconds == 15 || seconds == 30 || seconds == 60 || seconds == 120;
 
         public static void SaveCombat(string path, SchematicControls controls, int seconds, bool alerts,
-            bool? useLayout = null, bool? expand = null, CombatTrigger? triggers = null)
+            bool? useLayout = null, bool? expand = null, CombatTrigger? triggers = null, bool? hud = null)
         {
             if (!ValidDuration(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
             bool enabled = useLayout ?? controls.UseCombatLayout;
             bool enlarge = expand ?? controls.ExpandInCombat;
             var mask = triggers ?? controls.CombatTriggers;
             if ((mask & ~CombatTrigger.All) != 0) throw new ArgumentOutOfRangeException(nameof(triggers));
-            SaveText(CombatPath(path), seconds + "," + alerts + "," + enabled + "," + enlarge + "," + (int)mask);
+            // Turning an option on switches the HUD on. Other changes never do.
+            bool master = hud ?? (controls.CombatHud || useLayout == true || expand == true);
+            SaveText(CombatPath(path), seconds + "," + alerts + "," + enabled + "," + enlarge + "," + (int)mask + "," + master);
+            controls.CombatHud = master;
             controls.UseCombatLayout = enabled;
             controls.ExpandInCombat = enlarge;
             controls.CombatTriggers = mask;
@@ -221,6 +228,47 @@ namespace Marigold
             var copy = new SchematicControls();
             Load(file, copy);
             return copy;
+        }
+
+        // Arrange HUD edits the combat layout directly. Start from the current combat layout, or the live HUD
+        // when none exists, and keep the arranged schematic, system bars and visibility.
+        public static SchematicControls SaveCombatArrangement(string path, SchematicControls source,
+            HudAppearance appearance, HealthBarSettings bars, bool schematicVisible)
+        {
+            var copy = new SchematicControls();
+            Import(Export(source), copy);
+            copy.Appearance = HudAppearance.Parse(appearance.Encode());
+            copy.HealthBars = HealthBarSettings.Parse(bars.Encode());
+            copy.SchematicVisible = schematicVisible;
+            return SaveCombatLayout(path, copy);
+        }
+
+        private static string CombatBarsPath(string path) => Path.Combine(Path.GetDirectoryName(path), "combat-bars.txt");
+
+        // Custom bars that look different in the combat layout, by bar id. A bar not listed here uses its normal layout.
+        public static Dictionary<string, HealthBarLayout> LoadCombatBars(string path)
+        {
+            var bars = new Dictionary<string, HealthBarLayout>();
+            string file = CombatBarsPath(path);
+            if (!File.Exists(file)) return bars;
+            if (new FileInfo(file).Length > 1024 * 1024)
+                throw new InvalidDataException("Combat bar layouts are too large.");
+            foreach (string line in File.ReadAllLines(file))
+            {
+                if (line.Length == 0) continue;
+                int split = line.IndexOf('\t');
+                if (split <= 0 || split > 64) throw new InvalidDataException("Invalid combat bar layout.");
+                bars[line.Substring(0, split)] = HealthBarLayout.Parse(line.Substring(split + 1));
+            }
+            return bars;
+        }
+
+        public static void SaveCombatBars(string path, Dictionary<string, HealthBarLayout> bars)
+        {
+            var lines = new List<string>();
+            foreach (var pair in bars)
+                lines.Add(pair.Key + "\t" + pair.Value.Encode());
+            SaveText(CombatBarsPath(path), string.Join("\n", lines));
         }
 
         public static SchematicControls SaveCombatLayout(string path, SchematicControls current)
@@ -243,6 +291,33 @@ namespace Marigold
         public static void SaveGpuWireframe(string path, bool enabled)
         {
             SaveText(WireframePath(path), enabled ? "on" : "off");
+        }
+
+        private static string PdcPath(string path) => Path.Combine(Path.GetDirectoryName(path), "pdc-warning.txt");
+
+        public static bool LoadPdcWarning(string path)
+        {
+            string file = PdcPath(path);
+            return File.Exists(file) && new FileInfo(file).Length <= 8 && File.ReadAllText(file).Trim() == "on";
+        }
+
+        public static void SavePdcWarning(string path, bool enabled)
+        {
+            SaveText(PdcPath(path), enabled ? "on" : "off");
+        }
+
+        private static string SoundsPath(string path) => Path.Combine(Path.GetDirectoryName(path), "combat-sounds.txt");
+
+        public static CombatSoundSettings LoadCombatSounds(string path)
+        {
+            string file = SoundsPath(path);
+            if (!File.Exists(file) || new FileInfo(file).Length > 32) return new CombatSoundSettings();
+            return CombatSoundSettings.Parse(File.ReadAllText(file));
+        }
+
+        public static void SaveCombatSounds(string path, CombatSoundSettings sounds)
+        {
+            SaveText(SoundsPath(path), sounds.Encode());
         }
 
         private static string RatePath(string path) => Path.Combine(Path.GetDirectoryName(path), "gpu-preview-hz.txt");
@@ -273,8 +348,10 @@ namespace Marigold
             Read("Textured Ship renderer", () => LoadTexturedShipRenderer(path, controls));
             Read("GPU preview rate", () => controls.GpuPreviewHz = LoadGpuRate(path));
             Read("GPU wireframe", () => controls.GpuWireframe = LoadGpuWireframe(path));
+            Read("PDC warning", () => controls.PdcWarning = LoadPdcWarning(path));
+            Read("Combat sounds", () => controls.Sounds = LoadCombatSounds(path));
             Read("Combat layout", () => layout = LoadCombatLayout(path));
-            Read("Combat settings", () => LoadCombat(path, controls, layout));
+            Read("Combat settings", () => LoadCombat(path, controls, log));
             return layout;
         }
 

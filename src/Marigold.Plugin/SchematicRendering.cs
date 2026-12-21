@@ -47,7 +47,7 @@ namespace Marigold
             }
 
             var appearance = DrawingAppearance;
-            double fillOpacity = appearance.Fill * (textured ? appearance.ShipOpacity : 1);
+            double fillOpacity = appearance.Fill * (textured ? appearance.View(drawingExpanded).ShipOpacity : 1);
             int mode = appearance.Rendering;
             if (!hdUnavailable && (mode == HudAppearance.HdWireframe || mode == HudAppearance.Textured || mode == HudAppearance.Monochrome) && points.Length != 0)
             {

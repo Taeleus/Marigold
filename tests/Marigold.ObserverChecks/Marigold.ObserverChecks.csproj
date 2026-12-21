@@ -15,6 +15,8 @@
     <Compile Include="../../src/Marigold.Plugin/ReferenceHistory.cs" Link="ReferenceHistory.cs" />
     <Compile Include="../../src/Marigold.Plugin/OffensiveDefinitions.cs" Link="OffensiveDefinitions.cs" />
     <Compile Include="../../src/Marigold.Plugin/CombatMonitor.cs" Link="CombatMonitor.cs" />
+    <Compile Include="../../src/Marigold.Plugin/PdcMonitor.cs" Link="PdcMonitor.cs" />
+    <Compile Include="../../src/Marigold.Plugin/CombatSounds.cs" Link="CombatSounds.cs" />
     <Compile Include="../../src/Marigold.Plugin/ShipHealth.cs" Link="ShipHealth.cs" />
     <Compile Include="../../src/Marigold.Plugin/HealthBarSettings.cs" Link="HealthBarSettings.cs" />
     <Compile Include="../../src/Marigold.Plugin/CustomHealthBars.cs" Link="CustomHealthBars.cs" />

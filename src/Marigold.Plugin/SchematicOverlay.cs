@@ -40,22 +40,147 @@ namespace Marigold
         {
             foreach (var bar in controls.HealthBars.Bars)
                 if (bar.Enabled && bar.Visibility == BarVisibility.Combat) return true;
+            bool combatLook = controls.CombatHud && controls.UseCombatLayout;
             foreach (var view in customBarViews)
+            {
                 if (view.Bar.Layout.Enabled && view.Bar.Layout.Visibility == BarVisibility.Combat) return true;
+                if (combatLook && combatBars.TryGetValue(view.Bar.Id, out var own) && own.Enabled && own.Visibility == BarVisibility.Combat)
+                    return true;
+            }
             return false;
+        }
+
+        // A grid counts as an enemy only when one of its owners is hostile to you. Neutral and unowned grids do not.
+        private static bool IsEnemyGrid(VRage.Game.Entity.MyEntity entity)
+        {
+            var target = entity as IMyCubeGrid;
+            var player = MyAPIGateway.Session?.LocalHumanPlayer;
+            if (target == null || player == null || target.BigOwners == null) return false;
+            foreach (long owner in target.BigOwners)
+                if (player.GetRelationTo(owner) == VRage.Game.MyRelationsBetweenPlayerAndBlock.Enemies) return true;
+            return false;
+        }
+
+        private readonly PdcMonitor pdcMonitor = new PdcMonitor
+        {
+            IsOn = block => (block as Sandbox.ModAPI.Ingame.IMyFunctionalBlock)?.Enabled ?? true
+        };
+        private PdcMonitor.Readiness pdcStatus;
+        // Which view the ship is being drawn in, so view-specific opacity follows it.
+        private bool drawingExpanded;
+
+        // The warning shows only while WeaponCore reports enemies or torpedoes, and checks the PDCs only then.
+        private void UpdatePdcWarning(double now)
+        {
+            if (!controls.Visible || !controls.PdcWarning || grid == null || previewBlocks != null || recoveryPreview != null
+                || !PdcMonitor.HasQuery(weaponDefinitions.WeaponApi))
+            {
+                pdcMonitor.Stop();
+                pdcStatus = default;
+                return;
+            }
+            pdcStatus = combatActivity.Recent(CombatTrigger.Enemy | CombatTrigger.Torpedoes, now, PdcHoldSeconds)
+                ? pdcMonitor.Sample(grid, weaponDefinitions.WeaponApi, now) : default;
+        }
+
+        private const double PdcHoldSeconds = 4;
+
+        private void DrawPdcWarning()
+        {
+            if (!controls.Visible || MyHud.MinimalHud || pdcStatus.Ready || pdcStatus.Total == 0 || grid == null || faulted || MyAPIGateway.Gui == null
+                || MyAPIGateway.Gui.IsCursorVisible || MyHud.CutsceneHud)
+                return;
+            string off = pdcStatus.Off > 0 ? pdcStatus.Off + " " + UiText.Get(controls.Language, "off") : null;
+            string reason = off;
+            // A fast pulse reads at a glance. Never fade fully out.
+            double pulse = .65 + .35 * Math.Sin(clock.Elapsed.TotalSeconds * 10);
+            var color = new Color(255, 40, 40, (byte)(255 * pulse));
+            DrawCentered(UiText.Get(controls.Language, "PDCs NOT READY"), .38f, 1.7f, color);
+            DrawCentered(reason, .44f, 1f, color);
+        }
+
+        // Centers text on the real screen. DrawString aligns using safe-area units but positions in full-client units,
+        // so on wide or non-16:9 screens its own centering drifts off to one side.
+        private static void DrawCentered(string text, float centerY, float scale, Color color)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            Vector2 screen = MyGuiManager.GetScreenSizeFromNormalizedSize(Vector2.One, true);
+            Vector2 safe = MyGuiManager.GetScreenSizeFromNormalizedSize(Vector2.One);
+            Vector2 size = MyGuiManager.MeasureString("White", text, scale);
+            float left = (screen.X - size.X * safe.X) / 2;
+            float top = screen.Y * centerY - size.Y * safe.Y / 2;
+            MyGuiManager.DrawString("White", text, new Vector2(left / screen.X, top / screen.Y), scale, color,
+                useFullClientArea: true);
         }
 
         private void UpdateCombat(double now, bool visible)
         {
-            var triggers = controls.CombatTriggers & ~CombatTrigger.Damage;
-            if (!visible || triggers == CombatTrigger.None || previewBlocks != null || recoveryPreview != null
-                || !(controls.ExpandInCombat || (controls.UseCombatLayout && combatLayout != null) || HasCombatBars()))
+            if (!visible || !controls.Visible)
             {
                 combatMonitor.Stop();
-                combatActivity.Reset();
+                combatActivity.ClearSignals();
+                enemySound.Reset();
+                torpedoSound.Reset();
                 return;
             }
+            bool hudFeature = (controls.CombatHud && (controls.ExpandInCombat || (controls.UseCombatLayout && combatLayout != null)))
+                || HasCombatBars();
+            var triggers = hudFeature ? controls.CombatTriggers & ~CombatTrigger.Damage : CombatTrigger.None;
+            // The PDC warning needs both signals even when the HUD ignores them.
+            if (controls.PdcWarning) triggers |= CombatTrigger.Enemy | CombatTrigger.Torpedoes;
+            // Sounds read the same signals, and only while one of them is switched on.
+            if (controls.Sounds.Enemy) triggers |= CombatTrigger.Enemy;
+            if (controls.Sounds.Torpedo) triggers |= CombatTrigger.Torpedoes;
+            if (triggers == CombatTrigger.None || previewBlocks != null || recoveryPreview != null)
+            {
+                combatMonitor.Stop();
+                combatActivity.ClearSignals();
+                // A pause is quiet, not a restart: what is still there afterwards does not sound again.
+                if (controls.Sounds.Enemy) enemySound.Observe(now, false); else enemySound.Reset();
+                if (controls.Sounds.Torpedo) torpedoSound.Observe(now, false); else torpedoSound.Reset();
+                return;
+            }
+            combatMonitor.IsEnemy = IsEnemyGrid;
             combatActivity.Observe(now, combatMonitor.Sample(grid, weaponDefinitions.WeaponApi, triggers, now));
+            UpdateSounds(now);
+        }
+
+        private readonly SoundEdge enemySound = new SoundEdge(15, 5), torpedoSound = new SoundEdge(10, 5);
+
+        private static readonly VRage.Audio.MyGuiSounds[] SoundCues =
+        {
+            VRage.Audio.MyGuiSounds.HudGPSNotification1, VRage.Audio.MyGuiSounds.HudGPSNotification2,
+            VRage.Audio.MyGuiSounds.HudGPSNotification3, VRage.Audio.MyGuiSounds.HudLockingSuccess,
+            VRage.Audio.MyGuiSounds.HudLockingLost, VRage.Audio.MyGuiSounds.HudBleep, VRage.Audio.MyGuiSounds.HudErrorMessage
+        };
+
+        internal static string[] SoundCueNames => new[]
+        {
+            "Notification 1", "Notification 2", "Notification 3", "Lock acquired", "Lock lost", "Blip", "Error"
+        };
+
+        // The game's own sound call, so it follows the game's volume and mute. A failure is never fatal.
+        internal static void PlayCue(int cue)
+        {
+            if (cue < 0 || cue >= SoundCues.Length) return;
+            try { Sandbox.Game.GUI.MyGuiAudio.PlaySound(SoundCues[cue]); }
+            catch (Exception e) { VRage.Utils.MyLog.Default.WriteLine("[Marigold] Combat sound: " + e.Message); }
+        }
+
+        private void UpdateSounds(double now)
+        {
+            var sounds = controls.Sounds;
+            if (sounds.Enemy && CombatMonitor.HasEnemyQuery(weaponDefinitions.WeaponApi))
+            {
+                if (enemySound.Observe(now, combatActivity.Recent(CombatTrigger.Enemy, now, 2))) PlayCue(sounds.EnemyCue);
+            }
+            else enemySound.Reset();
+            if (sounds.Torpedo && CombatMonitor.HasInboundQuery(weaponDefinitions.WeaponApi))
+            {
+                if (torpedoSound.Observe(now, combatActivity.Recent(CombatTrigger.Torpedoes, now, 2))) PlayCue(sounds.TorpedoCue);
+            }
+            else torpedoSound.Reset();
         }
 
         private void ObserveAlerts(BlockSample[] reference)
@@ -69,8 +194,26 @@ namespace Marigold
             for (int i = 1; i < ShipHealth.Names.Length; i++)
                 alerts.Observe(ShipHealth.Names[i], UiText.Get(controls.Language, ShipHealth.Names[i]),
                     controls.CriticalAlerts ? 25 : 0, health.Integrity[i]);
+            // While the combat layout is showing, a custom bar's alert follows its combat look.
+            bool combatLook = controls.CombatHud && controls.UseCombatLayout && combatLayout != null && InCombat;
             foreach (var view in customBarViews)
-                alerts.Observe(view.Bar.Id, view.Bar.Name, view.Bar.Layout.AlertPercent, view.Health.Integrity);
+            {
+                var layout = combatLook && combatBars.TryGetValue(view.Bar.Id, out var own) ? own : view.Bar.Layout;
+                if (layout.Mode == BarMode.Segmented && layout.SegmentPercent && view.Health.Details != null)
+                {
+                    // Every segment warns on its own, so one failing block is never hidden by healthy ones.
+                    alerts.Observe(view.Bar.Id, view.Bar.Name, 0, view.Health.Integrity);
+                    for (int slot = 0; slot < view.Aligned.Members.Length; slot++)
+                    {
+                        var totals = new IntegrityTotals();
+                        if (view.Health.Details.TryGetValue(view.Aligned.Members[slot].Position, out var member) && member.State != 4)
+                            totals.Add(member);
+                        alerts.Observe(view.Bar.Id + "#" + slot, view.Bar.Caption(slot), layout.AlertPercent, totals);
+                    }
+                    continue;
+                }
+                alerts.Observe(view.Bar.Id, view.Bar.Name, layout.AlertPercent, view.Health.Integrity);
+            }
             alerts.EndSample();
         }
 
@@ -930,6 +1073,12 @@ namespace Marigold
             }
             combatLayout = DisplaySettings.LoadPreferences(settingsPath, controls,
                 message => MyLog.Default.WriteLineAndConsole("[Marigold] " + message));
+            try { combatBars = DisplaySettings.LoadCombatBars(settingsPath); }
+            catch (Exception e) when (e is System.IO.IOException || e is System.IO.InvalidDataException || e is UnauthorizedAccessException)
+            {
+                combatBars = new Dictionary<string, HealthBarLayout>();
+                MyLog.Default.WriteLineAndConsole("[Marigold] Combat bar layouts: " + e.Message);
+            }
 
             if (profileStore.Warning != null)
                 MyLog.Default.WriteLineAndConsole("[Marigold] " + profileStore.Warning);
@@ -957,7 +1106,12 @@ namespace Marigold
             schematicBounds = null;
             mainHullLines = 0;
             combatMonitor.Stop();
+            pdcMonitor.Stop();
+            pdcStatus = default;
             combatActivity.Reset();
+            enemySound.Reset();
+            torpedoSound.Reset();
+            combatBarViews.Clear();
             observation?.Dispose();
             observation = null;
             observationRevision = -1;
@@ -1036,6 +1190,16 @@ namespace Marigold
         {
             try
             {
+#if LOCAL_BUILD && MARIGOLD_UI_SHOTS
+                // Diagnostic: saves a picture of every menu page, so layout can be checked without screenshots by hand.
+                if (text != null && text.Trim().Equals("/mg ui shots", StringComparison.OrdinalIgnoreCase))
+                {
+                    sendToOthers = false;
+                    OpenPanel();
+                    commandUtilities?.ShowMessage("Marigold", panel.StartShots());
+                    return;
+                }
+#endif
                 string response;
                 string before = controls.GeometryOptions;
                 if (controls.TryHandle(text, ref sendToOthers, out response))
@@ -1137,6 +1301,7 @@ namespace Marigold
                 double now = clock.Elapsed.TotalSeconds, elapsed = Math.Min(0.1, now - lastTime);
                 lastTime = now;
                 UpdateCombat(now, updateHud);
+                UpdatePdcWarning(now);
                 if (!updateHud)
                     return;
                 if (controls.Spin && !(panel?.RecoveryFocus ?? false))
@@ -1340,12 +1505,13 @@ namespace Marigold
         {
             // A combat layout only changes the presentation. Never swap the live controls
             // used by input, saving, filter compilation, or station reconciliation.
-            flightOverride = controls.UseCombatLayout && panel == null && !healthPreview && InCombat
+            flightOverride = controls.CombatHud && controls.UseCombatLayout && panel == null && !healthPreview && InCombat
                 && previewBlocks == null && recoveryPreview == null ? combatLayout : null;
             if (flightOverride != null)
                 flightOverride.Appearance.Rendering = controls.Appearance.Rendering;
             try { DrawCurrentHud(); }
             finally { flightOverride = null; }
+            DrawPdcWarning();
         }
 
         private void DrawCurrentHud()
@@ -1371,6 +1537,7 @@ namespace Marigold
                 bool recoveryFocus = editingPanel && panel.RecoveryFocus;
                 var view = recoveryFocus ? panel.RecoveryView : controls;
                 bool expanded = layout?.Expanded ?? controls.ExpandedForFlight(InCombat && !recoveryFocus && !healthPreview);
+                drawingExpanded = expanded;
                 if ((layout?.ShipVisible ?? flightOverride?.SchematicVisible ?? controls.SchematicVisible) || recoveryFocus)
                 {
                     var appearance = DrawingAppearance;
@@ -1394,7 +1561,7 @@ namespace Marigold
                         Texture,
                         ref panelRect,
                         null,
-                        new Color(5, 18, 25, (byte)(255 * appearance.Background)),
+                        new Color(5, 18, 25, (byte)(255 * appearance.View(expanded).Background)),
                         0,
                         false,
                         false

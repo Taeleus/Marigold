@@ -4,6 +4,7 @@ using System.Threading;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Weapons;
 using Sandbox.ModAPI;
+using VRage;
 using VRage.Game;
 using VRage.Game.Entity;
 using VRage.Game.ModAPI;
@@ -41,6 +42,11 @@ namespace Marigold
         private Func<MyEntity, bool> hasWeapon;
         private Func<IMyTerminalBlock, int, bool> shooting;
         private Action<MyEntity, int, Action<int, bool>> subscribe, unsubscribe;
+        private Func<MyEntity, MyTuple<bool, int, int>> inbound;
+        private Action<MyEntity, ICollection<MyTuple<MyEntity, float>>> threats;
+        private readonly List<MyTuple<MyEntity, float>> threatList = new List<MyTuple<MyEntity, float>>();
+        // Decides whether a detected grid is hostile to the local player. Supplied by the overlay.
+        public Func<MyEntity, bool> IsEnemy;
         private double nextSample;
         private bool warned;
 
@@ -53,6 +59,16 @@ namespace Marigold
         {
             return Query<Func<MyEntity, int, MyEntity>>(endpoints, "GetAiFocusBase") != null
                 || Query<Func<VRage.ModAPI.IMyEntity, int, VRage.ModAPI.IMyEntity>>(endpoints, "GetAiFocus") != null;
+        }
+
+        public static bool HasInboundQuery(IReadOnlyDictionary<string, Delegate> endpoints)
+        {
+            return Query<Func<MyEntity, MyTuple<bool, int, int>>>(endpoints, "GetProjectilesLockedOnBase") != null;
+        }
+
+        public static bool HasEnemyQuery(IReadOnlyDictionary<string, Delegate> endpoints)
+        {
+            return Query<Action<MyEntity, ICollection<MyTuple<MyEntity, float>>>>(endpoints, "GetSortedThreatsBase") != null;
         }
 
         private void Warn(Exception error)
@@ -72,6 +88,8 @@ namespace Marigold
             shooting = Query<Func<IMyTerminalBlock, int, bool>>(api, "IsWeaponShooting");
             subscribe = Query<Action<MyEntity, int, Action<int, bool>>>(api, "RegisterEventMonitor");
             unsubscribe = Query<Action<MyEntity, int, Action<int, bool>>>(api, "UnRegisterEventMonitor");
+            inbound = Query<Func<MyEntity, MyTuple<bool, int, int>>>(api, "GetProjectilesLockedOnBase");
+            threats = Query<Action<MyEntity, ICollection<MyTuple<MyEntity, float>>>>(api, "GetSortedThreatsBase");
         }
 
         private void Add(MyCubeBlock block)
@@ -126,6 +144,7 @@ namespace Marigold
                 map.Clear();
             }
             if (api != null) Bind(null);
+            threatList.Clear();
             nextSample = 0;
         }
 
@@ -160,6 +179,37 @@ namespace Marigold
                         active |= CombatTrigger.Target;
                 }
                 catch (Exception error) { Warn(error); }
+            }
+
+            // These two queries run only while their trigger is enabled.
+            if ((enabled & CombatTrigger.Torpedoes) != 0 && inbound != null)
+            {
+                try
+                {
+                    // WeaponCore already counts projectiles locked on to this grid. Item1 is true while any are.
+                    if (inbound(grid).Item1) active |= CombatTrigger.Torpedoes;
+                }
+                catch (Exception error) { Warn(error); }
+            }
+            if ((enabled & CombatTrigger.Enemy) != 0 && threats != null && IsEnemy != null)
+            {
+                try
+                {
+                    // WeaponCore's list holds every detected grid that is not yours or a friend's, neutrals included.
+                    threatList.Clear();
+                    threats(grid, threatList);
+                    foreach (var threat in threatList)
+                    {
+                        var entity = threat.Item1;
+                        if (entity != null && !entity.Closed && !entity.MarkedForClose && IsEnemy(entity))
+                        {
+                            active |= CombatTrigger.Enemy;
+                            break;
+                        }
+                    }
+                }
+                catch (Exception error) { Warn(error); }
+                finally { threatList.Clear(); }
             }
 
             foreach (var pair in guns)
