@@ -8,7 +8,9 @@ See the [roadmap](ROADMAP.md) for planned work.
 
 - **Inspect ship** on the Ship page opens a textured 3D view of your ship. Drag with the left button to turn it, drag with the right to pan and use the wheel to zoom. Iso, Front, Side and Top snap to standard views. Spin turns the ship by itself.
 - Damaged blocks are tinted and non-functional blocks are tinted red. Missing blocks are marked where they were. Click a block to see its system, state and integrity. Isolate dims every other system, and Track block adds a custom bar.
-- The view is orthographic, drawn on the CPU from your ship's models. Ships the textured renderer cannot draw open the earlier block map instead, and Block map switches to it at any time.
+- The view uses perspective, so nearer parts of the ship look larger. **Perspective** switches to an orthographic view with no foreshortening.
+- **Section** cuts the ship along the X, Y or Z axis. **Layer -** and **Layer +** move the cut, and Ctrl with the wheel does too (Shift steps ten layers). **Deck only** shows a single layer. Cut-away blocks stay as a faint outline.
+- The picture is drawn on the CPU from your ship's models. It is coarser while you move it and sharpens once you stop, and it drops to a smaller size on very large ships. Ships the textured renderer cannot draw open the earlier block map instead, and Block map switches to it at any time.
 - Nothing runs until you open it, and it changes none of your settings.
 
 ## 0.29.9 — Combat HUD, integrity bars and saved ships

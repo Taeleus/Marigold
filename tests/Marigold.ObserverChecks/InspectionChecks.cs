@@ -16,6 +16,8 @@ namespace Marigold
         {
             Camera();
             Raster();
+            Perspective();
+            LargeShip();
         }
 
         private static void Camera()
@@ -111,6 +113,89 @@ namespace Marigold
             raster.Inspection = null;
             var after = raster.Render(mesh, bounds, view, 64, 64, filter, false);
             Expect(after.PartIds == null && after.Pixels[center + 3] == 255, "removing the inspector restores ordinary frames");
+        }
+
+        private static int Covered(TexturedShipImage image)
+        {
+            int count = 0;
+            for (int i = 3; i < image.Pixels.Length; i += 4)
+                if (image.Pixels[i] != 0) count++;
+            return count;
+        }
+
+        private static void Perspective()
+        {
+            var camera = new InspectionCamera();
+            Expect(camera.Perspective && Near(camera.EyeDistance, InspectionCamera.EyeRadii), "the inspector starts in perspective");
+            camera.Perspective = false;
+            Expect(Near(camera.EyeDistance, 0), "orthographic mode sends no eye distance");
+
+            var view = new ShipProjection { X = new Point3(1, 0, 0), Y = new Point3(0, 1, 0), Z = new Point3(0, 0, 1), Zoom = 1 };
+            var bounds = new Box3(new Point3(-1, -1, -1), new Point3(1, 1, 1));
+            var filter = new TexturedShipFilter("all", "all", TexturedShipFilter.DefaultStyles, 255, null, null);
+
+            // On the plane through the centre, perspective and orthographic pictures agree.
+            var flat = new TexturedShipMesh();
+            var ortho = new TexturedShipRaster { Inspection = new RasterInspection() }.Render(flat, bounds, view, 64, 64, filter, false);
+            var persp = new TexturedShipRaster { Inspection = new RasterInspection { EyeDistance = InspectionCamera.EyeRadii } }
+                .Render(flat, bounds, view, 64, 64, filter, false);
+            Expect(Covered(ortho) > 0 && Math.Abs(Covered(ortho) - Covered(persp)) <= 2, "the centre plane must look the same in perspective");
+
+            // Moved toward the viewer, the same triangle grows, and the camera's own arithmetic finds where it landed.
+            var near = new TexturedShipMesh
+            {
+                Vertices = new[] { (new Point3(-1, -1, 1), default(VRageMath.Vector2)), (new Point3(1, -1, 1), default(VRageMath.Vector2)),
+                    (new Point3(0, 1, 1), default(VRageMath.Vector2)) }
+            };
+            var close = new TexturedShipRaster { Inspection = new RasterInspection { EyeDistance = InspectionCamera.EyeRadii } }
+                .Render(near, bounds, view, 64, 64, filter, false);
+            var far = new TexturedShipRaster { Inspection = new RasterInspection { EyeDistance = 0 } }.Render(near, bounds, view, 64, 64, filter, false);
+            double growth = (double)Covered(close) / Covered(far);
+            Expect(growth > 1.3 && growth < 1.8, "a nearer surface must be drawn larger in perspective (" + growth.ToString("F2") + ")");
+            InspectionCamera.Locate(new Point3(0, 1, 1), bounds, view, 64, InspectionCamera.EyeRadii, out double x, out double y, out double unit);
+            Expect(Math.Abs(x - 32) < 1e-6 && y > 8.5 && y < 10, "the apex lands where the raster drew it");
+            Expect(close.Pixels[4 * (15 * 64 + 32) + 3] != 0 && close.Pixels[4 * (7 * 64 + 32) + 3] == 0, "pixels agree with the located apex");
+            InspectionCamera.Locate(new Point3(0, 0, 0), bounds, view, 64, 0, out x, out y, out unit);
+            Expect(Math.Abs(x - 32) < 1e-6 && Math.Abs(y - 32) < 1e-6 && Math.Abs(unit - 32 / (Math.Sqrt(12) / 2)) < 1e-6, "the centre stays put in orthographic mode");
+        }
+
+        // A 50,000-block grid of cubes, drawn the way the inspector draws. The time is printed for tuning, not asserted.
+        private static void LargeShip()
+        {
+            int nx = 60, ny = 30, nz = 28, blocks = nx * ny * nz;
+            var vertices = new (Point3 Position, VRageMath.Vector2 Uv)[blocks * 8];
+            var triangles = new (int A, int B, int C, int Part, string ColorTexture, uint PaintRgb)[blocks * 12];
+            var parts = new TexturedShipMesh.ModelPart[blocks];
+            int[] cube = { 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3 };
+            int block = 0;
+            for (int x = 0; x < nx; x++)
+                for (int y = 0; y < ny; y++)
+                    for (int z = 0; z < nz; z++, block++)
+                    {
+                        parts[block] = new TexturedShipMesh.ModelPart { BlockPosition = new Point3(x, y, z) };
+                        for (int corner = 0; corner < 8; corner++)
+                            vertices[block * 8 + corner] = (new Point3(x + (corner & 1), y + ((corner >> 1) & 1), z + ((corner >> 2) & 1)), default);
+                        for (int i = 0; i < 36; i += 3)
+                            triangles[block * 12 + i / 3] = (block * 8 + cube[i], block * 8 + cube[i + 1], block * 8 + cube[i + 2], block, "material.dds", 0x8899aa);
+                    }
+            var mesh = new TexturedShipMesh { Vertices = vertices, Triangles = triangles, Parts = parts };
+            var bounds = new Box3(new Point3(0, 0, 0), new Point3(nx, ny, nz));
+            var camera = new InspectionCamera();
+            var filter = new TexturedShipFilter("all", "all", TexturedShipFilter.DefaultStyles, 255, null, null);
+            var tints = new uint[blocks];
+            for (int i = 0; i < blocks; i += 7) tints[i] = 0xAAFF3030;
+            foreach (int budget in new[] { 0, 10000000 })
+            foreach (int size in new[] { 384, 512, 768 })
+            {
+                var raster = new TexturedShipRaster { Inspection = new RasterInspection { PartTints = tints, EyeDistance = InspectionCamera.EyeRadii, SampleBudget = budget } };
+                raster.Render(mesh, bounds, camera.Projection, size, size, filter, false);
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                var image = raster.Render(mesh, bounds, camera.Projection, size, size, filter, false);
+                if (image.Pixels == null) { Console.WriteLine("benchmark inspector " + size + " px with budget " + budget + " refused: " + image.Status); continue; }
+                Expect(Covered(image) > 0 && image.PartIds != null, "a 50,000-block ship must render at " + size + " px");
+                Console.WriteLine("benchmark inspector " + blocks + " blocks, " + mesh.Triangles.Length + " triangles, requested " + size + " px, drawn "
+                    + image.Size + " px, budget " + budget + ": " + timer.Elapsed.TotalMilliseconds.ToString("F0") + " ms");
+            }
         }
     }
 }

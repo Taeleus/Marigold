@@ -112,6 +112,10 @@ namespace Marigold
         public byte[] PartAlphas;
         // One entry per part. The top byte is the strength of the tint and the low three bytes are its RGB. Zero leaves the part alone.
         public uint[] PartTints;
+        // Zero draws an orthographic picture. Otherwise the eye sits this many ship radii in front of the centre.
+        public double EyeDistance;
+        // Triangle pixels the picture may cost, hidden ones included. Zero keeps the HUD's budget.
+        public int SampleBudget;
     }
 
     internal sealed class TexturedShipRaster
@@ -130,10 +134,17 @@ namespace Marigold
         private bool hasVisibleParts;
         private float[] depth = new float[0];
         private Vertex[] projectedVertices = Array.Empty<Vertex>();
+        private ViewPoint[] viewPoints = Array.Empty<ViewPoint>();
 
         private struct Vertex
         {
-            public float X, Y, Z, U, V;
+            // W is 1 divided by the perspective divisor, and 1 when the picture is orthographic.
+            public float X, Y, Z, U, V, W;
+        }
+
+        private struct ViewPoint
+        {
+            public float X, Y, Z;
         }
 
         public TexturedShipImage Render(TexturedShipMesh mesh, Box3 bounds, ShipProjection view, int size,
@@ -226,6 +237,11 @@ namespace Marigold
             if (projectedVertices.Length < vertices.Length)
                 projectedVertices = new Vertex[vertices.Length];
             var projected = projectedVertices;
+            bool perspective = probe != null && probe.EyeDistance > 0;
+            double eye = perspective ? probe.EyeDistance * radius : 0;
+            if (perspective && viewPoints.Length < vertices.Length)
+                viewPoints = new ViewPoint[vertices.Length];
+            var points = viewPoints;
             var axisX = view.X;
             var axisY = view.Y;
             var axisZ = view.Z;
@@ -235,17 +251,41 @@ namespace Marigold
                 double x = vertex.Position.X - center.X;
                 double y = vertex.Position.Y - center.Y;
                 double z = vertex.Position.Z - center.Z;
+                if (perspective)
+                {
+                    float vx = (float)(x * axisX.X + y * axisY.X + z * axisZ.X) * scale;
+                    float vy = (float)(x * axisX.Y + y * axisY.Y + z * axisZ.Y) * scale;
+                    float vz = (float)(x * axisX.Z + y * axisY.Z + z * axisZ.Z) * scale;
+                    // Points can never reach the eye, but a bad pan could bring them close. Keep the divisor positive.
+                    float distance = (float)(eye * scale);
+                    float divisor = Math.Max(.05f, (distance - vz) / distance);
+                    float inverse = 1 / divisor;
+                    points[i] = new ViewPoint { X = vx, Y = vy, Z = vz };
+                    // Nearer surfaces have a larger 1/divisor, so the usual larger-is-nearer depth test still works.
+                    projected[i] = new Vertex
+                    {
+                        X = half + vx * inverse,
+                        Y = half - vy * inverse,
+                        Z = scale * inverse,
+                        U = vertex.Uv.X,
+                        V = vertex.Uv.Y,
+                        W = inverse
+                    };
+                    continue;
+                }
                 projected[i] = new Vertex
                 {
                     X = half + (float)(x * axisX.X + y * axisY.X + z * axisZ.X) * scale,
                     Y = half - (float)(x * axisX.Y + y * axisY.Y + z * axisZ.Y) * scale,
                     Z = (float)(x * axisX.Z + y * axisY.Z + z * axisZ.Z) * scale,
                     U = vertex.Uv.X,
-                    V = vertex.Uv.Y
+                    V = vertex.Uv.Y,
+                    W = 1
                 };
             }
 
-            int samples = image.Expanded ? ExpandedSampleBudget : CompactSampleBudget;
+            int samples = probe != null && probe.SampleBudget > 0 ? probe.SampleBudget
+                : image.Expanded ? ExpandedSampleBudget : CompactSampleBudget;
             var monochrome = filter.MonochromeColor;
             bool foundTexture = false;
             bool foundColorPath = false;
@@ -298,11 +338,27 @@ namespace Marigold
                     texture = GetTexture(lastPath);
                     foundColorPath |= !string.IsNullOrEmpty(lastPath);
                 }
-                float nx = abY * acZ - abZ * acY;
-                float ny = abZ * acX - abX * acZ;
-                float light = .60f + .40f * Math.Abs(area) / (float)Math.Sqrt(nx * nx + ny * ny + area * area);
+                float light;
+                if (perspective)
+                {
+                    // Shade by the surface's angle to the viewer in view space, not by the squashed screen triangle.
+                    var va = points[triangle.A];
+                    var vb = points[triangle.B];
+                    var vc = points[triangle.C];
+                    float ux = vb.X - va.X, uy = vb.Y - va.Y, uz = vb.Z - va.Z;
+                    float wx = vc.X - va.X, wy = vc.Y - va.Y, wz = vc.Z - va.Z;
+                    float cx = uy * wz - uz * wy, cy = uz * wx - ux * wz, cz = ux * wy - uy * wx;
+                    float length = (float)Math.Sqrt(cx * cx + cy * cy + cz * cz);
+                    light = .60f + .40f * (length > 0 ? Math.Abs(cz) / length : 1f);
+                }
+                else
+                {
+                    float nx = abY * acZ - abZ * acY;
+                    float ny = abZ * acX - abX * acZ;
+                    light = .60f + .40f * Math.Abs(area) / (float)Math.Sqrt(nx * nx + ny * ny + area * area);
+                }
                 if (DrawTriangle(a, b, c, x0, x1, y0, y1, area, texture, monochrome ?? triangle.PaintRgb, light, alpha, size, pixels,
-                    triangle.Part, ids, tints == null ? 0u : tints[triangle.Part]))
+                    triangle.Part, ids, tints == null ? 0u : tints[triangle.Part], perspective))
                 {
                     drewSurface = true;
                     foundTexture |= texture != null;
@@ -368,7 +424,7 @@ namespace Marigold
 
         private bool DrawTriangle(Vertex a, Vertex b, Vertex c, int x0, int x1, int y0, int y1, float area,
             TexturedShipTexture texture, uint paint, float light, byte alpha, int size, byte[] pixels,
-            int part, int[] ids, uint tint)
+            int part, int[] ids, uint tint, bool perspective)
         {
             float invArea = 1 / area;
             float dBx = (c.Y - a.Y) * invArea, dBy = (a.X - c.X) * invArea;
@@ -419,7 +475,20 @@ namespace Marigold
                     }
                     else
                     {
-                        uint rgb = texture.Sample(wa * a.U + wb * b.U + wc * c.U, wa * a.V + wb * b.V + wc * c.V);
+                        float u, v;
+                        if (perspective)
+                        {
+                            // Texture coordinates are linear in the scene, not on screen. Weight them by 1/divisor.
+                            float ia = wa * a.W, ib = wb * b.W, ic = wc * c.W, inverse = 1 / (ia + ib + ic);
+                            u = (ia * a.U + ib * b.U + ic * c.U) * inverse;
+                            v = (ia * a.V + ib * b.V + ic * c.V) * inverse;
+                        }
+                        else
+                        {
+                            u = wa * a.U + wb * b.U + wc * c.U;
+                            v = wa * a.V + wb * b.V + wc * c.V;
+                        }
+                        uint rgb = texture.Sample(u, v);
                         pixels[offset] = (byte)(((rgb >> 16) & 255) * texRed);
                         pixels[offset + 1] = (byte)(((rgb >> 8) & 255) * texGreen);
                         pixels[offset + 2] = (byte)((rgb & 255) * texBlue);

@@ -47,6 +47,17 @@ namespace Marigold
                     public int Group;
                 }
 
+                private sealed class RenderResult
+                {
+                    public TexturedShipImage Image;
+                    public double Milliseconds, Eye;
+                    public int Requested;
+                }
+
+                private static readonly int[] Sizes = { 256, 384, 512, 768 };
+                // The HUD allows 2.5 million pixels across a picture's triangles, hidden ones included. A still inspector can spend more.
+                private const int SampleBudget = 10000000;
+
                 private sealed class BuildResult
                 {
                     public TexturedShipMesh Mesh;
@@ -69,15 +80,19 @@ namespace Marigold
                 private readonly double radius;
                 private readonly int renderSize;
                 private Task<BuildResult> building;
-                private Task<TexturedShipImage> rendering;
+                private Task<RenderResult> rendering;
                 private TexturedShipMesh mesh;
                 private TexturedShipImage image;
+                private double shownEye;
                 private int textureSize;
                 private int[] partEntry;
                 private byte[] partAlphas;
                 private uint[] partTints;
                 private int version, renderedVersion, group, selected = -1;
-                private bool showMissing = true, spin, groupsLoaded, dragging, moved, panning, ended;
+                private bool showMissing = true, spin, groupsLoaded, dragging, moved, panning, ended, deckOnly, settled = true;
+                // The cut plane, along X, Y or Z of the grid. -1 draws the whole ship.
+                private int section = -1, layer, first, last, slow;
+                private double lastInput, lastRasterMs;
                 private Vector2 lastCursor, pressCursor;
                 private double nextFrame, lastTick;
                 private string status;
@@ -157,17 +172,20 @@ namespace Marigold
                 public override void RecreateControls(bool constructor)
                 {
                     base.RecreateControls(constructor);
-                    summary = Label(-.45f, .66f);
-                    var blockMap = panel.MakeAction("Block map", () => { panel.mapRequested = true; CloseScreen(); }, .18f);
-                    blockMap.Position = new Vector2(.35f, -.45f);
-                    Controls.Add(blockMap);
+                    summary = Label(-.47f, .88f);
                     detail = Label(.354f);
-                    Button("Iso", 0, -.39f, () => Look("iso"));
-                    Button("Front", 1, -.39f, () => Look("front"));
-                    Button("Side", 2, -.39f, () => Look("side"));
-                    Button("Top", 3, -.39f, () => Look("top"));
-                    Button("Missing", 4, -.39f, () => { showMissing = !showMissing; Changed(false); });
-                    Button("Spin", 5, -.39f, () => { spin = !spin; lastTick = clock.Elapsed.TotalSeconds; Changed(false); });
+                    Button("Iso", 0, -.42f, () => Look("iso"));
+                    Button("Front", 1, -.42f, () => Look("front"));
+                    Button("Side", 2, -.42f, () => Look("side"));
+                    Button("Top", 3, -.42f, () => Look("top"));
+                    Button("Perspective", 4, -.42f, () => { camera.Perspective = !camera.Perspective; Changed(false); });
+                    Button("Spin", 5, -.42f, () => { spin = !spin; lastTick = clock.Elapsed.TotalSeconds; Changed(false); });
+                    Button("Missing", 0, -.375f, () => { showMissing = !showMissing; Changed(false); });
+                    Button("Section", 1, -.375f, () => { CycleSection(); Changed(true); });
+                    Button("Layer -", 2, -.375f, () => { StepLayer(-1); Changed(true); });
+                    Button("Layer +", 3, -.375f, () => { StepLayer(1); Changed(true); });
+                    Button("Deck only", 4, -.375f, () => { deckOnly = !deckOnly; if (section < 0) CycleSection(); Changed(true); });
+                    Button("Block map", 5, -.375f, () => { panel.mapRequested = true; CloseScreen(); });
                     Button("Zoom -", 0, .42f, () => { camera.ZoomBy(1 / 1.4); Changed(true); });
                     Button("Zoom +", 1, .42f, () => { camera.ZoomBy(1.4); Changed(true); });
                     Button("Isolate", 2, .42f, () =>
@@ -183,6 +201,31 @@ namespace Marigold
                     Changed(true);
                 }
 
+                private static double Along(Point3 point, int axis) => axis == 0 ? point.X : axis == 1 ? point.Y : point.Z;
+
+                private void CycleSection()
+                {
+                    section = section >= 2 ? -1 : section + 1;
+                    if (section < 0) return;
+                    first = (int)Math.Ceiling(Along(bounds.Min, section));
+                    last = (int)Math.Floor(Along(bounds.Max, section));
+                    layer = (int)Math.Floor(((double)first + last) / 2);
+                }
+
+                private void StepLayer(int delta)
+                {
+                    if (section < 0) CycleSection();
+                    // Stepping again with the section on moves its plane. Starting it with Y keeps the first press useful.
+                    layer = Math.Max(first, Math.Min(last, layer + delta));
+                }
+
+                private bool SectionHides(Entry entry)
+                {
+                    if (section < 0) return false;
+                    double low = Along(entry.Block.Bounds.Min, section), high = Along(entry.Block.Bounds.Max, section);
+                    return deckOnly ? layer < low || layer > high : low > layer;
+                }
+
                 private void Look(string preset)
                 {
                     camera.Preset(preset);
@@ -192,7 +235,7 @@ namespace Marigold
 
                 private void Layout()
                 {
-                    var a = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(new Vector2(.055f, .155f));
+                    var a = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(new Vector2(.055f, .165f));
                     var b = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(new Vector2(.945f, .825f));
                     viewport = new RectangleF(a.X, a.Y, b.X - a.X, b.Y - a.Y);
                     float side = Math.Min(viewport.Width, viewport.Height);
@@ -204,6 +247,8 @@ namespace Marigold
                 {
                     if (parts) RebuildParts();
                     version++;
+                    settled = false;
+                    lastInput = clock.Elapsed.TotalSeconds;
                     UpdateSummary();
                 }
 
@@ -211,7 +256,10 @@ namespace Marigold
                 {
                     summary.Text = panel.T("Ship model") + "   /   "
                         + panel.T(group == 0 ? "All systems" : ShipHealth.Names[group]) + "   /   "
-                        + (int)Math.Round(camera.Zoom * 100) + "%";
+                        + panel.T(camera.Perspective ? "Perspective" : "Orthographic") + "   /   "
+                        + (int)Math.Round(camera.Zoom * 100) + "%"
+                        + (section < 0 ? "" : "   /   " + panel.T(deckOnly ? "Deck" : "Section") + " " + "XYZ"[section] + " "
+                            + layer + " (" + first + " … " + last + ")");
                     if (selected < 0)
                         detail.Text = status;
                 }
@@ -229,12 +277,18 @@ namespace Marigold
 
                     // New arrays each time: the render thread may still be reading the last ones.
                     var tints = new uint[parts.Length];
-                    byte[] alphas = group == 0 ? null : new byte[parts.Length];
+                    byte[] alphas = group == 0 && section < 0 ? null : new byte[parts.Length];
                     for (int i = 0; i < parts.Length; i++)
                     {
                         int index = partEntry[i];
                         if (alphas != null)
-                            alphas[i] = index >= 0 && entries[index].Group == group ? (byte)255 : (byte)36;
+                        {
+                            // Cut-away blocks stay as a faint outline so the ship is still recognisable.
+                            byte alpha = 255;
+                            if (index >= 0 && SectionHides(entries[index])) alpha = 24;
+                            else if (group != 0 && (index < 0 || entries[index].Group != group)) alpha = 36;
+                            alphas[i] = alpha;
+                        }
                         if (index < 0) continue;
                         int state = entries[index].Health.State;
                         if (index == selected) tints[i] = Tint(Color.White, 150);
@@ -351,8 +405,17 @@ namespace Marigold
                         int wheel = input.DeltaMouseScrollWheelValue();
                         if (inside && wheel != 0)
                         {
-                            camera.ZoomBy(Math.Pow(1.15, Math.Sign(wheel)));
-                            Changed(false);
+                            // Ctrl turns the wheel into a layer stepper, and Shift makes each step ten layers.
+                            if (section >= 0 && input.IsAnyCtrlKeyPressed())
+                            {
+                                StepLayer(Math.Sign(wheel) * (input.IsAnyShiftKeyPressed() ? 10 : 1));
+                                Changed(true);
+                            }
+                            else
+                            {
+                                camera.ZoomBy(Math.Pow(1.15, Math.Sign(wheel)));
+                                Changed(false);
+                            }
                         }
 
                         if (inside && input.IsNewLeftMousePressed())
@@ -417,9 +480,11 @@ namespace Marigold
 
                     if (rendering != null && rendering.IsCompleted)
                     {
-                        var finished = rendering.Status == TaskStatus.RanToCompletion ? rendering.Result : null;
+                        var done = rendering.Status == TaskStatus.RanToCompletion ? rendering.Result : null;
+                        var finished = done?.Image;
+                        if (done != null) Tune(done.Milliseconds, finished?.Size ?? done.Requested, done.Requested);
                         rendering = null;
-                        if (finished?.Pixels != null) Upload(finished);
+                        if (finished?.Pixels != null) Upload(finished, done.Eye);
                         else if (finished != null && selected < 0) detail.Text = finished.Status;
                     }
 
@@ -429,21 +494,58 @@ namespace Marigold
                         version++;
                     }
                     lastTick = now;
+                    // Drawing is coarser while the view is moving. Once it settles, draw it once at full size.
+                    if (!settled && !spin && now - lastInput >= .35)
+                    {
+                        settled = true;
+                        version++;
+                    }
 
                     if (mesh != null && rendering == null && renderedVersion != version && now >= nextFrame)
                     {
                         renderedVersion = version;
                         nextFrame = now + .05;
-                        raster.Inspection = new RasterInspection { PartAlphas = partAlphas, PartTints = partTints };
+                        raster.Inspection = new RasterInspection
+                        {
+                            PartAlphas = partAlphas, PartTints = partTints, EyeDistance = camera.EyeDistance,
+                            SampleBudget = SampleBudget
+                        };
                         var view = camera.Projection;
                         var shifted = camera.Shift(bounds);
                         var model = mesh;
-                        int size = renderSize;
-                        rendering = Task.Run(() => raster.Render(model, shifted, view, size, size, filter, false));
+                        int size = ChooseSize(now);
+                        double eyeRadii = camera.EyeDistance;
+                        rendering = Task.Run(() =>
+                        {
+                            var timer = Stopwatch.StartNew();
+                            var drawn = raster.Render(model, shifted, view, size, size, filter, false);
+                            return new RenderResult
+                            {
+                                Image = drawn, Milliseconds = timer.Elapsed.TotalMilliseconds, Eye = eyeRadii, Requested = size
+                            };
+                        });
                     }
                 }
 
-                private void Upload(TexturedShipImage finished)
+                // Slow pictures step the size down for good, quick ones step it back up. Moving the view drops it a step more.
+                private void Tune(double milliseconds, int drawn, int requested)
+                {
+                    lastRasterMs = milliseconds;
+                    // The raster also shrinks a picture that would cost too many pixels. Ask for that size next time
+                    // instead of paying for a failed attempt every frame.
+                    if (milliseconds > 140 || drawn < requested) slow = Math.Min(Sizes.Length - 1, slow + 1);
+                    else if (milliseconds < 45 && slow > 0) slow--;
+                }
+
+                private int ChooseSize(double now)
+                {
+                    int step = Array.IndexOf(Sizes, renderSize);
+                    if (step < 0) step = Sizes.Length - 1;
+                    if (spin || now - lastInput < .35) step--;
+                    return Sizes[Math.Max(0, step - slow)];
+                }
+
+                private void Upload(TexturedShipImage finished, double eye)
                 {
                     if (textureSize != finished.Size)
                     {
@@ -455,6 +557,7 @@ namespace Marigold
                     else
                         MyRenderProxy.ResetGeneratedTexture(textureName, finished.Pixels);
                     image = finished;
+                    shownEye = eye;
                 }
 
                 private void Release()
@@ -478,7 +581,7 @@ namespace Marigold
                 public override bool Draw()
                 {
                     if (!Current()) { CloseScreen(); return false; }
-                    var corner = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(new Vector2(.055f, .155f));
+                    var corner = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(new Vector2(.055f, .165f));
                     if (corner.X != viewport.X || corner.Y != viewport.Y) { Layout(); version++; }
                     Advance();
                     var rect = viewport;
@@ -488,32 +591,28 @@ namespace Marigold
                     {
                         rect = picture;
                         MyRenderProxy.DrawSprite(textureName, ref rect, null, Color.White, 0, false, false);
-                        DrawMissing(shown);
+                        DrawMissing(shown, shownEye);
                     }
                     return base.Draw();
                 }
 
                 // Blocks gone from the ship have no surface to draw. Mark where they were, over the picture they were rendered with.
-                private void DrawMissing(TexturedShipImage shown)
+                private void DrawMissing(TexturedShipImage shown, double shownEye)
                 {
                     if (!showMissing) return;
-                    var min = shown.Bounds.Min;
-                    var max = shown.Bounds.Max;
-                    var center = new Point3((min.X + max.X) / 2, (min.Y + max.Y) / 2, (min.Z + max.Z) / 2);
-                    double scale = shown.Size * .5 * shown.View.Zoom / radius;
                     float toScreen = picture.Width / shown.Size;
                     int drawn = 0;
                     foreach (var entry in entries)
                     {
                         if (entry.Health.State != 3) continue;
-                        if (group != 0 && entry.Group != group) continue;
+                        if ((group != 0 && entry.Group != group) || SectionHides(entry)) continue;
                         var b = entry.Block.Bounds;
-                        var p = shown.View.Project(new Point3((b.Min.X + b.Max.X) / 2 - center.X,
-                            (b.Min.Y + b.Max.Y) / 2 - center.Y, (b.Min.Z + b.Max.Z) / 2 - center.Z));
+                        InspectionCamera.Locate(new Point3((b.Min.X + b.Max.X) / 2, (b.Min.Y + b.Max.Y) / 2, (b.Min.Z + b.Max.Z) / 2),
+                            shown.Bounds, shown.View, shown.Size, shownEye, out double px, out double py, out double unit);
                         double extent = Math.Max(b.Max.X - b.Min.X, Math.Max(b.Max.Y - b.Min.Y, b.Max.Z - b.Min.Z));
-                        float side = Math.Max(4, (float)(extent * scale * .7) * toScreen);
-                        float x = picture.X + (float)(shown.Size * .5 + p.X * scale) * toScreen;
-                        float y = picture.Y + (float)(shown.Size * .5 - p.Y * scale) * toScreen;
+                        float side = Math.Max(4, (float)(extent * unit * .7) * toScreen);
+                        float x = picture.X + (float)px * toScreen;
+                        float y = picture.Y + (float)py * toScreen;
                         var rect = new RectangleF(x - side / 2, y - side / 2, side, side);
                         var color = colors[3];
                         color.A = 150;
