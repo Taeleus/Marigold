@@ -88,8 +88,11 @@ namespace Marigold
                 private int BarCount(int key)
                 {
                     return key > SystemCount && Bar(key).Mode == BarMode.Individual
-                        ? draft.CustomBars[key - SystemCount - 1].Members.Length : 1;
+                        ? IndividualCount(draft.CustomBars[key - SystemCount - 1].Members.Length) : 1;
                 }
+
+                private static int IndividualCount(int count)
+                    => count > 0 && count <= CustomHealthBars.MaxIndividual ? count : 1;
 
                 private int ElementCount => 1 + SystemCount + draft.CustomBars.Count;
                 private bool Textured => draft.Appearance.UsesShipModel;

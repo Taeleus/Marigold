@@ -270,7 +270,20 @@ namespace Marigold
             }
         }
 
-        public static ShipHealth Build(BlockSample[] reference, BlockSample[] current)
+        public const int SegmentLimit = 32;
+        private List<IntegrityTotals>[] segments;
+
+        public int SegmentCount(int group)
+        {
+            if (!HasBaseline) return 0;
+            if (group == 0) return Names.Length - 1;
+            return Total(group) > SegmentLimit ? 0 : segments?[group]?.Count ?? 0;
+        }
+
+        public IntegrityTotals Segment(int group, int slot)
+            => group == 0 ? Integrity[slot + 1] : segments[group][slot];
+
+        public static ShipHealth Build(BlockSample[] reference, BlockSample[] current, int segmentMask = 0)
         {
             var result = new ShipHealth
             {
@@ -288,6 +301,17 @@ namespace Marigold
                 int group = live.GroupFor(expected.Definition);
                 result.Counts[group, state]++;
                 result.Integrity[group].Add(member);
+                if ((segmentMask & (1 << group)) != 0)
+                {
+                    if (result.segments == null) result.segments = new List<IntegrityTotals>[Names.Length];
+                    var list = result.segments[group] ?? (result.segments[group] = new List<IntegrityTotals>());
+                    if (list.Count < SegmentLimit)
+                    {
+                        var totals = new IntegrityTotals();
+                        totals.Add(member);
+                        list.Add(totals);
+                    }
+                }
                 if (group == 2)
                 {
                     int type = PowerType(expected.Definition);

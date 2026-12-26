@@ -32,6 +32,83 @@ internal static partial class CustomHealthBarChecks
         Check(rejected, reason);
     }
 
+    private static void VerifyLiveBars(string root)
+    {
+        var names = new BarNameMatch("Drives; PDC * Improv");
+        Check(names.Matches("Port DRIVES 3") && names.Matches("PDC - Improv 2") && !names.Matches("PDC")
+            && !names.Matches("Improv PDC"), "Substring, wildcard, case and alternative matches");
+        Check(new BarNameMatch("regex:^drive [0-9]+$").Matches("Drive 3"), "Explicit regex");
+        Reject(() => new BarNameMatch(" "), "Reject empty pattern");
+        Reject(() => new BarNameMatch("A;;B"), "Reject empty alternative");
+        Reject(() => new BarNameMatch("regex:("), "Reject invalid regex");
+        Reject(() => new BarNameMatch(new string('a', 129)), "Pattern limit");
+        Reject(() => new BarNameMatch("regex:^(a+)+$").Matches(new string('a', 4096) + "!"), "Regex timeout");
+
+        var blocks = new BlockSample[ShipHealth.SegmentLimit];
+        for (int i = 0; i < blocks.Length; i++) blocks[i] = Block(i);
+        var profile = Profile(blocks);
+        var group = CustomHealthBars.Create("PDCs", "PDC group", blocks);
+        profile.CustomBars.Add(group);
+        var store = new ProfileStore(root);
+        store.Put(profile);
+        string file = Path.Combine(root, "profiles.bin");
+        var original = File.ReadAllBytes(file);
+        Check(BitConverter.ToInt32(original, 4) == 7, "No format change for fixed bars");
+        var live = new CustomHealthBar { Name = "Engines", Pattern = "Drives;Main*" };
+        live.Layout.X = .23;
+        var found = new Dictionary<Point3, BlockSample> { [blocks[0].Position] = blocks[0] };
+        var previous = LiveMembers.Resolve(live, null, found, p => true);
+        found.Clear();
+        found.Add(blocks[1].Position, blocks[1]);
+        var renamed = LiveMembers.Resolve(live, previous, found, p => true);
+        Check(renamed.Members.Length == 1 && renamed.Members[0].Position.Equals(blocks[1].Position),
+            "New blocks join and renamed members leave");
+        var lost = LiveMembers.Resolve(live, previous, found, p => false);
+        Check(lost.Members.Length == 2 && CustomHealthBars.Observe(lost,
+            new Dictionary<Point3, BlockSample> { [blocks[1].Position] = blocks[1] }).Counts[3] == 1,
+            "Destroyed live member stays missing");
+        profile = profile.Copy();
+        profile.CustomBars.Add(live);
+        store.Put(profile);
+        var loaded = new ProfileStore(root).Find(profile.Id);
+        Check(CustomHealthBars.Same(profile.CustomBars, loaded.CustomBars)
+            && Convert.ToBase64String(File.ReadAllBytes(file + ".v7.bak")) == Convert.ToBase64String(original),
+            "Live pattern survives restart and preserves pre-upgrade backup");
+        var defaults = DefaultBars.Parse(DefaultBars.Encode(new List<CustomHealthBar>
+            { DefaultBars.Template(live), DefaultBars.Template(group) }));
+        var own = new List<CustomHealthBar>();
+        var inherited = new List<CustomHealthBar>(DefaultBars.Inherited(defaults, own, false));
+        Check(inherited.Count == 2 && inherited[0].Layout.X == .23 && inherited[1].GroupName == group.GroupName
+            && inherited[1].Members.Length == 0, "Reusable rules inherit position without other ships' coordinates");
+        Check(!DefaultBars.Inherited(defaults, own, true).GetEnumerator().MoveNext(), "Ship layout opts out");
+        own.Add(new CustomHealthBar { Name = "engines" });
+        defaults.RemoveAt(1);
+        Check(!DefaultBars.Inherited(defaults, own, false).GetEnumerator().MoveNext(), "Removed and overridden rules stay hidden");
+
+        int system = ShipHealth.Group(blocks[0].Definition);
+        var normal = ShipHealth.Build(blocks, blocks);
+        Check(normal.SegmentCount(system) == 0, "No per-block observations for unsegmented bars");
+        var full = ShipHealth.Build(blocks, blocks, 1 << system);
+        var damaged = (BlockSample[])blocks.Clone();
+        damaged[1].Integrity = 5;
+        var hit = ShipHealth.Build(blocks, damaged, 1 << system);
+        Check(hit.SegmentCount(0) == 7 && hit.SegmentCount(system) == blocks.Length
+            && hit.Segment(system, 1).Percent == "5%" && hit.Segment(0, system - 1).KnownFraction > .95,
+            "Overall groups and individual integrity stay separate");
+        var alerts = new IntegrityAlerts();
+        alerts.Observe("segment", "PDC", 25, full.Segment(system, 1));
+        alerts.Observe("segment", "PDC", 25, hit.Segment(system, 1));
+        Check(alerts.Drain(10) != null, "One failing member warns while the group remains healthy");
+        var large = new List<BlockSample>(blocks) { Block(blocks.Length) }.ToArray();
+        Check(ShipHealth.Build(large, large, 1 << system).SegmentCount(system) == 0, "Segment cap");
+        var bars = new HealthBarSettings();
+        bars.Bars[system].Mode = BarMode.Segmented;
+        bars.Bars[system].SegmentPercent = true;
+        bars.Bars[system].AlertPercent = 25;
+        var saved = HealthBarSettings.Parse(bars.Encode()).Bars[system];
+        Check(saved.Mode == BarMode.Segmented && saved.SegmentPercent && saved.AlertPercent == 25, "System segments persist");
+    }
+
     private static BlockSample Block(int x)
     {
         return new BlockSample
@@ -396,6 +473,7 @@ internal static partial class CustomHealthBarChecks
         Directory.CreateDirectory(directory);
         try
         {
+            VerifyLiveBars(Path.Combine(directory, "live-bars"));
             VerifyIntegrity(directory);
             VerifySegmentPercent();
             VerifyStabilization(Path.Combine(directory, "stabilization"));

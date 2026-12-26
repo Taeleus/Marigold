@@ -11,11 +11,11 @@ namespace Marigold
         Target = 2,
         Weapons = 4,
         Turrets = 8,
-        // WeaponCore sees a hostile grid, or reports projectiles locked on to you. Both are opt-in.
+        // WeaponCore sees a hostile grid, or reports projectiles locked on to you.
         Enemy = 16,
         Torpedoes = 32,
-        Default = Damage | Target | Weapons,
-        All = Default | Turrets | Enemy | Torpedoes
+        All = Damage | Target | Weapons | Turrets | Enemy | Torpedoes,
+        Default = All
     }
 
     internal sealed class CombatActivity
@@ -29,7 +29,7 @@ namespace Marigold
         {
             if (!enabled || automatic != lastAutomatic) manual = null;
             lastAutomatic = automatic;
-            return manual ?? automatic;
+            return enabled && (manual ?? automatic);
         }
 
         public void SetManualView(bool combat) => manual = combat;
@@ -125,6 +125,9 @@ namespace Marigold
         public CombatTrigger CombatTriggers = CombatTrigger.Default;
         // Master switch. Off keeps the HUD unchanged in combat, whatever the options below say.
         public bool CombatHud;
+        public bool IncludeNeutrals;
+        public bool CountsAsThreat(bool hostile, bool neutral, bool friendly)
+            => hostile || (IncludeNeutrals && neutral && !friendly);
         public bool ExpandInCombat;
 
         public bool ExpandedForFlight(bool combat) => Expanded || (CombatHud && ExpandInCombat && combat);

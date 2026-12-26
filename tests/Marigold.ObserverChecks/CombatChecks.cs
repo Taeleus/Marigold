@@ -17,6 +17,7 @@ internal static class CombatChecks
     private static void VerifySounds()
     {
         var off = new CombatSoundSettings();
+        Check(off.EnemyCue == 1 && off.TorpedoCue == 3, "Default cues are Notification 2 and Lock acquired");
         Check(!off.Enemy && !off.Torpedo && !off.Any, "Combat sounds are off by default");
         var round = CombatSoundSettings.Parse(new CombatSoundSettings { Enemy = true, EnemyCue = 3, Torpedo = true, TorpedoCue = 5 }.Encode());
         Check(round.Enemy && round.EnemyCue == 3 && round.Torpedo && round.TorpedoCue == 5, "Combat sound settings survive a save and load");
@@ -60,7 +61,8 @@ internal static class CombatChecks
         activity.SetManualView(false);
         Check(activity.ResolveView(true, true), "Automatic transition ends manual override");
         activity.Observe(5, CombatTrigger.Turrets);
-        Check(!activity.Active(settings, 6, -100), "Automatic fire is opt-in");
+        Check(activity.Active(settings, 6, -100) && !activity.ResolveView(settings.CombatHud, true),
+            "Automatic turret fire is selected but the disabled master keeps combat bars hidden");
         activity.Observe(7, CombatTrigger.Target);
         activity.Observe(34, CombatTrigger.Target);
         Check(activity.Active(settings, 63, -100) && !activity.Active(settings, 64, -100), "Sustained lock extends duration");
@@ -79,7 +81,7 @@ internal static class CombatChecks
         var gun = new MyCubeBlock { GunBase = new MyGunBase { LastShootTime = DateTime.Today } };
         grid.AddGun(gun);
         var turret = new Turret { GunBase = new MyGunBase() };
-        var flags = CombatTrigger.Default;
+        var flags = CombatTrigger.Target | CombatTrigger.Weapons | CombatTrigger.Damage;
         Check(monitor.Sample(grid, null, flags, 0) == 0, "Old shots ignored");
         grid.AddGun(turret);
         turret.GunBase.LastShootTime = DateTime.Today;
@@ -158,8 +160,8 @@ internal static class CombatChecks
         Check(CombatMonitor.HasInboundQuery(combat) && CombatMonitor.HasEnemyQuery(combat)
             && !CombatMonitor.HasInboundQuery(api) && !CombatMonitor.HasEnemyQuery(null), "Both new queries are detected only when present");
         locked = hostile = true;
-        Check(fresh.Sample(grid, combat, CombatTrigger.Default, 20) == 0 && inboundCalls == 0 && threatCalls == 0,
-            "The default triggers never query WeaponCore for torpedoes or enemies");
+        Check(fresh.Sample(grid, combat, flags, 20) == 0 && inboundCalls == 0 && threatCalls == 0,
+            "Disabling both threat triggers avoids querying WeaponCore for torpedoes or enemies");
         Check(fresh.Sample(grid, combat, CombatTrigger.Torpedoes, 21) == CombatTrigger.Torpedoes && inboundCalls == 1 && threatCalls == 0,
             "Torpedoes inbound trigger on WeaponCore's lock count without asking for enemies");
         locked = false;
@@ -192,8 +194,7 @@ internal static class CombatChecks
             "The PDC warning follows the enemy and torpedo signals for a few seconds");
         VerifyPdcMonitor();
         Check(!new SchematicControls().PdcWarning, "The PDC warning is off by default");
-        Check(!new SchematicControls().CombatTriggers.HasFlag(CombatTrigger.Enemy)
-            && !new SchematicControls().CombatTriggers.HasFlag(CombatTrigger.Torpedoes), "The new triggers are off by default");
+        Check((int)new SchematicControls().CombatTriggers == 63, "All six combat triggers start selected");
     }
 
     private static void VerifyPdcClassification()

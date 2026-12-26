@@ -179,17 +179,20 @@ namespace Marigold
             var parts = File.ReadAllText(file).Trim().Split(',');
             // 0.29.7 stored the two actions independently, before there was a master switch.
             bool previous = parts.Length == 5;
-            bool hud = false;
-            var allowed = previous ? CombatTrigger.Default | CombatTrigger.Turrets : CombatTrigger.All;
-            if ((!previous && parts.Length != 6) || !int.TryParse(parts[0], out int seconds) || !bool.TryParse(parts[1], out bool alerts)
+            bool hud = false, neutrals = false;
+            var allowed = previous
+                ? CombatTrigger.Damage | CombatTrigger.Target | CombatTrigger.Weapons | CombatTrigger.Turrets
+                : CombatTrigger.All;
+            if ((!previous && parts.Length != 6 && parts.Length != 7) || !int.TryParse(parts[0], out int seconds) || !bool.TryParse(parts[1], out bool alerts)
                 || !bool.TryParse(parts[2], out bool layout) || !bool.TryParse(parts[3], out bool expand)
                 || !int.TryParse(parts[4], out int mask) || (mask & ~(int)allowed) != 0
-                || (!previous && !bool.TryParse(parts[5], out hud)) || !ValidDuration(seconds))
+                || (!previous && !bool.TryParse(parts[5], out hud)) || (parts.Length == 7 && !bool.TryParse(parts[6], out neutrals)) || !ValidDuration(seconds))
             {
                 log?.Invoke("Combat settings: ignored a combat.txt in an old or invalid format.");
                 return;
             }
             if (previous) hud = layout || expand;
+            controls.IncludeNeutrals = neutrals;
             controls.CombatHud = hud;
             controls.ExpandInCombat = expand;
             controls.UseCombatLayout = layout;
@@ -201,16 +204,17 @@ namespace Marigold
         private static bool ValidDuration(int seconds) => seconds == 15 || seconds == 30 || seconds == 60 || seconds == 120;
 
         public static void SaveCombat(string path, SchematicControls controls, int seconds, bool alerts,
-            bool? useLayout = null, bool? expand = null, CombatTrigger? triggers = null, bool? hud = null)
+            bool? useLayout = null, bool? expand = null, CombatTrigger? triggers = null, bool? hud = null, bool? neutrals = null)
         {
             if (!ValidDuration(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
             bool enabled = useLayout ?? controls.UseCombatLayout;
             bool enlarge = expand ?? controls.ExpandInCombat;
             var mask = triggers ?? controls.CombatTriggers;
             if ((mask & ~CombatTrigger.All) != 0) throw new ArgumentOutOfRangeException(nameof(triggers));
-            // Turning an option on switches the HUD on. Other changes never do.
-            bool master = hud ?? (controls.CombatHud || useLayout == true || expand == true);
-            SaveText(CombatPath(path), seconds + "," + alerts + "," + enabled + "," + enlarge + "," + (int)mask + "," + master);
+            // Only the master switch opts the player into combat behavior.
+            bool master = hud ?? controls.CombatHud;
+            SaveText(CombatPath(path), seconds + "," + alerts + "," + enabled + "," + enlarge + "," + (int)mask + "," + master + "," + (neutrals ?? controls.IncludeNeutrals));
+            controls.IncludeNeutrals = neutrals ?? controls.IncludeNeutrals;
             controls.CombatHud = master;
             controls.UseCombatLayout = enabled;
             controls.ExpandInCombat = enlarge;
@@ -496,7 +500,7 @@ namespace Marigold
             SaveText(path, Export(c));
         }
 
-        private static void SaveText(string path, string text)
+        internal static void SaveText(string path, string text)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

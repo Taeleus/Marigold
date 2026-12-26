@@ -43,7 +43,7 @@ namespace Marigold
                         Id = bar.Id,
                         Name = bar.Name,
                         // Arrange HUD edits only the layout. Keep member order and labels read-only.
-                        Members = bar.Members,
+                        Members = bar.Live ? FindCustomBar(dynamicBars, bar.Id)?.Members ?? bar.Members : bar.Members,
                         Aliases = bar.Aliases,
                         Layout = HealthBarLayout.Parse(bar.Layout.Encode())
                     });

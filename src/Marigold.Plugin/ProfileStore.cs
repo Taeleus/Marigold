@@ -7,7 +7,7 @@ namespace Marigold
 {
     internal sealed class ProfileStore
     {
-        private const int Version = 7, MaxBlocks = 250000;
+        private const int Version = 8, MaxBlocks = 250000;
         public const int MaxProfiles = 64;
         private readonly bool revisions;
         private readonly Action<string> reportFileError;
@@ -438,6 +438,8 @@ namespace Marigold
                 throw new InvalidOperationException(Warning);
             Validate(next);
             int following = LowestAvailable(next);
+            // Fixed bars still use the 0.29.9 format. Only live rules need an extra field.
+            int outputVersion = next.Exists(p => p.CustomBars.Exists(bar => bar.Live)) ? Version : 7;
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -447,7 +449,7 @@ namespace Marigold
                     using (var w = new BinaryWriter(stream, Encoding.UTF8, true))
                     {
                         w.Write(0x4D475046);
-                        w.Write(Version);
+                        w.Write(outputVersion);
                         w.Write(next.Count);
                         w.Write(following);
                         foreach (var p in next)
@@ -484,7 +486,7 @@ namespace Marigold
                                     w.Write(b.BuildIntegrity);
                                     w.Write(b.MaxIntegrity);
                                 }
-                            WriteCustomBars(w, p);
+                            WriteCustomBars(w, p, outputVersion);
                         }
                     }
 
@@ -503,7 +505,7 @@ namespace Marigold
                         reader.ReadInt32();
                         prior = reader.ReadInt32();
                     }
-                    if (prior > 0 && prior < Version)
+                    if (prior > 0 && prior < outputVersion)
                     {
                         string archive = path + ".v" + prior + ".bak";
                         if (!File.Exists(archive))
@@ -663,7 +665,7 @@ namespace Marigold
                 }
         }
 
-        private static void WriteCustomBars(BinaryWriter writer, ShipProfile profile)
+        private static void WriteCustomBars(BinaryWriter writer, ShipProfile profile, int version)
         {
             writer.Write(profile.CustomBars.Count);
             if (profile.CustomBars.Count == 0)
@@ -683,6 +685,7 @@ namespace Marigold
                     writer.Write(alias.Key);
                     Text(writer, alias.Value, 256);
                 }
+                if (version >= 8) Text(writer, bar.Pattern, 512);
                 writer.Write(bar.Members.Length);
                 foreach (var member in bar.Members)
                     writer.Write(indices[member.Position]);
@@ -716,8 +719,9 @@ namespace Marigold
                         bar.Aliases.Add(key, Text(reader, 256));
                     }
                 }
+                if (version >= 8) bar.Pattern = Text(reader, 512);
                 int members = reader.ReadInt32();
-                if (profile.Blocks == null || members < 1 || members > profile.Blocks.Length
+                if (profile.Blocks == null || members < (bar.Live ? 0 : 1) || members > profile.Blocks.Length
                     || members > CustomHealthBars.MaximumMembers
                     || (totalMembers += members) > CustomHealthBars.MaximumMembers)
                     throw new InvalidDataException("Invalid custom-bar member count.");

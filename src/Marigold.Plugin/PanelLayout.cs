@@ -68,7 +68,7 @@ namespace Marigold
                     if (tab == 0)
                         return "Capture and import save when confirmed. The view changes apply now.";
                     if (tab == 8)
-                        return "Custom bars save with this ship. Use Save & share to keep system bars.";
+                        return "Edit a group or name match to add it to your default layout. Save system bars in Save & share.";
                     if (tab == 1 || tab == 2 || tab == 6 || tab == 7 || tab == 10 || tab == 15 || tab == 18 || tab == 20)
                         return "Ship and baseline actions save when confirmed. Display settings are separate.";
                     return "Display changes apply now. Save & share keeps them after restarting.";

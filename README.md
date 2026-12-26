@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.29.9**.
+Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.30.0**.
 
 ## Get started
 
@@ -53,7 +53,7 @@ In **Arrange HUD**, **Apply layout** saves custom bar changes with their ship. T
 
 When a ship has a saved layout, **Use on reconnect** lets you choose **My default** or **This ship's layout**. The choice applies immediately and is remembered for that ship. **Reload saved layout** reapplies the selected layout after unsaved edits. Use **Load my default now** when you want to try the default temporarily.
 
-Under **Named layouts**, enter a **Layout name** to save a reusable copy. Select an existing name from the dropdown to load it. **Copy or paste layout** shares display settings such as schematic and standard health-bar layouts, colors and filters. Custom bars belong to their ship. After pasting, save the result as your default or for this ship if you want it to load automatically.
+Under **Named layouts**, enter a **Layout name** to save a reusable copy. Select an existing name from the dropdown to load it. **Copy or paste layout** shares display settings such as schematic and standard health-bar layouts, colors and filters. Custom bars and default bar rules are excluded from clipboard sharing. After pasting, save the result as your default or for this ship if you want it to load automatically.
 
 Shortcuts are optional and start unbound. English and Spanish are available, with English fallback for some messages.
 
@@ -83,9 +83,11 @@ Under **Named layouts**, preview placement or select a saved layout and enter an
 
 On the **Combat** page, **Enable combat HUD** is the master switch. Leave it off to keep your usual HUD. When it is on, enable **Expand schematic during combat**, **Use combat layout**, or both. Switching layouts alone keeps your current compact or expanded view. In **Arrange HUD**, the button at the top left switches between **Cruise HUD** and **Combat HUD**, so you can arrange each one directly. Custom bars you change in the Combat HUD view look different only in combat; the rest keep following their normal look. **Arrange combat HUD** on the Combat page opens Arrange HUD on that view.
 
-The default combat triggers are a shared WeaponCore target lock, weapons fire and a new hit. Automatic turret fire, **WeaponCore enemy detected** and **Torpedoes inbound** are off by default. The Combat page lists every trigger, so you can choose which events count. The timer and triggers are always visible and also drive combat-only bars, even with the master switch off. [Set up a combat layout](docs/COMMANDS.md#combat-layouts-and-alerts).
+Fresh setups have **Enable combat HUD** off. **Use combat layout** and all six triggers are preselected. Arrange and apply a combat layout before using it. Expansion stays off unless selected. Combat-only bars, critical system alerts, sounds and PDC warnings require the master switch. [Set up a combat layout](docs/COMMANDS.md#combat-layouts-and-alerts).
 
-The optional PDC warning flashes when WeaponCore detects a threat and a point defense weapon on your grid is switched off. It does not check ammunition or the Projectiles toggle. Combat sounds and PDC warnings work even with automatic HUD changes off. Use `/mg hide` to silence both until you show Marigold again.
+**Include neutral grids** lets owned neutral contacts reported by WeaponCore trigger enemy detection and its optional sound. It starts off. Friendly and unowned grids are excluded.
+
+The optional PDC warning flashes when WeaponCore detects a threat and a point defense weapon on your grid is switched off. It does not check ammunition or the Projectiles toggle. To use alerts without changing your view, enable the combat HUD and turn off both layout switching and expansion. Use `/mg hide` to silence both until you show Marigold again.
 
 Optional system warnings trigger when integrity drops below 25%. For custom bars, set **Warn below total integrity** to 25%, 50% or 75%. Warnings that arrive during the five-second cooldown appear together when it ends. Repairs cancel pending warnings. If a block’s integrity is unreadable, threshold bars stay visible and warnings wait until the group is definitely below the threshold.
 
@@ -102,14 +104,16 @@ Use **Bar colors** to choose a healthy color or match the schematic outline. Spl
 | **Block states** | How many blocks are healthy, damaged, non-functional, missing or unreadable | All bars |
 | **Integrity** | One block’s remaining health | Single block |
 | **Combined integrity** | Total remaining integrity divided by total maximum integrity | Systems and groups |
-| **Segmented integrity** | One equal slot per block, each filled independently | Groups up to 512 blocks |
+| **Segmented integrity** | One slot per system on Overall or per block on other bars | Overall, systems up to 32 blocks, groups up to 512 blocks |
 | **Individual integrity** | A separate bar for each block | Groups up to 32 blocks |
 
 In integrity modes, fill shows remaining health and color shows the block’s state. A missing drive contributes zero. A question mark means a reading is unavailable. Higher-capacity blocks contribute more to the combined percentage.
 
 ### Custom health bars
 
-Want to watch one coilgun, a group of drives or a bank of PDCs? Open **Bars → Add custom bar**, then find a named block or terminal group. Custom bars track blocks from the main ship's baseline and save with that ship and its baseline versions.
+Under **Bars → Add custom bar**, choose **Single block** or **Terminal group** for a fixed baseline list. Choose **Name match** for a live list. Enter `Drives;PDC * Improv` to match either name on the controlled grid, including blocks added later. [Pattern examples and limits](docs/COMMANDS.md#custom-bars).
+
+To reuse a group or name match, position it in **Arrange HUD**, apply, then choose **Edit bar → Add to default layout**. Ships using your default inherit the rule once they have a baseline and matching blocks. A ship bar with the same name takes priority. Remove inherited rules under **Manage custom bars**.
 
 Single blocks default to **Integrity**. Groups of up to 512 blocks default to **Segmented integrity**. Use **Combined integrity** for larger groups. If each segment has fewer than four pixels, the bar temporarily shows the combined value. Widen it in **Arrange HUD** to see the segments again. Existing bars keep **Block states** until you change them.
 
@@ -157,7 +161,7 @@ Wireframe modes draw from block bounds. **Textured Ship** uses available models,
 
 ## Install a local package
 
-**Back up before upgrading.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Saving a profile upgrades older databases to format 7. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your backup from before the upgrade. Keep newer data separately.
+**Back up before upgrading.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Fixed bars use format 7. Saving a live name match upgrades the profile database to format 8, which 0.29.9 cannot read. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your backup from before the upgrade. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 

@@ -50,15 +50,22 @@ namespace Marigold
             return false;
         }
 
-        // A grid counts as an enemy only when one of its owners is hostile to you. Neutral and unowned grids do not.
-        private static bool IsEnemyGrid(VRage.Game.Entity.MyEntity entity)
+        // An owned neutral may opt into detection. Never count debris or friendly co-owners as neutral.
+        private bool IsEnemyGrid(VRage.Game.Entity.MyEntity entity)
         {
             var target = entity as IMyCubeGrid;
             var player = MyAPIGateway.Session?.LocalHumanPlayer;
             if (target == null || player == null || target.BigOwners == null) return false;
+            bool neutral = false, friendly = false;
             foreach (long owner in target.BigOwners)
-                if (player.GetRelationTo(owner) == VRage.Game.MyRelationsBetweenPlayerAndBlock.Enemies) return true;
-            return false;
+            {
+                if (owner == 0) continue;
+                var relation = player.GetRelationTo(owner);
+                if (relation == VRage.Game.MyRelationsBetweenPlayerAndBlock.Enemies) return true;
+                if (relation == VRage.Game.MyRelationsBetweenPlayerAndBlock.Neutral) neutral = true;
+                else friendly = true;
+            }
+            return controls.CountsAsThreat(false, neutral, friendly);
         }
 
         private readonly PdcMonitor pdcMonitor = new PdcMonitor
@@ -72,7 +79,7 @@ namespace Marigold
         // The warning shows only while WeaponCore reports enemies or torpedoes, and checks the PDCs only then.
         private void UpdatePdcWarning(double now)
         {
-            if (!controls.Visible || !controls.PdcWarning || grid == null || previewBlocks != null || recoveryPreview != null
+            if (!controls.CombatHud || !controls.Visible || !controls.PdcWarning || grid == null || previewBlocks != null || recoveryPreview != null
                 || !PdcMonitor.HasQuery(weaponDefinitions.WeaponApi))
             {
                 pdcMonitor.Stop();
@@ -87,7 +94,7 @@ namespace Marigold
 
         private void DrawPdcWarning()
         {
-            if (!controls.Visible || MyHud.MinimalHud || pdcStatus.Ready || pdcStatus.Total == 0 || grid == null || faulted || MyAPIGateway.Gui == null
+            if (!controls.CombatHud || !controls.Visible || MyHud.MinimalHud || pdcStatus.Ready || pdcStatus.Total == 0 || grid == null || faulted || MyAPIGateway.Gui == null
                 || MyAPIGateway.Gui.IsCursorVisible || MyHud.CutsceneHud)
                 return;
             string off = pdcStatus.Off > 0 ? pdcStatus.Off + " " + UiText.Get(controls.Language, "off") : null;
@@ -116,7 +123,7 @@ namespace Marigold
 
         private void UpdateCombat(double now, bool visible)
         {
-            if (!visible || !controls.Visible)
+            if (!controls.CombatHud || !visible || !controls.Visible)
             {
                 combatMonitor.Stop();
                 combatActivity.ClearSignals();
@@ -193,9 +200,21 @@ namespace Marigold
             alerts.Begin(reference);
             for (int i = 1; i < ShipHealth.Names.Length; i++)
                 alerts.Observe(ShipHealth.Names[i], UiText.Get(controls.Language, ShipHealth.Names[i]),
-                    controls.CriticalAlerts ? 25 : 0, health.Integrity[i]);
+                    controls.CombatHud && controls.CriticalAlerts ? 25 : 0, health.Integrity[i]);
             // While the combat layout is showing, a custom bar's alert follows its combat look.
             bool combatLook = controls.CombatHud && controls.UseCombatLayout && combatLayout != null && InCombat;
+            var systems = (combatLook ? combatLayout : controls).HealthBars.Bars;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                var rule = systems[i];
+                if (!rule.Enabled || rule.Mode != BarMode.Segmented || rule.AlertPercent == 0) continue;
+                for (int slot = 0; slot < health.SegmentCount(i); slot++)
+                {
+                    var caption = i == 0 ? UiText.Get(controls.Language, ShipHealth.Names[slot + 1])
+                        : UiText.Get(controls.Language, ShipHealth.Names[i]) + " " + (slot + 1);
+                    alerts.Observe("system:" + i + "#" + slot, caption, rule.AlertPercent, health.Segment(i, slot));
+                }
+            }
             foreach (var view in customBarViews)
             {
                 var layout = combatLook && combatBars.TryGetValue(view.Bar.Id, out var own) ? own : view.Bar.Layout;
@@ -208,7 +227,13 @@ namespace Marigold
                         var totals = new IntegrityTotals();
                         if (view.Health.Details.TryGetValue(view.Aligned.Members[slot].Position, out var member) && member.State != 4)
                             totals.Add(member);
-                        alerts.Observe(view.Bar.Id + "#" + slot, view.Bar.Caption(slot), layout.AlertPercent, totals);
+                        string key = view.Bar.Id + "#" + slot;
+                        if (view.Dynamic)
+                        {
+                            var p = view.Aligned.Members[slot].Position;
+                            key = view.Bar.Id + "#" + p.X + "/" + p.Y + "/" + p.Z;
+                        }
+                        alerts.Observe(key, view.Bar.Caption(slot), layout.AlertPercent, totals);
                     }
                     continue;
                 }
@@ -239,7 +264,7 @@ namespace Marigold
         private Task<BuildResult> pending;
         private int generation;
         private BlockSample[] lastObservation;
-        private int lastObservationGeneration = -1;
+        private int lastObservationGeneration = -1, lastSegmentMask = -1;
 
         private sealed class Reference
         {
@@ -743,7 +768,7 @@ namespace Marigold
             StationGrid[] station,
             string styles,
             bool outlineOnly,
-            CustomBarView[] customBars
+            CustomBarView[] customBars, int segmentMask
         )
         {
             var timer = Stopwatch.StartNew();
@@ -758,7 +783,7 @@ namespace Marigold
             };
             try
             {
-                result.Health = ShipHealth.Build(reference, snapshot);
+                result.Health = ShipHealth.Build(reference, snapshot, segmentMask);
                 BuildCustomBarHealth(customBars, snapshot);
                 result.CustomBars = customBars;
                 var boxes = new List<Box3>();
@@ -1071,6 +1096,7 @@ namespace Marigold
             {
                 MyLog.Default.WriteLineAndConsole("[Marigold] Display settings: " + e.Message);
             }
+            ReadDefaultBars();
             combatLayout = DisplaySettings.LoadPreferences(settingsPath, controls,
                 message => MyLog.Default.WriteLineAndConsole("[Marigold] " + message));
             try { combatBars = DisplaySettings.LoadCombatBars(settingsPath); }
@@ -1428,7 +1454,14 @@ namespace Marigold
                     references.TryGetValue(grid, out reference);
                     var baseline = recoveryPreview ?? previewBlocks ?? (reference == null ? null : reference.Blocks);
                     var station = SampleStation();
-                    if (!stationModeActive
+                    if (recoveryPreview == null && previewBlocks == null)
+                        RefreshMembership(reference, now);
+                    int segmentMask = 0;
+                    for (int i = 1; i < ShipHealth.Names.Length; i++)
+                        if (controls.HealthBars.Bars[i].Mode == BarMode.Segmented ||
+                            combatLayout?.HealthBars.Bars[i].Mode == BarMode.Segmented)
+                            segmentMask |= 1 << i;
+                    if (!stationModeActive && lastSegmentMask == segmentMask
                         && lastObservationGeneration == generation
                         && ObservationCache.Same(lastObservation, snapshot))
                     {
@@ -1438,6 +1471,7 @@ namespace Marigold
                         return;
                     }
 
+                    lastSegmentMask = segmentMask;
                     lastObservation = snapshot;
                     lastObservationGeneration = generation;
                     int version = generation, detail = controls.Detail, page = controls.Page;
@@ -1459,7 +1493,7 @@ namespace Marigold
                         station,
                         styles,
                         outlineOnly,
-                        customBars
+                        customBars, segmentMask
                     ));
                     snapshotMs = timer.Elapsed.TotalMilliseconds;
                     dirty = false;

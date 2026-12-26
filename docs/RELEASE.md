@@ -35,7 +35,7 @@ The local Legacy 0.29.9 beta passed the in-game checklist, including layout pers
 
 Close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The first save after upgrading an older profile database preserves a versioned copy alongside the rolling backup.
 
-The [observer regression test](../tests/Marigold.ObserverChecks/StabilizationChecks.cs) reads a format 6 profile from 0.23.1, checks the custom bar settings, saves in format 7 and verifies the original backup stays byte-identical after two saves. Older builds that only read format 6 or earlier need their original data. Restore the full pre-test copy with the game closed or test in a separate game data folder.
+The [observer regression test](../tests/Marigold.ObserverChecks/StabilizationChecks.cs) reads a format 6 profile from 0.23.1, checks the custom bar settings, saves in format 7 and verifies the original backup stays byte-identical after two saves. The first live name rule upgrades the database to format 8. The live bar checks verify that the original format 7 file is preserved. Older builds need compatible data. Restore the full pre-test copy with the game closed or test in a separate game data folder.
 
 ## Test the pinned source
 

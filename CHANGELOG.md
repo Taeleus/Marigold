@@ -4,6 +4,16 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
+## 0.30.0 — In development
+
+- Opt into neutral grid detection for WeaponCore combat triggers and the enemy sound.
+- Choose **Name match** for custom bars that follow terminal names as blocks are added or renamed. Saving a live rule requires profile format 8. Back up before testing.
+- Choose **Segmented** for Overall or systems with up to 32 blocks. Percentages and warnings work per segment.
+- Copy a group or name rule to your default layout and reuse its position on other ships. Ship-specific layouts and same-name bars take priority.
+
+- **Enable combat HUD** starts off and now pauses combat-only bars, combat sounds, PDC warnings and critical system alerts as well as layout changes.
+- New setups preselect **Use combat layout** and all six triggers. Expansion stays off. Enemy and torpedo sounds start muted with **Notification 2** and **Lock acquired** selected. Saved preferences are preserved.
+
 ## 0.29.9 — Combat HUD, integrity bars and saved ships
 
 Since 0.17.17, Marigold has gained a six-page menu, individual and grouped integrity bars, separate cruise and combat layouts, optional WeaponCore alerts and a larger saved ship library. [Back up your data](README.md#your-saved-data) before upgrading. Saving an older profile database converts it to format 7, which 0.17.x cannot read.

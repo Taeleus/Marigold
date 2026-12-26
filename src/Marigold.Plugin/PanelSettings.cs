@@ -170,15 +170,15 @@ namespace Marigold
 
 
             private void ChangeCombat(int seconds, bool alerts, bool? useLayout = null,
-                bool? expand = null, CombatTrigger? triggers = null, bool? hud = null)
+                bool? expand = null, CombatTrigger? triggers = null, bool? hud = null, bool? neutrals = null)
             {
                 try
                 {
-                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts, useLayout, expand, triggers, hud);
-                    if (!owner.controls.CombatHud) owner.combatActivity.ResolveView(false, false);
+                    DisplaySettings.SaveCombat(owner.settingsPath, owner.controls, seconds, alerts, useLayout, expand, triggers, hud, neutrals);
+                    if (!owner.controls.CombatHud) owner.combatActivity.Reset();
                     if (useLayout.HasValue || expand.HasValue || triggers.HasValue || hud.HasValue)
                         RecreateControls(false);
-                    if (!alerts)
+                    if (!alerts || !owner.controls.CombatHud)
                         foreach (string name in ShipHealth.Names)
                             owner.alerts.Remove(name);
                 }
@@ -207,17 +207,17 @@ namespace Marigold
                 {
                     CheckField("Enable combat HUD", settings.CombatHud,
                         value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, hud: value));
-                    Note("Off keeps your HUD as it is during combat. Combat-only bars still follow the triggers.");
+                    Note("Off pauses combat switching, combat-only bars, warnings and sounds. Your choices are kept.");
                     Heading("When combat starts");
                     CheckField("Expand schematic during combat", settings.ExpandInCombat,
                         value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, expand: value))
                         .Enabled = settings.CombatHud;
-                    CheckField("Use combat layout", settings.UseCombatLayout && owner.combatLayout != null,
+                    CheckField("Use combat layout", settings.UseCombatLayout,
                         value => ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, useLayout: value))
-                        .Enabled = settings.CombatHud && owner.combatLayout != null;
+                        .Enabled = settings.CombatHud;
                     ActionControl("Arrange combat HUD...", () => ArrangeHud(true));
                     if (owner.combatLayout == null)
-                        Note("Arrange and apply a combat HUD once to create it. Leave both options off to keep your usual HUD.");
+                        Note("Arrange and apply a combat HUD to create the layout. Until then, your usual layout stays in use.");
                     int[] durations = { 15, 30, 60, 120 };
                     ChoiceField("Return to normal after", new[] { "15 s", "30 s", "60 s", "120 s" },
                         Array.IndexOf(durations, settings.CombatSeconds), index =>
@@ -234,13 +234,16 @@ namespace Marigold
                 }, () =>
                 {
                     Heading("What counts as combat");
+                    CheckField("Include neutral grids", settings.IncludeNeutrals, value =>
+                        ChangeCombat(settings.CombatSeconds, settings.CriticalAlerts, neutrals: value))
+                        .SetToolTip(T("Count owned neutral grids in WeaponCore enemy detection and its sound."));
                     Trigger("WeaponCore target lock", CombatTrigger.Target, hasFocus,
                         "A shared target keeps combat active until the lock is released.");
                     Trigger("Weapons firing", CombatTrigger.Weapons, true, "Your weapons are firing.");
                     Trigger("Automatic turret fire", CombatTrigger.Turrets, true, "Automatic turrets are firing.");
                     Trigger("Taking damage", CombatTrigger.Damage, true, "Your ship takes damage.");
                     Trigger("WeaponCore enemy detected", CombatTrigger.Enemy, hasEnemy,
-                        "Hostile grids WeaponCore detects. Neutral and friendly grids do not count.");
+                        "WeaponCore detects a hostile grid or an owned neutral grid if included.");
                     Trigger("Torpedoes inbound", CombatTrigger.Torpedoes, hasInbound,
                         "Uses WeaponCore's own count of projectiles locked on to you, whoever fired them.");
                     var available = CombatTrigger.Damage | CombatTrigger.Weapons | CombatTrigger.Turrets

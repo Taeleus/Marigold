@@ -13,6 +13,8 @@ namespace Marigold
         private int reconcile;
         private bool initialized;
 
+        public bool TrySample(Point3 position, out BlockSample block) => values.TryGetValue(position, out block);
+
         public bool Ready
         {
             get

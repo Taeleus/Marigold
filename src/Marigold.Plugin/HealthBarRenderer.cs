@@ -71,12 +71,13 @@ namespace Marigold
                 bool disabled = health.Counts[group, 2] + health.Counts[group, 3] > 0;
                 if (!ShowBar(layout, disabled || health.Counts[group, 1] > 0, disabled,
                     health.Integrity[group].KnownFraction, ref faultUntil[group], health.Integrity[group].Unknown > 0)) continue;
-                bool split = group == 2 && layout.PowerMask != 0;
+                int segments = layout.Mode == BarMode.Segmented ? health.SegmentCount(group) : 0;
+                bool split = segments == 0 && group == 2 && layout.PowerMask != 0;
                 var bounds = HudLayoutGeometry.Bar(screen, layout, split);
                 float width = bounds.Width, height = (float)(layout.Height * screen.Y);
                 float x = bounds.X, y = bounds.Y;
                 int total = health.Total(group);
-                bool integrity = layout.Mode == BarMode.Combined;
+                bool integrity = layout.Mode != BarMode.States;
                 if (layout.Label)
                 {
                     string text = UiText.Get(controls.Language, ShipHealth.Names[group]);
@@ -101,6 +102,19 @@ namespace Marigold
                 MyRenderProxy.DrawSprite(Texture, ref background, null, new Color(12, 22, 32, (byte)(210 * layout.Opacity)), 0, false, false);
                 if (total == 0)
                     continue;
+                if (segments > 0 && width >= 4 * segments)
+                {
+                    var body = new RectangleF(x, y, width, height);
+                    bool numbers = layout.SegmentPercent && HudLayoutGeometry.SegmentNumbersFit(width, segments);
+                    for (int slot = 0; slot < segments; slot++)
+                    {
+                        var cell = HudLayoutGeometry.Item(body, true, slot, segments, 2);
+                        var totals = health.Segment(group, slot);
+                        DrawIntegrity(cell, totals, layout.Opacity);
+                        if (numbers && totals.Maximum > 0) DrawSegmentNumber(cell, totals.Percent, layout.Opacity);
+                    }
+                    continue;
+                }
                 double offset = 0;
                 int[, ] sections = split && !integrity ? health.PowerSections(layout.PowerMask) : null;
                 for (int section = 0; section < (split ? 4 : 1); section++)

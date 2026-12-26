@@ -188,7 +188,7 @@ namespace Marigold
             for (int i = 0; i < a.Length; i++)
             {
                 result.Bars[i] = HealthBarLayout.Parse(a[i]);
-                if (result.Bars[i].Mode > BarMode.Combined)
+                if (result.Bars[i].Mode > BarMode.Segmented)
                     throw new InvalidDataException("Unsupported system bar type.");
             }
             return result;

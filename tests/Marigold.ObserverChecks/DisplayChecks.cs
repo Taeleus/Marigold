@@ -483,6 +483,17 @@ internal static class DisplayChecks
                 && migrated.CombatTriggers == (CombatTrigger.Weapons | CombatTrigger.Turrets)
                 && File.ReadAllText(preference) == old, "Preserve 0.29.7 preferences without writing on load");
         }
+        File.WriteAllText(preference, "30,False,True,False,63,True");
+        var detection = new SchematicControls();
+        DisplaySettings.LoadCombat(defaultsPath, detection);
+        Check(detection.CombatHud && !detection.IncludeNeutrals && !detection.CountsAsThreat(false, true, false)
+            && detection.CountsAsThreat(true, false, false), "Older settings retain hostile-only detection");
+        DisplaySettings.SaveCombat(defaultsPath, detection, 30, false, neutrals: true);
+        detection = new SchematicControls();
+        DisplaySettings.LoadCombat(defaultsPath, detection);
+        Check(detection.CountsAsThreat(false, true, false) && !detection.CountsAsThreat(false, false, false)
+            && !detection.CountsAsThreat(false, true, true) && !detection.CountsAsThreat(false, false, true),
+            "Neutral opt-in persists and excludes ownerless and friendly grids");
         var normalBar = new CustomHealthBar();
         var inherited = new CustomHealthBar();
         inherited.InheritLayout(normalBar.Layout);
@@ -506,7 +517,7 @@ internal static class DisplayChecks
         DisplaySettings.LoadCombat(defaultsPath, fresh);
         Check(!fresh.CombatHud && !fresh.ExpandInCombat && fresh.UseCombatLayout && fresh.CombatSeconds == 30,
             "A profile with no combat file starts with the combat HUD and expansion off");
-        DisplaySettings.SaveCombat(defaultsPath, fresh, 120, false, true, false, CombatTrigger.Weapons);
+        DisplaySettings.SaveCombat(defaultsPath, fresh, 120, false, true, false, CombatTrigger.Weapons, hud: true);
         var reloaded = new SchematicControls();
         DisplaySettings.LoadCombat(defaultsPath, reloaded);
         Check(reloaded.CombatHud && reloaded.UseCombatLayout && !reloaded.ExpandedForFlight(true) && reloaded.CombatSeconds == 120
@@ -516,7 +527,8 @@ internal static class DisplayChecks
         DisplaySettings.SaveCombat(defaultsPath, fresh, 30, true);
         Check(!fresh.CombatHud, "Other combat changes never switch the HUD back on");
         DisplaySettings.SaveCombat(defaultsPath, fresh, 30, true, expand: true);
-        Check(fresh.CombatHud && fresh.ExpandInCombat, "Choosing an option switches the combat HUD on");
+        Check(!fresh.CombatHud && fresh.ExpandInCombat, "Changing an action does not opt into combat");
+        DisplaySettings.SaveCombat(defaultsPath, fresh, 30, true, hud: true);
         reloaded = new SchematicControls();
         DisplaySettings.LoadCombat(defaultsPath, reloaded);
         Check(reloaded.CombatHud && reloaded.ExpandInCombat && reloaded.CombatSeconds == 30, "Combat preferences survive restart");

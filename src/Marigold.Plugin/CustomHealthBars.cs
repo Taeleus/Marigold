@@ -1,8 +1,154 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Marigold
 {
+    // Patterns are evaluated only during a membership refresh, never during HUD drawing.
+    internal sealed class BarNameMatch
+    {
+        private readonly Regex regex;
+        private readonly string[][] alternatives;
+        private readonly Stopwatch elapsed = new Stopwatch();
+
+        public BarNameMatch(string pattern)
+        {
+            if (string.IsNullOrWhiteSpace(pattern) || pattern.Length > 128)
+                throw new InvalidOperationException("Enter a name pattern of 1 to 128 characters.");
+            if (pattern.StartsWith("regex:", StringComparison.OrdinalIgnoreCase))
+            {
+                string expression = pattern.Substring(6).Trim();
+                if (expression.Length == 0) throw new InvalidOperationException("Enter a regular expression after regex:.");
+                try
+                {
+                    regex = new Regex(expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                        TimeSpan.FromMilliseconds(5));
+                }
+                catch (ArgumentException) { throw new InvalidOperationException("Invalid regular expression."); }
+                return;
+            }
+            string[] patterns = pattern.Split(';');
+            alternatives = new string[patterns.Length][];
+            for (int i = 0; i < patterns.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(patterns[i])) throw new InvalidOperationException("Remove the empty name pattern.");
+                alternatives[i] = patterns[i].Trim().Split(new[] { '*' }, StringSplitOptions.RemoveEmptyEntries);
+            }
+        }
+
+        public bool Matches(string name)
+        {
+            if (name == null) return false;
+            if (regex != null)
+            {
+                elapsed.Start();
+                try
+                {
+                    bool match = regex.IsMatch(name);
+                    if (elapsed.ElapsedMilliseconds >= 10) throw new RegexMatchTimeoutException();
+                    return match;
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    throw new InvalidOperationException("Name match timed out. Simplify the expression.");
+                }
+                finally { elapsed.Stop(); }
+            }
+            foreach (var parts in alternatives)
+            {
+                int offset = 0;
+                foreach (string part in parts)
+                {
+                    int at = name.IndexOf(part, offset, StringComparison.OrdinalIgnoreCase);
+                    if (at < 0) { offset = -1; break; }
+                    offset = at + part.Length;
+                }
+                if (offset >= 0) return true;
+            }
+            return false;
+        }
+    }
+
+    internal static class LiveMembers
+    {
+        // A rename removes the member. A destroyed block keeps its slot until the session ends.
+        public static CustomHealthBar Resolve(CustomHealthBar rule, CustomHealthBar previous,
+            Dictionary<Point3, BlockSample> members, Func<Point3, bool> present)
+        {
+            if (previous != null && rule.Pattern == previous.Pattern && rule.GroupName == previous.GroupName)
+                foreach (var old in previous.Members)
+                    if (!present(old.Position) && members.Count < CustomHealthBars.MaximumMembers)
+                        members[old.Position] = old;
+            if (members.Count == 0) return null;
+            var bar = rule.Copy();
+            if (bar.Layout.Mode == BarMode.Individual && members.Count > CustomHealthBars.MaxIndividual)
+                bar.Layout.Mode = BarMode.Combined;
+            var ordered = new List<BlockSample>(members.Values);
+            ordered.Sort((a, b) =>
+            {
+                int x = a.Position.X.CompareTo(b.Position.X);
+                int y = a.Position.Y.CompareTo(b.Position.Y);
+                return x != 0 ? x : y != 0 ? y : a.Position.Z.CompareTo(b.Position.Z);
+            });
+            bar.Members = ordered.ToArray();
+            return bar;
+        }
+    }
+
+    internal static class DefaultBars
+    {
+        public static IEnumerable<CustomHealthBar> Inherited(List<CustomHealthBar> templates,
+            List<CustomHealthBar> own, bool shipLayout)
+        {
+            if (shipLayout) yield break;
+            foreach (var bar in templates)
+                if (!own.Exists(item => string.Equals(item.Name, bar.Name, StringComparison.OrdinalIgnoreCase)))
+                    yield return bar;
+        }
+
+        public static CustomHealthBar Template(CustomHealthBar bar)
+        {
+            if ((!bar.Live && string.IsNullOrWhiteSpace(bar.GroupName)) || string.IsNullOrWhiteSpace(bar.Name)
+                || bar.Name.Length > 128 || bar.GroupName.Length > 256 || bar.Live && bar.GroupName.Length > 0
+                || bar.Layout.PowerMask != 0)
+                throw new InvalidOperationException("Choose a named group or name match and enter a bar name.");
+            if (bar.Live) new BarNameMatch(bar.Pattern);
+            return new CustomHealthBar { Name = bar.Name.Trim(), GroupName = bar.GroupName,
+                Pattern = bar.Pattern, Layout = bar.Layout.Copy() };
+        }
+
+        private static string Pack(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
+        private static string Unpack(string s) => Encoding.UTF8.GetString(Convert.FromBase64String(s));
+        public static string Encode(List<CustomHealthBar> bars)
+        {
+            var lines = new List<string>();
+            foreach (var bar in bars)
+                lines.Add(string.Join("\t", bar.Id, Pack(bar.Name), Pack(bar.GroupName), Pack(bar.Pattern), bar.Layout.Encode()));
+            return string.Join("\n", lines);
+        }
+
+        public static List<CustomHealthBar> Parse(string text)
+        {
+            var bars = new List<CustomHealthBar>();
+            foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var a = line.Split('\t');
+                if (a.Length != 5 || !Guid.TryParseExact(a[0], "N", out _) || bars.Count >= CustomHealthBars.MaximumBars)
+                    throw new InvalidDataException("Invalid default bar list.");
+                var bar = Template(new CustomHealthBar { Name = Unpack(a[1]), GroupName = Unpack(a[2]),
+                    Pattern = Unpack(a[3]), Layout = HealthBarLayout.Parse(a[4]) });
+                bar.Id = a[0];
+                if (bars.Exists(b => b.Id == bar.Id || string.Equals(b.Name, bar.Name, StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidDataException("Duplicate default bar.");
+                bars.Add(bar);
+            }
+            return bars;
+        }
+    }
+
     // Members are expected baseline blocks, not the current contents of a terminal group.
     // Keeping that snapshot makes a destroyed member stay missing until it is repaired.
     internal sealed class CustomHealthBar
@@ -10,6 +156,8 @@ namespace Marigold
         public string Id = Guid.NewGuid().ToString("N");
         public string Name = "Custom bar";
         public string GroupName = "";
+        public string Pattern = "";
+        public bool Live => Pattern.Length != 0;
         // Only a new, unsaved duplicate borrows another bar's observations.
         public string PreviewSourceId;
 
@@ -59,6 +207,7 @@ namespace Marigold
                 Id = Id,
                 Name = Name,
                 GroupName = GroupName,
+                Pattern = Pattern,
                 Layout = Layout.Copy(),
                 Aliases = new Dictionary<int, string>(Aliases),
                 Members = (BlockSample[])Members.Clone()
@@ -332,7 +481,8 @@ namespace Marigold
             if (bar == null || !Guid.TryParseExact(bar.Id, "N", out id)
                 || string.IsNullOrWhiteSpace(bar.Name) || bar.Name.Length > 128
                 || bar.GroupName == null || bar.GroupName.Length > 256
-                || bar.Members == null || bar.Members.Length == 0 || bar.Members.Length > MaximumMembers
+                || bar.Members == null || bar.Pattern == null || bar.Pattern.Length > 128 || (bar.Live && (bar.GroupName.Length != 0 || bar.Members.Length != 0))
+                || (!bar.Live && bar.Members.Length == 0) || bar.Members.Length > MaximumMembers
                 || bar.Layout == null || bar.Layout.PowerMask != 0)
                 throw new InvalidOperationException("Invalid custom health bar.");
             if (bar.Layout.Mode == BarMode.Individual && bar.Members.Length > MaxIndividual)
@@ -364,7 +514,7 @@ namespace Marigold
             {
                 var first = a[i];
                 var second = b[i];
-                if (first.Id != second.Id || first.Name != second.Name || first.GroupName != second.GroupName
+                if (first.Id != second.Id || first.Name != second.Name || first.GroupName != second.GroupName || first.Pattern != second.Pattern
                     || first.Layout.Encode() != second.Layout.Encode() || first.Members.Length != second.Members.Length)
                     return false;
                 if (first.Aliases.Count != second.Aliases.Count) return false;

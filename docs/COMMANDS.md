@@ -93,18 +93,18 @@ Capture/clear/delete/recover and blueprint acceptance require a second identical
 Open the **Combat** page. **Enable combat HUD** is the master switch. Leave it off for a fixed HUD. **Expand schematic during combat** works on its own. To switch layouts without changing your compact or expanded view, enable only **Use combat layout**.
 
 1. Save your normal layout, then choose **Arrange combat HUD** on the Combat page. Arrange HUD opens on the Combat HUD view, which you can switch with the button at the top left.
-2. Arrange the HUD you want in combat and apply it, then enable **Use combat layout**. Custom bars you change in this view look different only in combat.
+2. Arrange the HUD you want in combat and apply it, then enable **Enable combat HUD** with **Use combat layout** checked. Custom bars you change in this view look different only in combat.
 3. Return to flight. Your cruise layout stays in place until combat starts. Combat temporarily changes ship placement and system bars. Custom bars, filters and rendering mode stay with the active ship. Opening the panel shows the normal layout.
 
-**Use combat layout** starts on, but it only applies once **Enable combat HUD** is on. With the master switch on, the combat bars follow the combat layout's own settings, so use **Edit combat bars...** on the Bars page to change them. With either option or an **In combat** bar enabled, choose **Return to normal after** (15, 30, 60 or 120 seconds). The timer restarts with each trigger. Choose any combination of triggers on the same page.
+**Use combat layout** starts on, but it only applies once **Enable combat HUD** is on. With the master switch on, the combat bars follow the combat layout's own settings, so use **Edit combat bars...** on the Bars page to change them. With either option or an **In combat** bar enabled, choose **Return to normal after** (15, 30, 60 or 120 seconds). The timer restarts with each trigger. All six triggers start selected. Turn off any you do not want.
 
 - **WeaponCore target lock** appears when supported. A crewmate’s shared lock also counts. The countdown starts when the lock ends.
 - **Weapons firing** watches fixed guns and directly controlled turrets on the grid you are piloting. Scripted fixed guns can also count.
-- **Automatic turret fire** is off by default. Enable it to include turrets the game reports as unattended.
-- **Sounds** (Combat page, off by default, needs WeaponCore) can play one of the game's own cues when an enemy is detected or a torpedo is inbound after a quiet spell. They follow your game volume.
+- **Automatic turret fire** includes turrets the game reports as unattended.
+- **Sounds** (Combat page, off by default, needs WeaponCore) can play one of the game's own cues when an enemy is detected or a torpedo is inbound after a quiet spell. The default cues are **Notification 2** for enemies and **Lock acquired** for torpedoes. They follow your game volume.
 - **Taking damage** reacts to a new hit.
 
-**WeaponCore enemy detected** looks for hostile grids. **Torpedoes inbound** uses WeaponCore’s count of locked projectiles, which can include other ammunition. The optional PDC warning checks for switched-off weapons that list projectiles first, regardless of the Projectiles toggle. Sounds and PDC warnings are independent of layout switching. `/mg hide` pauses both.
+**WeaponCore enemy detected** looks for hostile grids. Turn on **Include neutral grids** to include owned neutral grids reported by WeaponCore. It starts off. The enemy sound uses the same filter. Friendly and unowned grids are excluded. **Torpedoes inbound** uses WeaponCore’s count of locked projectiles, which can include other ammunition. The optional PDC warning checks for switched-off weapons that list projectiles first, regardless of the Projectiles toggle. Sounds, PDC warnings, critical system alerts and combat-only bars require **Enable combat HUD**. Layout switching is optional. `/mg hide` pauses both.
 
 In **Options → Keyboard shortcuts**, bind **Switch cruise / combat view** to switch manually until the next automatic transition or grid change. The master switch must be on.
 
@@ -146,13 +146,19 @@ The main profile database and each ship’s version database each hold up to 250
 
 **Block states** counts baseline blocks by condition. Default colors are blue for healthy, yellow for damaged, orange for non-functional, red for missing or replaced and gray for unreadable. New blocks are excluded; replacements retain the original system category. Tools includes welders, grinders, drills and ToolCore blocks; Utility covers categories without a dedicated bar. Filters/pagination and docked-grid context do not affect these controlled-grid totals. Preview baselines are labeled. No baseline or an empty system is shown as unavailable, never 100% healthy. Global Show/hide and normal HUD suppression also hide the bars.
 
+Under **Bars**, select a system and choose **Display type → Segmented**. Overall has seven equal slots in menu order. Empty systems leave a blank slot. Other systems show one slot per baseline block up to 32. Larger systems keep your selection and show combined integrity. Turn on percentages and widen the bar to fit them. **Warn below per segment** checks each slot independently, even when the numbers do not fit. Power source sections apply to the other display types.
+
 Choose **Combined integrity** for a system or group to show the percentage of maximum integrity remaining. Missing and replaced blocks count as zero. A partial reading that would round to zero or full shows `<1%` or `>99%`. Unknown readings show `?`. State colors still distinguish a functional damaged block from a non-functional one.
 
 **Bars → More options → Bar colors** changes the healthy segment color or links it to the healthy schematic outline. Other segments use the state colors. Select **Power** to give reactors, batteries, or solar panels their own sections. Unchecked sources stay in **Other**, so every expected power block still counts. Save the display to keep these settings.
 
 ### Custom bars
 
-In **Bars → Add custom bar**, create up to 16 bars per ship. Search by block or terminal group name. Only blocks currently on the main grid that match the baseline can become members.
+In **Bars → Add custom bar**, create up to 16 bars per ship. Single blocks and terminal groups use a fixed list of matching baseline blocks.
+
+**Name match** checks terminal names on the controlled grid about every two seconds while the HUD is active. Enter up to 128 characters under **Find by name**. Matching ignores case. Use `Drives` for names containing that word, `PDC*Improv` for those terms in order or `Drives;PDC*Improv` for either. Prefix one advanced expression with `regex:`, for example `regex:^Drive [0-9]+$`. Invalid or slow expressions are rejected. A rule can start with zero matches. New blocks join automatically, renamed blocks leave when they stop matching, and destroyed blocks remain missing while tracked in this session. Live bars use grid position order. Individual mode falls back to combined above 32 matches.
+
+**Add to default layout** in the bar editor copies the current settings and position for a terminal group or name rule. Confirm to replace a default with the same name. Up to 16 rules are stored locally in `default-bars.txt`. Ships using the default with a matched baseline resolve their own groups or names. Empty matches are hidden. Ship-specific bars with the same name take precedence. Use **Manage custom bars → Remove from default layout** to stop inheritance while preserving ship bars.
 
 Damage and repairs update automatically. Destroyed and replaced members stay red until restored, even if the terminal group disappears. Use **Update tracked blocks** only to change membership. Confirming replaces the tracked list with the group’s current matching blocks. Members absent from that list stop counting.
 

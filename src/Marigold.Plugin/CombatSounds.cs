@@ -9,7 +9,7 @@ namespace Marigold
     {
         public const int CueCount = 7;
         public bool Enemy, Torpedo;
-        public int EnemyCue = 0, TorpedoCue = 6;
+        public int EnemyCue = 1, TorpedoCue = 3;
 
         public bool Any => Enemy || Torpedo;
 

@@ -27,7 +27,7 @@ namespace Marigold
                         }
                         changed?.Invoke();
                     }, true, .66f);
-                Note("Combat-only bars use the Combat page triggers and timer.");
+                Note("Combat-only bars require Enable combat HUD and use its triggers and timer.");
                 var flight = owner.combatLayout;
                 if (owner.controls.CombatHud && owner.controls.UseCombatLayout && flight != null)
                 {
@@ -126,11 +126,27 @@ namespace Marigold
                         return;
                     }
                     Heading(ShipHealth.Names[healthBarSelected]);
-                    ChoiceField("Display type", new[] { "Block states", "Combined integrity" },
-                        (int)layout.Mode, i => layout.Mode = (BarMode)i, true, .66f);
+                    bool capped = healthBarSelected != 0 && owner.health.Total(healthBarSelected) > ShipHealth.SegmentLimit;
+                    var types = capped ? new[] { "Block states", "Combined integrity" }
+                        : new[] { "Block states", "Combined integrity", "Segmented" };
+                    ChoiceField("Display type", types, Math.Min(types.Length - 1, (int)layout.Mode), i =>
+                    {
+                        layout.Mode = (BarMode)i;
+                        rebuildBars = true;
+                        owner.dirty = true;
+                    }, true, .66f);
+                    if (capped) Note("Segmented supports up to 32 blocks. Larger systems use combined integrity instead of segments.");
+                    else if (layout.Mode == BarMode.Segmented)
+                    {
+                        Note(healthBarSelected == 0 ? "One segment per system in the order shown on the left."
+                            : "One segment per baseline block. Widen the bar to fit percentages.");
+                        CheckField("Show each segment's percentage", layout.SegmentPercent, on => layout.SegmentPercent = on);
+                        ChoiceField("Warn below per segment", new[] { "Off", "25%", "50%", "75%" },
+                            layout.AlertPercent / 25, i => layout.AlertPercent = i * 25);
+                    }
                     VisibilityRule(layout);
                     CheckField("Show its label", layout.Label, value => layout.Label = value);
-                    if (healthBarSelected == 2)
+                    if (healthBarSelected == 2 && (capped || layout.Mode != BarMode.Segmented))
                         PowerSections(layout);
                     customBarButtons();
                 });

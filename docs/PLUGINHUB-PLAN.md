@@ -14,7 +14,7 @@ The [PluginHub listing](https://github.com/StarCpt/PluginHub/blob/main/Plugins/M
 
 Use the commit in the live listing as the comparison base. Pin the tested commit from `Taeleus/Marigold` on `master` and include a link to the full comparison in the PR.
 
-Keep the PR in draft until in-game testing on Legacy and Interim is complete. [Back up the full data folder](../README.md#your-saved-data) before testing. Older releases cannot read profiles saved in format 7.
+Keep the PR in draft until in-game testing on Legacy and Interim is complete. [Back up the full data folder](../README.md#your-saved-data) before testing. Marigold 0.29.9 cannot read format 8 profiles saved with live name rules.
 
 Use the [release guide](RELEASE.md#test-the-pinned-source) to verify source loading. Keep local binary runs, source compilation and in-game source loading distinct in the review. Link the [changelog](../CHANGELOG.md) and summarize the changes that matter to players.
 
