@@ -32,13 +32,34 @@ namespace Marigold
             return enabled && (manual ?? automatic);
         }
 
-        public void SetManualView(bool combat) => manual = combat;
+        private double manualUntil, previousDamage;
+        private CombatTrigger previousSignals;
+
+        public void SetManualView(bool combat, double now = 0, int seconds = 30)
+        {
+            manual = combat;
+            manualUntil = now + seconds;
+        }
+
+        public bool FlightView(SchematicControls settings, double now, double lastDamage)
+        {
+            // Bridge the monitor's 100 ms sample interval without treating a held lock as a new lock.
+            var signals = Since(settings.CombatTriggers & ~CombatTrigger.Damage, now - .3, lastDamage);
+            bool hit = (settings.CombatTriggers & CombatTrigger.Damage) != 0 && lastDamage > previousDamage;
+            if (manual == false && (hit || (signals & ~previousSignals) != 0 || now >= manualUntil))
+                manual = null;
+            previousSignals = signals;
+            previousDamage = lastDamage;
+            return ResolveView(settings.CombatHud, Active(settings, now, lastDamage));
+        }
 
         public CombatActivity() => Reset();
 
         public void Reset()
         {
             manual = null;
+            previousDamage = double.NegativeInfinity;
+            previousSignals = CombatTrigger.None;
             lastAutomatic = false;
             ClearSignals();
         }
@@ -66,14 +87,19 @@ namespace Marigold
 
         public bool Active(SchematicControls settings, double now, double lastDamage)
         {
-            var enabled = settings.CombatTriggers;
-            double cutoff = now - settings.CombatSeconds;
-            return ((enabled & CombatTrigger.Damage) != 0 && lastDamage > cutoff)
-                || ((enabled & CombatTrigger.Target) != 0 && lastTarget > cutoff)
-                || ((enabled & CombatTrigger.Weapons) != 0 && lastWeapons > cutoff)
-                || ((enabled & CombatTrigger.Turrets) != 0 && lastTurrets > cutoff)
-                || ((enabled & CombatTrigger.Enemy) != 0 && lastEnemy > cutoff)
-                || ((enabled & CombatTrigger.Torpedoes) != 0 && lastTorpedoes > cutoff);
+            return Since(settings.CombatTriggers, now - settings.CombatSeconds, lastDamage) != CombatTrigger.None;
+        }
+
+        private CombatTrigger Since(CombatTrigger enabled, double cutoff, double lastDamage)
+        {
+            var signals = CombatTrigger.None;
+            if (lastDamage > cutoff) signals |= CombatTrigger.Damage;
+            if (lastTarget > cutoff) signals |= CombatTrigger.Target;
+            if (lastWeapons > cutoff) signals |= CombatTrigger.Weapons;
+            if (lastTurrets > cutoff) signals |= CombatTrigger.Turrets;
+            if (lastEnemy > cutoff) signals |= CombatTrigger.Enemy;
+            if (lastTorpedoes > cutoff) signals |= CombatTrigger.Torpedoes;
+            return signals & enabled;
         }
     }
 

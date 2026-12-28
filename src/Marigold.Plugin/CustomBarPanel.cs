@@ -216,16 +216,21 @@ namespace Marigold
 
             private void CreateCustomBar()
             {
-                Note("Name match follows terminal names, including new blocks. Use * for wildcards, ; for alternatives or regex: for a regular expression.");
+                Note("Name match tracks all results, including new blocks. Use spaces or * between terms, ; for alternatives or regex: for a regular expression.");
                 MyGuiControlTextbox name = null, search = null;
                 MyGuiControlCombobox track = null, choice = null, mode = null;
                 MyGuiControlLabel result = null;
                 bool visible = true, label = true, simple = false;
+                var segments = new HealthBarLayout { SegmentPercent = true };
+                MyGuiControlCombobox columns = null;
+                MyGuiControlCheckbox percentages = null;
                 Columns(() =>
                 {
                     Heading("What to watch");
                     track = ChoiceField("Track", new[] { "Single block", "Terminal group", "Name match" }, customGroupSource ? 1 : 0);
                     search = TextField("Find by name", customSearch, 128);
+                    columns = SegmentRowField(segments);
+                    percentages = CheckField("Show each segment's percentage", true, on => segments.SegmentPercent = on);
                 }, () =>
                 {
                     Heading("Bar settings");
@@ -239,12 +244,18 @@ namespace Marigold
                 // Full width, so long block and group names fit in the dropdown and its open list.
                 choice = ChoiceField("Block or group", Array.Empty<string>(), 0, null, true, .8f);
                 result = TextRow("");
+                var matchedNames = new List<string>();
                 choice.ItemSelected += () =>
                 {
                     int key = (int)choice.GetSelectedKey();
-                    if (customSources != null && key >= 0 && key < customSources.Count)
+                    if (key >= 0 && key < matchedNames.Count)
+                        result.Text = matchedNames.Count + " | " + matchedNames[key];
+                    else if (customSources != null && key >= 0 && key < customSources.Count)
                         result.Text = customSources[key].Name;
                 };
+                Action updateSegments = () => columns.Enabled = percentages.Enabled = mode.GetSelectedKey() == (int)BarMode.Segmented;
+                mode.ItemSelected += () => updateSegments();
+                updateSegments();
                 bool showingGroup = customGroupSource, matching = false;
                 List<CustomBarSource> available = null;
                 // Input callbacks run while the game enumerates the form. Only queue work here.
@@ -257,15 +268,21 @@ namespace Marigold
                         var types = BarTypes(showingGroup);
                         for (int i = 0; i < types.Length; i++) mode.AddItem(i, T(types[i]), sort: false);
                         mode.SelectItemByKey(showingGroup ? 2 : 1, false);
+                        updateSegments();
                     }
+                    matchedNames.Clear();
                     choice.ClearItems();
                     choice.Enabled = false;
                     customSources = null;
                     result.Text = "";
                     if (matching)
                     {
-                        if (customSearch.Trim().Length > 0)
-                            result.Text = T("Matching blocks") + ": " + owner.CountMatches(customSearch.Trim());
+                        if (customSearch.Trim().Length == 0) return;
+                        int count = owner.CountMatches(customSearch.Trim(), matchedNames);
+                        for (int i = 0; i < count; i++) choice.AddItem(i, matchedNames[i], sort: false);
+                        if (count > 0) choice.SelectItemByKey(0, false);
+                        choice.Enabled = count > 0;
+                        result.Text = T("Matching blocks") + ": " + count + ". " + T("All matches are tracked.");
                         return;
                     }
                     if (available == null)
@@ -300,7 +317,7 @@ namespace Marigold
                 search.TextChanged += box => queueSearch();
                 search.EnterPressed += box => queueSearch();
                 queueSearch();
-                Note("Individual bars hold up to 32 blocks. Damage and repairs update automatically. Resize in Arrange HUD.");
+                Note("Individual bars hold up to 100 blocks. Damage and repairs update automatically. Resize in Arrange HUD.");
                 ButtonRow(new[] { "Find", "Create bar", "Cancel" }, new Action[]
                 {
                     reload,
@@ -330,6 +347,12 @@ namespace Marigold
                         AddMemberLabels(bar, labels);
                     }
                     bar.Layout.Mode = (BarMode)mode.GetSelectedKey();
+                    if (bar.Layout.Mode == BarMode.Segmented)
+                    {
+                        bar.Layout.SegmentPercent = segments.SegmentPercent;
+                        bar.Layout.SegmentColumns = segments.SegmentColumns;
+                    }
+                    else bar.Layout.SegmentPercent = false;
                     bar.Layout.Enabled = visible;
                     bar.Layout.Label = label;
                     bar.Layout.TitleOnly = simple;
@@ -378,6 +401,18 @@ namespace Marigold
                 rebuildBarEditor = true;
             }
 
+            private MyGuiControlCombobox SegmentRowField(HealthBarLayout layout, Action changed = null)
+            {
+                var options = new string[CustomHealthBars.MaxSegments + 1];
+                options[0] = "Single row";
+                for (int i = 1; i < options.Length; i++) options[i] = i.ToString();
+                return ChoiceField("Segments per row", options, layout.SegmentColumns, i =>
+                {
+                    layout.SegmentColumns = i;
+                    changed?.Invoke();
+                });
+            }
+
             private void CustomBarLayout()
             {
                 if (customBarDraft == null)
@@ -394,14 +429,26 @@ namespace Marigold
                 {
                     var pattern = TextField("Name match", draft.Pattern, 128);
                     pattern.TextChanged += box => draft.Pattern = box.Text.Trim();
-                    ActionControl("Count matching blocks", () => Status(T("Matching blocks") + ": " + owner.CountMatches(draft.Pattern)));
+                    var matches = ChoiceField("Matching blocks", Array.Empty<string>(), 0, null, true, .76f);
+                    void ListMatches()
+                    {
+                        matches.ClearItems();
+                        matches.Enabled = false;
+                        var names = new List<string>();
+                        int count = owner.CountMatches(draft.Pattern, names);
+                        for (int i = 0; i < count; i++) matches.AddItem(i, names[i], sort: false);
+                        matches.Enabled = count > 0;
+                        if (count > 0) matches.SelectItemByKey(0, false);
+                        Status(T("Matching blocks") + ": " + count);
+                    }
+                    ActionControl("Count matching blocks", ListMatches);
                 }
                 ChoiceField("Display type", BarTypes(group), (int)draft.Layout.Mode, i =>
                 {
                     if (i < 0) return;
                     var next = (BarMode)i;
                     if (next == BarMode.Individual && draft.Members.Length > CustomHealthBars.MaxIndividual)
-                        Status("Individual integrity supports up to 32 blocks. Choose another display type.");
+                        Status("Individual integrity supports up to 100 blocks. Choose another display type.");
                     else if (next == BarMode.Segmented && draft.Members.Length > CustomHealthBars.MaxSegments)
                         Status("Use Combined integrity for groups over 512 blocks.");
                     else
@@ -430,13 +477,14 @@ namespace Marigold
                         });
                     if (draft.Layout.Mode == BarMode.Segmented)
                     {
+                        SegmentRowField(draft.Layout);
                         CheckField("Show each segment's percentage", draft.Layout.SegmentPercent,
                             value => draft.Layout.SegmentPercent = value);
                         Note("Each segment warns on its own, not the group total. Numbers need a wide bar.");
                     }
                     if (draft.Members.Length > 0 && draft.Members.Length <= CustomHealthBars.MaxSegments)
                         MemberEditor(draft);
-                    Note("Individual bars support 32 blocks. Narrow segmented bars show combined integrity. Resize in Arrange HUD.");
+                    Note("Individual bars support 100 blocks. Narrow segmented bars show combined integrity. Resize in Arrange HUD.");
                 }
                 if (group)
                 {
@@ -464,6 +512,7 @@ namespace Marigold
                     draft.Layout = new HealthBarLayout
                     {
                         Mode = draft.Layout.Mode,
+                        SegmentPercent = draft.Layout.Mode == BarMode.Segmented,
                         Enabled = true,
                         X = .45,
                         Y = .20 + Math.Max(0, index) * .045

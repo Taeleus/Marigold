@@ -35,7 +35,7 @@ namespace Marigold
             for (int i = 0; i < patterns.Length; i++)
             {
                 if (string.IsNullOrWhiteSpace(patterns[i])) throw new InvalidOperationException("Remove the empty name pattern.");
-                alternatives[i] = patterns[i].Trim().Split(new[] { '*' }, StringSplitOptions.RemoveEmptyEntries);
+                alternatives[i] = patterns[i].Trim().Split(new[] { '*', ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             }
         }
 
@@ -107,6 +107,29 @@ namespace Marigold
             foreach (var bar in templates)
                 if (!own.Exists(item => string.Equals(item.Name, bar.Name, StringComparison.OrdinalIgnoreCase)))
                     yield return bar;
+        }
+
+        public static int Merge(List<CustomHealthBar> defaults, IEnumerable<CustomHealthBar> sources)
+        {
+            int count = 0;
+            foreach (var source in sources)
+            {
+                if (!source.Live && string.IsNullOrWhiteSpace(source.GroupName)) continue;
+                var template = Template(source);
+                int index = defaults.FindIndex(item => string.Equals(item.Name, template.Name, StringComparison.OrdinalIgnoreCase));
+                if (index >= 0)
+                {
+                    template.Id = defaults[index].Id;
+                    defaults[index] = template;
+                }
+                else
+                {
+                    if (defaults.Count >= CustomHealthBars.MaximumBars) throw new InvalidOperationException("Limit: 16 default bars.");
+                    defaults.Add(template);
+                }
+                count++;
+            }
+            return count;
         }
 
         public static CustomHealthBar Template(CustomHealthBar bar)
@@ -217,7 +240,7 @@ namespace Marigold
 
     internal static class CustomHealthBars
     {
-        public const int MaxIndividual = 32, MaxSegments = 512;
+        public const int MaxIndividual = 100, MaxSegments = 512;
         public const int MaximumBars = 16;
         public const int MaximumMembers = 250000;
 
@@ -323,6 +346,7 @@ namespace Marigold
             };
             bar.Layout.Mode = bar.GroupName.Length > 0 && bar.Members.Length <= MaxSegments
                 ? BarMode.Segmented : BarMode.Combined;
+            bar.Layout.SegmentPercent = bar.Layout.Mode == BarMode.Segmented;
             ValidateBar(bar);
             return bar;
         }
@@ -486,7 +510,7 @@ namespace Marigold
                 || bar.Layout == null || bar.Layout.PowerMask != 0)
                 throw new InvalidOperationException("Invalid custom health bar.");
             if (bar.Layout.Mode == BarMode.Individual && bar.Members.Length > MaxIndividual)
-                throw new InvalidOperationException("Individual integrity supports up to 32 blocks. Choose another display type.");
+                throw new InvalidOperationException("Individual integrity supports up to 100 blocks. Choose another display type.");
             if (bar.Layout.Mode == BarMode.Segmented && bar.Members.Length > MaxSegments)
                 throw new InvalidOperationException("Use Combined integrity for groups over 512 blocks.");
             foreach (var pair in bar.Aliases)

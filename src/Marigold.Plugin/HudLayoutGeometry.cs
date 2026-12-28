@@ -79,23 +79,24 @@ namespace Marigold
         {
             min = HealthBarLayout.MinWidth;
             max = HealthBarLayout.MaxWidth;
-            if (!layout.Horizontal || count <= 1 || screen.X <= 0) return;
+            if (layout.Mode == BarMode.Segmented || !layout.Horizontal || count <= 1 || screen.X <= 0) return;
             double usable = screen.X - 2 * Inset;
             double spacing = Gap(screen, layout, count) * (count - 1);
             // Reserve some travel even for a row created with the default 22% per bar.
             double fit = (.95 * usable - spacing) / (count * screen.X);
             max = Math.Min(max, RoundDown(fit));
-            min = Math.Min(max, Math.Ceiling(Math.Max(min / count, 12d / screen.X) * 1000000) / 1000000);
+            min = Math.Min(max, Math.Ceiling(Math.Max(min / count, Math.Min(12d / screen.X, fit / 2)) * 1000000) / 1000000);
         }
 
         public static RectangleF Bar(Vector2 screen, HealthBarLayout layout, bool split = false, int count = 1)
         {
-            int columns = layout.Horizontal ? count : 1, rows = layout.Horizontal ? 1 : count;
+            bool horizontal = layout.Horizontal && layout.Mode != BarMode.Segmented;
+            int columns = horizontal ? count : 1, rows = horizontal ? 1 : count;
             float gap = Gap(screen, layout, count);
             WidthLimits(screen, layout, count, out double min, out double max);
             double memberWidth = Math.Max(min, Math.Min(max, layout.Width));
             float width = (float)(memberWidth * screen.X) * columns + gap * (columns - 1);
-            float height = ((float)(layout.Height * screen.Y) + LabelHeight(layout, split)) * rows + gap * (rows - 1);
+            float height = (float)(layout.Height * screen.Y) * rows + LabelHeight(layout, split) * (layout.Mode == BarMode.Segmented ? 1 : rows) + gap * (rows - 1);
             if (count > 1)
             {
                 width = Math.Min(width, screen.X - 2 * Inset);
@@ -111,6 +112,7 @@ namespace Marigold
         public static float Gap(Vector2 screen, HealthBarLayout layout, int count)
         {
             if (count <= 1) return 0;
+            if (layout.Mode == BarMode.Segmented) return 2;
             if (layout.Horizontal)
                 return (float)(Math.Min(layout.Gap, MaxGap(screen, true, count)) * screen.Y);
             float extent = screen.Y - 2 * Inset;
@@ -125,6 +127,12 @@ namespace Marigold
             float height = horizontal ? bounds.Height : (bounds.Height - gap * (count - 1)) / count;
             return new RectangleF(bounds.X + (horizontal ? index * (width + gap) : 0),
                 bounds.Y + (horizontal ? 0 : index * (height + gap)), width, height);
+        }
+
+        public static RectangleF SegmentCell(RectangleF body, int slot, int columns, int rows)
+        {
+            var row = Item(body, false, slot / columns, rows, Math.Min(2, body.Height / (2 * rows)));
+            return Item(row, true, slot % columns, columns, 2);
         }
 
         // Minimum pixel width of one segment that still shows a readable "100%".
@@ -170,7 +178,9 @@ namespace Marigold
             if (count > 1)
             {
                 double spacing = Gap(screen, layout, count) * (count - 1);
-                if (layout.Horizontal)
+                if (layout.Mode == BarMode.Segmented)
+                    availableHeight = (availableHeight - spacing / screen.Y) / count;
+                else if (layout.Horizontal)
                     availableWidth = (availableWidth - spacing / screen.X) / count;
                 else
                     availableHeight = (availableHeight - (spacing + (count - 1) * LabelHeight(layout, split)) / screen.Y) / count;

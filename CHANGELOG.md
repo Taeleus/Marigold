@@ -4,7 +4,14 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
-## 0.30.0 — In development
+## 0.30.1 — In development
+
+- Inspect matching block names and positions. Spaces work like wildcards between search terms.
+- Wrap segments into rows. New segmented custom bars default to percentages. Individual stacks and segmented systems now support 100 blocks each.
+- **Save as my default** includes terminal groups and name rules from the current ship. Save again on the original ship to carry existing rules over.
+- Manual cruise yields to new combat triggers even during an active return timer.
+
+## 0.30.0 — Development build
 
 - Opt into neutral grid detection for WeaponCore combat triggers and the enemy sound.
 - Choose **Name match** for custom bars that follow terminal names as blocks are added or renamed. Saving a live rule requires profile format 8. Back up before testing.

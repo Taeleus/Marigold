@@ -47,6 +47,20 @@ internal static class CombatChecks
     public static void Run()
     {
         VerifySounds();
+        var flight = new CombatActivity();
+        var hud = new SchematicControls { CombatHud = true, CombatSeconds = 15 };
+        flight.Observe(5, CombatTrigger.Target);
+        Check(flight.FlightView(hud, 5, -100), "Lock activates combat");
+        flight.SetManualView(false, 5, 15);
+        flight.Observe(5.1, CombatTrigger.Target);
+        Check(!flight.FlightView(hud, 5.1, -100), "Held lock respects manual cruise");
+        flight.Observe(6, CombatTrigger.Weapons);
+        Check(flight.FlightView(hud, 6, -100), "Fresh fire resumes combat inside the lock timer");
+        flight.SetManualView(false, 6, 15);
+        Check(flight.FlightView(hud, 6.1, 6), "Damage resumes combat inside the firing timer");
+        flight.SetManualView(false, 6.1, 15);
+        flight.Observe(21.2, CombatTrigger.Weapons);
+        Check(flight.FlightView(hud, 21.2, 6), "Sustained combat outlasts manual cruise");
         var settings = new SchematicControls();
         var activity = new CombatActivity();
         Check(settings.UseCombatLayout && !settings.ExpandInCombat && !settings.ExpandedForFlight(true),

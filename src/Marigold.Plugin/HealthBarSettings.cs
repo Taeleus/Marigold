@@ -15,6 +15,10 @@ namespace Marigold
         public bool Enabled, Label = true, TitleOnly;
         // Segmented bars only: show every segment's own percentage instead of a group total.
         public bool SegmentPercent;
+        public int SegmentColumns; // Zero keeps the original single row.
+        public int ColumnsFor(int members) => Math.Max(1, SegmentColumns == 0 ? members : Math.Min(members, SegmentColumns));
+        public int RowsFor(int members) => Mode != BarMode.Segmented || members <= 0 || members > CustomHealthBars.MaxSegments
+            ? 1 : 1 + (members - 1) / ColumnsFor(members);
         public int PowerMask;
         public BarMode Mode;
         public BarVisibility Visibility;
@@ -61,11 +65,11 @@ namespace Marigold
                     PowerMask.ToString(CultureInfo.InvariantCulture)
                 }
             );
-            if (Mode != BarMode.States || Horizontal || Gap != .005 || Visibility != BarVisibility.Always || AlertPercent != 0 || SegmentPercent)
+            if (Mode != BarMode.States || Horizontal || Gap != .005 || Visibility != BarVisibility.Always || AlertPercent != 0 || SegmentPercent || SegmentColumns != 0)
                 return layout + "," + TitleOnly + "," + (int)Mode + "," + Horizontal + "," + N(Gap)
-                    + (Visibility == BarVisibility.Always && AlertPercent == 0 && !SegmentPercent ? "" : "," + (int)Visibility)
-                    + (AlertPercent == 0 && !SegmentPercent ? "" : "," + AlertPercent)
-                    + (SegmentPercent ? ",True" : "");
+                    + (Visibility == BarVisibility.Always && AlertPercent == 0 && !SegmentPercent && SegmentColumns == 0 ? "" : "," + (int)Visibility)
+                    + (AlertPercent == 0 && !SegmentPercent && SegmentColumns == 0 ? "" : "," + AlertPercent)
+                    + (SegmentColumns != 0 ? "," + SegmentPercent + "," + SegmentColumns : SegmentPercent ? ",True" : "");
             return TitleOnly ? layout + ",True" : layout;
         }
 
@@ -78,7 +82,7 @@ namespace Marigold
         {
             var a = text.Split(',');
             bool enabled, label;
-            if (a.Length < 7 || (a.Length > 9 && (a.Length < 12 || a.Length > 15)) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
+            if (a.Length < 7 || (a.Length > 9 && (a.Length < 12 || a.Length > 16)) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
                 throw new InvalidDataException("Invalid health bar settings.");
             var n = new double[5];
             for (int i = 0; i < 5; i++)
@@ -106,11 +110,14 @@ namespace Marigold
             if (a.Length >= 13 && (!int.TryParse(a[12], out visibility) || visibility < 0 || visibility > (int)BarVisibility.Combat))
                 throw new InvalidDataException("Unknown bar visibility rule.");
             int alert = 0;
-            if (a.Length >= 14 && (!int.TryParse(a[13], out alert) || (alert != 25 && alert != 50 && alert != 75 && !(alert == 0 && a.Length == 15))))
+            if (a.Length >= 14 && (!int.TryParse(a[13], out alert) || (alert != 25 && alert != 50 && alert != 75 && !(alert == 0 && a.Length >= 15))))
                 throw new InvalidDataException("Unknown integrity alert threshold.");
             bool segmentPercent = false;
-            if (a.Length == 15 && !bool.TryParse(a[14], out segmentPercent))
+            if (a.Length >= 15 && !bool.TryParse(a[14], out segmentPercent))
                 throw new InvalidDataException("Invalid segment percentage setting.");
+            int columns = 0;
+            if (a.Length == 16 && (!int.TryParse(a[15], out columns) || columns < 0 || columns > CustomHealthBars.MaxSegments))
+                throw new InvalidDataException("Invalid segment column count.");
             double minWidth = mode == (int)BarMode.Individual && horizontal
                 ? MinWidth / CustomHealthBars.MaxIndividual : MinWidth;
             if (n[2] < minWidth || n[2] > MaxWidth || n[3] < MinHeight || n[3] > MaxHeight)
@@ -126,7 +133,7 @@ namespace Marigold
                 Enabled = enabled,
                 Label = label,
                 TitleOnly = titleOnly,
-                SegmentPercent = segmentPercent,
+                SegmentPercent = segmentPercent, SegmentColumns = columns,
                 X = n[0],
                 Y = n[1],
                 Width = n[2],

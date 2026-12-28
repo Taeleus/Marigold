@@ -101,7 +101,7 @@ namespace Marigold
             if (!controls.CombatHud)
                 return UiText.Get(controls.Language, "Turn on Enable combat HUD on the Combat page first.");
             bool combat = !InCombat;
-            combatActivity.SetManualView(combat);
+            combatActivity.SetManualView(combat, clock.Elapsed.TotalSeconds, controls.CombatSeconds);
             return UiText.Get(controls.Language, combat ? "Combat view on (manual)." : "Cruise view on (manual).");
         }
 

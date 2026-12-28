@@ -58,34 +58,49 @@ namespace Marigold
             if (remove) next.RemoveAll(item => item.Id == source.Id);
             else
             {
-                var template = DefaultBars.Template(source);
-                if (template.Live) CountMatches(template.Pattern);
-                int index = next.FindIndex(item => string.Equals(item.Name, template.Name, StringComparison.OrdinalIgnoreCase));
-                if (index >= 0)
-                {
-                    template.Id = next[index].Id;
-                    next[index] = template;
-                }
-                else
-                {
-                    if (next.Count >= CustomHealthBars.MaximumBars) throw new InvalidOperationException("Limit: 16 default bars.");
-                    next.Add(template);
-                }
+                if (source.Live) CountMatches(source.Pattern);
+                DefaultBars.Merge(next, new[] { source });
             }
+            SaveDefaultBars(next);
+        }
+
+        private int SaveDefaultDisplay()
+        {
+            var next = new List<CustomHealthBar>(defaultBars);
+            int count = 0;
+            if (grid != null && references.TryGetValue(grid, out var binding) && previewBlocks == null && recoveryPreview == null)
+                count = DefaultBars.Merge(next, profileStore.Find(binding.ProfileId).CustomBars);
+            if (count > 0 && defaultsUnreadable)
+                throw new InvalidDataException("Repair default-bars.txt before editing default bars.");
+            DisplaySettings.Save(settingsPath, controls);
+            if (count > 0) SaveDefaultBars(next);
+            return count;
+        }
+
+        private void SaveDefaultBars(List<CustomHealthBar> next)
+        {
             DisplaySettings.SaveText(DefaultBarPath, DefaultBars.Encode(next));
             defaultBars = next;
             nextMembership = 0;
             RefreshReference("Updating default bars.");
         }
 
-        private int CountMatches(string pattern)
+        private int CountMatches(string pattern, List<string> names = null)
         {
             var match = new BarNameMatch(pattern);
             int count = 0;
             if (grid != null)
                 foreach (var block in grid.GetFatBlocks())
                     if (block is IMyTerminalBlock terminal && terminal.CubeGrid == grid && match.Matches(terminal.CustomName))
+                    {
                         count++;
+                        if (names != null)
+                        {
+                            var p = terminal.Position;
+                            names.Add(terminal.CustomName + " (" + p.X + ", " + p.Y + ", " + p.Z + ")");
+                        }
+                    }
+            names?.Sort(StringComparer.OrdinalIgnoreCase);
             return count;
         }
 
@@ -469,12 +484,14 @@ namespace Marigold
             int total = bar.Members.Length;
             if (view.Aligned.Members.Length != total || total == 0) return;
             int count = layout.Mode == BarMode.Individual ? total : 1;
-            var bounds = HudLayoutGeometry.Bar(screen, layout, false, count);
+            int columns = layout.ColumnsFor(total), rows = layout.RowsFor(total);
+            var bounds = HudLayoutGeometry.Bar(screen, layout, false, layout.Mode == BarMode.Segmented ? rows : count);
+            float rowHeight = (bounds.Height - (layout.Label ? HudLayoutGeometry.BarLabelHeight : 0) - 2 * (rows - 1)) / rows;
             float gap = HudLayoutGeometry.Gap(screen, layout, count);
-            bool crowded = layout.Mode == BarMode.Segmented && (total > CustomHealthBars.MaxSegments || bounds.Width < total * 4);
+            bool crowded = layout.Mode == BarMode.Segmented && (total > CustomHealthBars.MaxSegments || bounds.Width < columns * 4 || rowHeight < 2);
             // Segment numbers need room. When they do not fit, the bar shows its combined integrity as before.
             bool segmentNumbers = layout.Mode == BarMode.Segmented && layout.SegmentPercent && !crowded
-                && HudLayoutGeometry.SegmentNumbersFit(bounds.Width, total);
+                && rowHeight >= 10 && HudLayoutGeometry.SegmentNumbersFit(bounds.Width, columns);
             double weakestFraction = double.NaN;
             // The visibility rules follow the weakest segment only while the bar shows each segment's percentage,
             // so what you see always matches the rule. Warnings follow every segment either way.
@@ -545,12 +562,12 @@ namespace Marigold
                 {
                     for (int slot = 0; slot < total; slot++)
                         if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
-                            DrawMember(HudLayoutGeometry.Item(item, true, slot, total, 2), member, layout.Opacity);
+                            DrawMember(HudLayoutGeometry.SegmentCell(item, slot, columns, rows), member, layout.Opacity);
                     if (segmentNumbers)
                     {
                         for (int slot = 0; slot < total; slot++)
                             if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
-                                DrawSegmentNumber(HudLayoutGeometry.Item(item, true, slot, total, 2),
+                                DrawSegmentNumber(HudLayoutGeometry.SegmentCell(item, slot, columns, rows),
                                     member.State == 4 ? "?" : IntegrityTotals.Format(member.Fraction), layout.Opacity);
                     }
                 }

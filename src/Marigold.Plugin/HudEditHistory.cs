@@ -165,7 +165,7 @@ namespace Marigold
                     else
                     {
                         var bar = Bar(key);
-                        HudLayoutGeometry.MoveBar(dragScreen, bar, key == 3 && bar.PowerMask != 0, point, BarCount(key));
+                        HudLayoutGeometry.MoveBar(dragScreen, bar, key == 3 && bar.PowerMask != 0 && bar.Mode != BarMode.Segmented, point, BarCount(key));
                     }
                 }
 

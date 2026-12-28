@@ -144,6 +144,14 @@ internal static class HudLayoutChecks
         foreach (bool horizontal in new[] { false, true })
         {
             var screen = new Vector2(1920, 1080);
+            var array = new HealthBarLayout { Mode = BarMode.Segmented, Label = true, SegmentColumns = 4, Horizontal = horizontal };
+            var box = HudLayoutGeometry.Bar(screen, array, false, array.RowsFor(12));
+            box = new VRageMath.RectangleF(box.X, box.Y + HudLayoutGeometry.BarLabelHeight,
+                box.Width, box.Height - HudLayoutGeometry.BarLabelHeight);
+            var firstCell = HudLayoutGeometry.SegmentCell(box, 0, 4, 3);
+            var lastCell = HudLayoutGeometry.SegmentCell(box, 11, 4, 3);
+            Check(Near(firstCell.Height, array.Height * screen.Y) && Near(lastCell.Bottom, box.Bottom)
+                && Near(lastCell.X + lastCell.Width, box.X + box.Width), "Array shares one label and fills the selection");
             var layout = new HealthBarLayout { Mode = BarMode.Individual, Horizontal = horizontal, Gap = .01 };
             HudLayoutGeometry.MoveBar(screen, layout, false, new Vector2(110, 130), 3);
             var bounds = HudLayoutGeometry.Bar(screen, layout, false, 3);
@@ -155,13 +163,13 @@ internal static class HudLayoutChecks
             bounds = HudLayoutGeometry.Bar(screen, layout, false, 3);
             Check(Near(bounds.Width, horizontal ? 741.6 : 240) && Near(bounds.Height, horizontal ? 36 : 129.6),
                 "Per-member resize includes caption and spacing");
-            bounds = HudLayoutGeometry.Bar(screen, layout, false, 32);
+            bounds = HudLayoutGeometry.Bar(screen, layout, false, CustomHealthBars.MaxIndividual);
             Check(bounds.X + bounds.Width <= screen.X && bounds.Bottom <= screen.Y, "Full stack stays on screen");
         }
         foreach (var screen in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(3440, 1440) })
         foreach (double spacing in new[] { 0, .005, .05 })
+        foreach (int count in new[] { 32, CustomHealthBars.MaxIndividual })
         {
-            const int count = 32;
             var layout = new HealthBarLayout { Mode = BarMode.Individual, Horizontal = true, X = 0, Gap = spacing };
             HudLayoutGeometry.WidthLimits(screen, layout, count, out double min, out double max);
             Check(min > 0 && min < max && max < HealthBarLayout.MinWidth, "A full row has a usable width range");

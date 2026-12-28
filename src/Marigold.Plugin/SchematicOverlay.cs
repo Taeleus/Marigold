@@ -485,8 +485,9 @@ namespace Marigold
 
             if (action.StartsWith("settings ", StringComparison.Ordinal))
             {
+                int savedRules = 0;
                 if (action == "settings save")
-                    DisplaySettings.Save(settingsPath, controls);
+                    savedRules = SaveDefaultDisplay();
                 else if (action == "settings load")
                     DisplaySettings.Load(settingsPath, controls);
                 else
@@ -495,9 +496,9 @@ namespace Marigold
                 controls.Station = grid != null && stationByGrid.TryGetValue(grid, out station) && station;
                 ResetAssociation();
                 if (action == "settings save")
-                    return UsesSavedShipLayout
+                    return (UsesSavedShipLayout
                         ? "Default display saved. This ship is set to load its saved layout on reconnect."
-                        : "Default display saved.";
+                        : "Default display saved.") + (savedRules > 0 ? " Reusable bars saved: " + savedRules + "." : "");
                 if (action == "settings load")
                     return UsesSavedShipLayout
                         ? "Default layout loaded for now. This ship will still use its own layout on reconnect."

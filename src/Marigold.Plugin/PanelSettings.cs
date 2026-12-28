@@ -402,7 +402,7 @@ namespace Marigold
                 {
                     ActionRow("Save as my default", () => ChangeDefault("settings save"),
                         "Save for this ship", () => ChangeShipDisplay("ship-save"));
-                    Note("Ships use your default unless you save a layout for them. Arrange HUD saves custom bars with their ship.");
+                    Note("Save as my default includes group and name-match bars. Ships with their own layout keep it.");
                 }
                 else
                 {

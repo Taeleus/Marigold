@@ -49,8 +49,7 @@ namespace Marigold
         }
 
         private readonly double[] faultUntil = new double[ShipHealth.Names.Length];
-        private bool InCombat => combatActivity.ResolveView(controls.CombatHud,
-            combatActivity.Active(controls, clock.Elapsed.TotalSeconds, damagePulse.LastHit));
+        private bool InCombat => combatActivity.FlightView(controls, clock.Elapsed.TotalSeconds, damagePulse.LastHit);
 
         private bool ShowBar(HealthBarLayout layout, bool fault, bool disabled, double fraction, ref double until, bool unreadable)
         {
@@ -73,8 +72,11 @@ namespace Marigold
                     health.Integrity[group].KnownFraction, ref faultUntil[group], health.Integrity[group].Unknown > 0)) continue;
                 int segments = layout.Mode == BarMode.Segmented ? health.SegmentCount(group) : 0;
                 bool split = segments == 0 && group == 2 && layout.PowerMask != 0;
-                var bounds = HudLayoutGeometry.Bar(screen, layout, split);
+                int columns = layout.ColumnsFor(segments), rows = layout.RowsFor(segments);
+                var bounds = HudLayoutGeometry.Bar(screen, layout, split, rows);
                 float width = bounds.Width, height = (float)(layout.Height * screen.Y);
+                if (rows > 1) height = bounds.Height - (layout.Label ? HudLayoutGeometry.BarLabelHeight : 0);
+                float rowHeight = (height - 2 * (rows - 1)) / rows;
                 float x = bounds.X, y = bounds.Y;
                 int total = health.Total(group);
                 bool integrity = layout.Mode != BarMode.States;
@@ -102,13 +104,13 @@ namespace Marigold
                 MyRenderProxy.DrawSprite(Texture, ref background, null, new Color(12, 22, 32, (byte)(210 * layout.Opacity)), 0, false, false);
                 if (total == 0)
                     continue;
-                if (segments > 0 && width >= 4 * segments)
+                if (segments > 0 && width >= 4 * columns && rowHeight >= 2)
                 {
                     var body = new RectangleF(x, y, width, height);
-                    bool numbers = layout.SegmentPercent && HudLayoutGeometry.SegmentNumbersFit(width, segments);
+                    bool numbers = layout.SegmentPercent && rowHeight >= 10 && HudLayoutGeometry.SegmentNumbersFit(width, columns);
                     for (int slot = 0; slot < segments; slot++)
                     {
-                        var cell = HudLayoutGeometry.Item(body, true, slot, segments, 2);
+                        var cell = HudLayoutGeometry.SegmentCell(body, slot, columns, rows);
                         var totals = health.Segment(group, slot);
                         DrawIntegrity(cell, totals, layout.Opacity);
                         if (numbers && totals.Maximum > 0) DrawSegmentNumber(cell, totals.Percent, layout.Opacity);

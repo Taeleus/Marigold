@@ -34,6 +34,7 @@ internal static partial class CustomHealthBarChecks
 
     private static void VerifyLiveBars(string root)
     {
+        Check(new BarNameMatch("pdc improv").Matches("[CAP] PDC - Improv Far B Special [P1]"), "Terminal word search");
         var names = new BarNameMatch("Drives; PDC * Improv");
         Check(names.Matches("Port DRIVES 3") && names.Matches("PDC - Improv 2") && !names.Matches("PDC")
             && !names.Matches("Improv PDC"), "Substring, wildcard, case and alternative matches");
@@ -55,7 +56,14 @@ internal static partial class CustomHealthBarChecks
         var original = File.ReadAllBytes(file);
         Check(BitConverter.ToInt32(original, 4) == 7, "No format change for fixed bars");
         var live = new CustomHealthBar { Name = "Engines", Pattern = "Drives;Main*" };
+        Check(group.Layout.SegmentPercent, "New segmented bars show percentages");
+        var mergedDefaults = new List<CustomHealthBar>();
+        Check(DefaultBars.Merge(mergedDefaults, new[] { live, group, CustomHealthBars.Create("Single", "", new[] { blocks[0] }) }) == 2,
+            "Save default includes reusable bars only");
+        var savedId = mergedDefaults[0].Id;
         live.Layout.X = .23;
+        DefaultBars.Merge(mergedDefaults, new[] { live });
+        Check(mergedDefaults.Count == 2 && mergedDefaults[0].Id == savedId && mergedDefaults[0].Layout.X == .23, "Update existing default");
         var found = new Dictionary<Point3, BlockSample> { [blocks[0].Position] = blocks[0] };
         var previous = LiveMembers.Resolve(live, null, found, p => true);
         found.Clear();
@@ -151,6 +159,11 @@ internal static partial class CustomHealthBarChecks
         // Existing layouts keep their exact stored form until the option is used.
         string plain = new HealthBarLayout { Mode = BarMode.Segmented, AlertPercent = 25 }.Encode();
         Check(plain.Split(',').Length == 14 && !plain.EndsWith(",True"), "Default layouts encode as before");
+        var grid = new HealthBarLayout { Mode = BarMode.Segmented, SegmentColumns = 6 };
+        grid = HealthBarLayout.Parse(grid.Encode());
+        Check(grid.RowsFor(12) == 2 && grid.RowsFor(13) == 3 && !grid.SegmentPercent, "Array wraps and preserves percentage opt-out");
+        grid.SegmentColumns = 4;
+        Check(grid.RowsFor(12) == 3 && grid.ColumnsFor(3) == 3, "Array grows with members");
         var on = HealthBarLayout.Parse(new HealthBarLayout { Mode = BarMode.Segmented, SegmentPercent = true }.Encode());
         Check(on.SegmentPercent && on.AlertPercent == 0 && on.Visibility == BarVisibility.Always,
             "Segment percentages round-trip with no alert or visibility rule");
@@ -252,7 +265,7 @@ internal static partial class CustomHealthBarChecks
             "Alias, individual mode, spacing and order survive reload");
         var big = new List<BlockSample>();
         for (int i = 0; i < 513; i++) big.Add(Block(i));
-        Reject(() => CustomHealthBars.Refresh(group, big.GetRange(0, 33)), "Individual limit enforced");
+        Reject(() => CustomHealthBars.Refresh(group, big.GetRange(0, 101)), "Individual limit enforced");
         group.Layout.Mode = BarMode.Segmented;
         Reject(() => CustomHealthBars.Refresh(group, big), "Segment limit enforced");
         group.Layout.Mode = BarMode.Combined;
@@ -303,7 +316,7 @@ internal static partial class CustomHealthBarChecks
             new[] { destination.CustomBars[0], individual, segmented, unmatched, power, full },
             group =>
             {
-                if (group == "Drives") return new List<BlockSample>(blocks).GetRange(0, 33).ToArray();
+                if (group == "Drives") return new List<BlockSample>(blocks).GetRange(0, 101).ToArray();
                 if (group == "Decoys") return blocks;
                 if (group == "Tools") return Array.Empty<BlockSample>();
                 return new[] { blocks[42] };

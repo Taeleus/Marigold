@@ -116,11 +116,14 @@ namespace Marigold
                             SaveCustom(custom);
                         });
                         if (custom.Layout.Mode == BarMode.Segmented)
+                        {
+                            SegmentRowField(custom.Layout, () => SaveCustom(custom));
                             CheckField("Show each segment's percentage", custom.Layout.SegmentPercent, value =>
                             {
                                 custom.Layout.SegmentPercent = value;
                                 SaveCustom(custom);
                             });
+                        }
                         ButtonRow(new[] { "Edit bar", "Duplicate" }, new Action[] { EditCustomBar, DuplicateCustomBar });
                         customBarButtons();
                         return;
@@ -135,12 +138,13 @@ namespace Marigold
                         rebuildBars = true;
                         owner.dirty = true;
                     }, true, .66f);
-                    if (capped) Note("Segmented supports up to 32 blocks. Larger systems use combined integrity instead of segments.");
+                    if (capped) Note("Segmented supports up to 100 blocks. Larger systems use combined integrity instead of segments.");
                     else if (layout.Mode == BarMode.Segmented)
                     {
                         Note(healthBarSelected == 0 ? "One segment per system in the order shown on the left."
                             : "One segment per baseline block. Widen the bar to fit percentages.");
                         CheckField("Show each segment's percentage", layout.SegmentPercent, on => layout.SegmentPercent = on);
+                        SegmentRowField(layout);
                         ChoiceField("Warn below per segment", new[] { "Off", "25%", "50%", "75%" },
                             layout.AlertPercent / 25, i => layout.AlertPercent = i * 25);
                     }

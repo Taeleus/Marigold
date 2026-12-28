@@ -87,6 +87,9 @@ namespace Marigold
                 private int SystemCount => draft.Bars.Bars.Length;
                 private int BarCount(int key)
                 {
+                    if (key > 0 && Bar(key).Mode == BarMode.Segmented)
+                        return Bar(key).RowsFor(key > SystemCount ? draft.CustomBars[key - SystemCount - 1].Members.Length
+                            : editor.owner.health.SegmentCount(key - 1));
                     return key > SystemCount && Bar(key).Mode == BarMode.Individual
                         ? IndividualCount(draft.CustomBars[key - SystemCount - 1].Members.Length) : 1;
                 }
@@ -433,7 +436,7 @@ namespace Marigold
                     if (selected > SystemCount)
                     {
                         var custom = draft.CustomBars[selected - SystemCount - 1];
-                        if (custom.Layout.Mode == BarMode.Segmented && custom.Layout.Width * ScreenSize().X < custom.Members.Length * 4)
+                        if (custom.Layout.Mode == BarMode.Segmented && custom.Layout.Width * ScreenSize().X < custom.Layout.ColumnsFor(custom.Members.Length) * 4)
                         {
                             hint.Text = editor.T("Showing combined integrity. Widen the bar or track fewer blocks to see separate segments.");
                             hint.ColorMask = InvalidValueColor;
@@ -627,9 +630,11 @@ namespace Marigold
                                 var bar = Bar(key);
                                 resizeAnchor = new Vector2(bounds.X, bounds.Y);
                                 int count = BarCount(key);
-                                var first = HudLayoutGeometry.Item(bounds, bar.Horizontal, 0, count, HudLayoutGeometry.Gap(screen, bar, count));
+                                var first = HudLayoutGeometry.Item(bounds, bar.Horizontal && bar.Mode != BarMode.Segmented, 0, count, HudLayoutGeometry.Gap(screen, bar, count));
                                 float bodyHeight = (float)(bar.Height * screen.Y);
-                                if (count > 1 && !bar.Horizontal)
+                                if (count > 1 && bar.Mode == BarMode.Segmented)
+                                    bodyHeight = Math.Max(4, first.Height - (bar.Label ? (float)HudLayoutGeometry.BarLabelHeight / count : 0));
+                                else if (count > 1 && !bar.Horizontal)
                                     bodyHeight = Math.Max(4, first.Height - (bar.Label ? HudLayoutGeometry.BarLabelHeight : 0));
                                 resizeBodySize = new Vector2(first.Width, bodyHeight);
                             }
@@ -651,7 +656,7 @@ namespace Marigold
                     if (key == 0)
                         return HudLayoutGeometry.Ship(screen, draft.Appearance, draft.Expanded);
                     var bar = Bar(key);
-                    return HudLayoutGeometry.Bar(screen, bar, key == 3 && bar.PowerMask != 0, BarCount(key));
+                    return HudLayoutGeometry.Bar(screen, bar, key == 3 && bar.PowerMask != 0 && bar.Mode != BarMode.Segmented && bar.Mode != BarMode.Segmented, BarCount(key));
                 }
 
                 private bool IsShown(int key)
@@ -682,7 +687,7 @@ namespace Marigold
                     {
                         var delta = cursor - dragOrigin;
                         int count = BarCount(selected);
-                        if (bar.Horizontal) delta.X /= count;
+                        if (bar.Horizontal && bar.Mode != BarMode.Segmented) delta.X /= count;
                         else delta.Y /= count;
                         HudLayoutGeometry.ResizeBar(dragScreen, bar, selected == 3 && bar.PowerMask != 0,
                             resizeAnchor, resizeBodySize + delta, count);

@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.30.0**.
+Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.30.1**.
 
 ## Get started
 
@@ -104,18 +104,18 @@ Use **Bar colors** to choose a healthy color or match the schematic outline. Spl
 | **Block states** | How many blocks are healthy, damaged, non-functional, missing or unreadable | All bars |
 | **Integrity** | One block’s remaining health | Single block |
 | **Combined integrity** | Total remaining integrity divided by total maximum integrity | Systems and groups |
-| **Segmented integrity** | One slot per system on Overall or per block on other bars | Overall, systems up to 32 blocks, groups up to 512 blocks |
-| **Individual integrity** | A separate bar for each block | Groups up to 32 blocks |
+| **Segmented integrity** | One slot per system on Overall or per block on other bars | Overall, systems up to 100 blocks, groups up to 512 blocks |
+| **Individual integrity** | A separate bar for each block | Groups up to 100 blocks |
 
 In integrity modes, fill shows remaining health and color shows the block’s state. A missing drive contributes zero. A question mark means a reading is unavailable. Higher-capacity blocks contribute more to the combined percentage.
 
 ### Custom health bars
 
-Under **Bars → Add custom bar**, choose **Single block** or **Terminal group** for a fixed baseline list. Choose **Name match** for a live list. Enter `Drives;PDC * Improv` to match either name on the controlled grid, including blocks added later. [Pattern examples and limits](docs/COMMANDS.md#custom-bars).
+Under **Bars → Add custom bar**, choose **Single block** or **Terminal group** for a fixed baseline list. Choose **Name match** for a live list. Open **Block or group** to inspect the matching names and grid coordinates. Enter `Drives;PDC Improv` to match either name on the controlled grid, including blocks added later. [Pattern examples and limits](docs/COMMANDS.md#custom-bars).
 
-To reuse a group or name match, position it in **Arrange HUD**, apply, then choose **Edit bar → Add to default layout**. Ships using your default inherit the rule once they have a baseline and matching blocks. A ship bar with the same name takes priority. Remove inherited rules under **Manage custom bars**.
+To reuse a group or name match, position it in **Arrange HUD**, apply, then choose **Save & share → Save as my default** for all reusable bars or **Edit bar → Add to default layout** for one. Ships using your default inherit the rule once they have a baseline and matching blocks. A ship bar with the same name takes priority. Remove inherited rules under **Manage custom bars**.
 
-Single blocks default to **Integrity**. Groups of up to 512 blocks default to **Segmented integrity**. Use **Combined integrity** for larger groups. If each segment has fewer than four pixels, the bar temporarily shows the combined value. Widen it in **Arrange HUD** to see the segments again. Existing bars keep **Block states** until you change them.
+Single blocks default to **Integrity**. Groups of up to 512 blocks default to **Segmented integrity**. New segmented custom bars show percentages when space permits. Set **Segments per row** to 6 for two rows of six PDCs or 4 for three rows of four. Use **Combined integrity** for larger groups. If each segment has fewer than four pixels, the bar temporarily shows the combined value. Widen it in **Arrange HUD** to see the segments again. Existing bars keep **Block states** until you change them.
 
 For three drives, use **Edit bar** to put them in port, center and starboard order. Set a HUD name for each individual bar without renaming blocks in the terminal. In **Arrange HUD**, drag the stack as one unit, adjust bar size and spacing, or switch to horizontal.
 

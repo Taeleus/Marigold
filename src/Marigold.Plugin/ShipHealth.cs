@@ -270,7 +270,7 @@ namespace Marigold
             }
         }
 
-        public const int SegmentLimit = 32;
+        public const int SegmentLimit = 100;
         private List<IntegrityTotals>[] segments;
 
         public int SegmentCount(int group)
