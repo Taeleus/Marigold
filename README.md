@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.30.3**.
+Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.30.4**.
 
 ## Get started
 
@@ -33,7 +33,7 @@ New hits flash in their state color and repairs briefly flash green. In **Displa
 
 ## Make it yours
 
-Use **`/mg ui`** to open the control panel.
+In a world, press **Ctrl+Alt+/** and select **Marigold** in Pulsar, or type **`/mg ui`** in chat. Both open the same control panel.
 
 - **Ship** lets you show or hide the HUD, capture a baseline or import a blueprint, choose views, pause rotation, focus on systems, and read a damage report.
 - **Display** controls the rendering mode, compact or expanded view, state colors and damage flashes.

@@ -25,10 +25,15 @@ internal static class Program
     public static void Main()
     {
         var plugin = new Plugin();
+        var config = typeof(Plugin).GetMethod("OpenConfigDialog", Type.EmptyTypes);
+        Check(config != null && config.DeclaringType == typeof(Plugin) && !config.IsStatic && config.ReturnType == typeof(void),
+            "Pulsar discovers a parameterless configuration entry point");
         plugin.Init(null);
         plugin.Init(null);
         Check(MySession.Handlers == 1, "Initialization must not duplicate subscriptions");
         plugin.Update();
+        config.Invoke(plugin, null);
+        Check(SchematicOverlay.Last.ConfigInWorld == false, "Main menu shows world requirement");
         Check(MyAPIGateway.Utilities.Created == 0, "Menu must not create HUD");
         var grid = new MyCubeGrid
         {
@@ -61,6 +66,9 @@ internal static class Program
         MySession.Static.ControlledEntity.Entity = new object ();
         plugin.Update();
         Check(overlay.Grid == null, "Leaving controller clears overlay");
+        config.Invoke(plugin, null);
+        Check(overlay.ConfigInWorld == true, "Pulsar opens controls on foot");
+        overlay.ConfigInWorld = null;
         MySession.Static.ControlledEntity.Entity = controller;
         plugin.Update();
         secondGrid.MarkedForClose = true;
@@ -70,6 +78,8 @@ internal static class Program
         plugin.Update();
         MySession.Unload();
         plugin.Update();
+        config.Invoke(plugin, null);
+        Check(overlay.ConfigInWorld == null, "Configuration stays closed on unload");
         Check(overlay.Grid == null && !overlay.CommandsBound, "Unload must not reattach");
         MySession.Static = new MySession
         {
@@ -139,6 +149,8 @@ namespace Marigold
         public static SchematicOverlay Last;
         public MyCubeGrid Grid;
         public bool CommandsBound, ThrowOnUpdate, Disposed;
+        public bool? ConfigInWorld;
+        public void OpenConfiguration(bool inWorld) => ConfigInWorld = inWorld;
 
         public void Init()
         {

@@ -16,7 +16,7 @@ namespace Marigold
 {
     public sealed class Plugin : IPlugin
     {
-        internal const string Version = "0.30.3";
+        internal const string Version = "0.30.4";
 
         private readonly OffensiveDefinitions offensiveDefinitions = new OffensiveDefinitions();
         private MySession session;
@@ -45,6 +45,21 @@ namespace Marigold
             }
 
             MyLog.Default.WriteLineAndConsole("[Marigold] Ship observer initialized (" + Version + ").");
+        }
+
+        // Pulsar discovers this parameterless entry point by name on the IPlugin type.
+        public void OpenConfigDialog()
+        {
+            if (!initialized || schematic == null || unloadingSession != null && ReferenceEquals(MySession.Static, unloadingSession))
+                return;
+            try
+            {
+                schematic.OpenConfiguration(session != null && ReferenceEquals(session, MySession.Static));
+            }
+            catch (Exception exception)
+            {
+                MyLog.Default.WriteLineAndConsole("[Marigold] Cannot open configuration: " + exception);
+            }
         }
 
         public void Update()

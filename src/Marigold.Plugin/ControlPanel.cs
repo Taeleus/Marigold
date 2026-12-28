@@ -14,6 +14,19 @@ namespace Marigold
     {
         private Panel panel;
 
+        public void OpenConfiguration(bool inWorld)
+        {
+            if (inWorld)
+            {
+                OpenPanel();
+                return;
+            }
+            MyGuiSandbox.AddScreen(MyGuiSandbox.CreateMessageBox(
+                messageCaption: new StringBuilder("Marigold"),
+                messageText: new StringBuilder(UiText.Get(controls.Language,
+                    "Load a world to configure Marigold, then press Ctrl+Alt+/ or type /mg ui."))));
+        }
+
         private void OpenPanel()
         {
             if (panel != null)
@@ -28,7 +41,12 @@ namespace Marigold
                     EndPanelPreviews();
                 }
             };
-            MyGuiSandbox.AddScreen(opened);
+            try { MyGuiSandbox.AddScreen(opened); }
+            catch
+            {
+                panel = null;
+                throw;
+            }
         }
 
         private void ClosePanel()

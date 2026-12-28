@@ -6,6 +6,7 @@ namespace Marigold
     {
         private static readonly Dictionary<string, string> Spanish = new Dictionary<string, string>
         {
+            { "Load a world to configure Marigold, then press Ctrl+Alt+/ or type /mg ui.", "Carga un mundo para configurar Marigold y pulsa Ctrl+Alt+/ o escribe /mg ui." },
             { "Include neutral grids", "Incluir estructuras neutrales" },
             { "Count owned neutral grids in WeaponCore enemy detection and its sound.", "Incluir estructuras neutrales con dueño en la detección de enemigos de WeaponCore y en su alerta sonora." },
             { "Default custom bars", "Barras personalizadas predeterminadas" },

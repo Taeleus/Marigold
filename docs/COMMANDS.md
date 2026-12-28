@@ -78,7 +78,7 @@ Station changes save to the selected ship profile, or remain session-local until
 
 ## Graphical interface
 
-Open `/mg ui` for **Ship**, **Display**, **Bars**, **Combat**, **Ships** and **Options**. The sidebar also has **Arrange HUD** and **Save & share**. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
+Open `/mg ui` or press **Ctrl+Alt+/** and select **Marigold** in Pulsar for **Ship**, **Display**, **Bars**, **Combat**, **Ships** and **Options**. The sidebar also has **Arrange HUD** and **Save & share**. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
 
 To browse blueprints, open **Ship → Import blueprint → Find blueprint**. Select any combination of Local, Workshop, and Cloud, enter part of a name, and select a search result to load it. Prepare the target grid, choose the corresponding cockpit, and preview before choosing **Use baseline**. Workshop searches check up to 10,000 folders and local searches check up to 2,000. Each checks up to 500 blueprint files and 16 folder levels. **Partial results** stays visible if the scan was cut short. To locate a specific file, enter its full path under **Import blueprint** instead.
 

@@ -4,7 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
-## 0.30.3 — In development
+## 0.30.4
+
+- Open Marigold from Pulsar's **Configure a plugin** menu with **Ctrl+Alt+/** in a world. The existing chat command opens the same panel.
+
+## 0.30.3 — Development build
 
 - Segmented custom bars warn per member even when percentage labels are off. Alerts also follow the correct block after baseline realignment. Other modes keep group thresholds.
 - Skip per-block system samples for disabled bars and inactive layouts. Arrange HUD previews and active segment alerts still receive the data they need.
