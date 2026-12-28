@@ -449,7 +449,7 @@ namespace Marigold
             view.GroupName = saved.GroupName;
             view.Members = saved.Members;
             view.Aliases = saved.Aliases;
-            view.Layout = layout;
+            view.Layout = layout.FollowSegments(saved.Layout);
             return view;
         }
 

@@ -19,6 +19,15 @@ namespace Marigold
         public int ColumnsFor(int members) => Math.Max(1, SegmentColumns == 0 ? members : Math.Min(members, SegmentColumns));
         public int RowsFor(int members) => Mode != BarMode.Segmented || members <= 0 || members > CustomHealthBars.MaxSegments
             ? 1 : 1 + (members - 1) / ColumnsFor(members);
+        // Combat custom bars can inherit these independently of their position and visibility.
+        public bool OwnColumns, OwnPercent;
+        public HealthBarLayout FollowSegments(HealthBarLayout cruise)
+        {
+            if (!OwnColumns) SegmentColumns = cruise.SegmentColumns;
+            if (!OwnPercent) SegmentPercent = cruise.SegmentPercent;
+            return this;
+        }
+
         public int PowerMask;
         public BarMode Mode;
         public BarVisibility Visibility;

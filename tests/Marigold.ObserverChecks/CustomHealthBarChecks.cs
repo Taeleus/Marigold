@@ -93,6 +93,14 @@ internal static partial class CustomHealthBarChecks
         defaults.RemoveAt(1);
         Check(!DefaultBars.Inherited(defaults, own, false).GetEnumerator().MoveNext(), "Removed and overridden rules stay hidden");
 
+        var thrusters = new BlockSample[100];
+        for (int i = 0; i < thrusters.Length; i++)
+        {
+            thrusters[i] = Block(i);
+            thrusters[i].Definition = "MyObjectBuilder_Thrust/Engine";
+        }
+        Check(ShipHealth.Build(thrusters, thrusters, 1 << 3).SegmentCount(3) == 100,
+            "Thrusters support a full 100-block segmented system");
         int system = ShipHealth.Group(blocks[0].Definition);
         var normal = ShipHealth.Build(blocks, blocks);
         Check(normal.SegmentCount(system) == 0, "No per-block observations for unsegmented bars");

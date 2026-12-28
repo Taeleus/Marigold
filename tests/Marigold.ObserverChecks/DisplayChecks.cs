@@ -281,6 +281,20 @@ internal static class DisplayChecks
         DisplaySettings.SaveCombatBars(settingsPath, bars);
         Check(DisplaySettings.LoadCombatBars(settingsPath).Count == 1, "A bar that follows its normal look is dropped from the file");
         string file = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath), "combat-bars.txt");
+        var cruise = new HealthBarLayout { Mode = BarMode.Segmented, SegmentColumns = 6, SegmentPercent = true };
+        var old = new HealthBarLayout { Mode = BarMode.Segmented, X = .7, SegmentPercent = false };
+        System.IO.File.WriteAllText(file, "pdc\t" + old.Encode());
+        bars = DisplaySettings.LoadCombatBars(settingsPath);
+        var combat = bars["pdc"].FollowSegments(cruise);
+        Check(combat.SegmentColumns == 6 && !combat.SegmentPercent && combat.X == .7,
+            "Legacy combat position inherits wrapping without losing percentage preference");
+        combat.OwnColumns = true;
+        combat.SegmentColumns = 0;
+        combat.OwnPercent = false;
+        DisplaySettings.SaveCombatBars(settingsPath, bars);
+        combat = DisplaySettings.LoadCombatBars(settingsPath)["pdc"].FollowSegments(cruise);
+        Check(combat.RowsFor(12) == 1 && combat.SegmentPercent && cruise.RowsFor(12) == 2,
+            "Explicit single combat row survives reload independently of percentages");
         bool rejected = false;
         System.IO.File.WriteAllText(file, "no tab here");
         try { DisplaySettings.LoadCombatBars(settingsPath); }

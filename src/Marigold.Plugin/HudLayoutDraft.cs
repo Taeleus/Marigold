@@ -78,7 +78,7 @@ namespace Marigold
                     Aliases = bar.Aliases
                 };
                 if (combatBars.TryGetValue(bar.Id, out var own))
-                    draft.Layout = HealthBarLayout.Parse(own.Encode());
+                    draft.Layout = own.Copy().FollowSegments(bar.Layout);
                 else
                     draft.InheritLayout(bar.Layout);
                 customBars.Add(draft);
@@ -100,7 +100,7 @@ namespace Marigold
         {
             string signature = draft.Appearance.Encode() + "|" + draft.Bars.Encode() + "|" + draft.ShipVisible;
             foreach (var bar in draft.CustomBars)
-                if (!bar.FollowsCruise) signature += "|" + bar.Id + ":" + bar.Layout.Encode();
+                if (!bar.FollowsCruise) signature += "|" + bar.Id + ":" + bar.Layout.Encode() + ":" + bar.Layout.OwnColumns + ":" + bar.Layout.OwnPercent;
             return signature;
         }
 
@@ -118,7 +118,7 @@ namespace Marigold
                 if (bar.FollowsCruise || (normal != null && normal.Layout.Encode() == bar.Layout.Encode()))
                     bars.Remove(bar.Id);
                 else
-                    bars[bar.Id] = HealthBarLayout.Parse(bar.Layout.Encode());
+                    bars[bar.Id] = bar.Layout.Copy();
             }
             DisplaySettings.SaveCombatBars(settingsPath, bars);
             combatBars = bars;

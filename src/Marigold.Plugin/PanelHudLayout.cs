@@ -65,7 +65,9 @@ namespace Marigold
                 private bool editingCombat;
                 private readonly List<MyGuiControlBase> toolbar = new List<MyGuiControlBase>();
                 private readonly NumericField[] fields = new NumericField[8];
-                private MyGuiControlCombobox element;
+                private MyGuiControlCombobox element, segmentColumns;
+                private MyGuiControlCheckbox segmentPercent;
+                private MyGuiControlLabel segmentColumnsText, segmentPercentText;
                 private MyGuiControlCheckbox showElement, showLabel, simpleLabel, scaleBackground, horizontal;
                 private MyGuiControlLabel hint, simpleLabelText, scaleBackgroundText, horizontalText;
                 private int selected;
@@ -194,6 +196,37 @@ namespace Marigold
                         }
                     };
 
+                    segmentColumnsText = AddLabel("Segments per row", -.221f, .076f, .212f);
+                    segmentColumns = new MyGuiControlCombobox(new Vector2(-.118f, .110f),
+                        size: new Vector2(.206f, .036f), openAreaItemsCount: 6, isAutoEllipsisEnabled: true);
+                    segmentColumns.AddItem(0, editor.T("Single row"), sort: false);
+                    for (int i = 1; i <= CustomHealthBars.MaxSegments; i++)
+                        segmentColumns.AddItem(i, i.ToString(), sort: false);
+                    Add(segmentColumns);
+                    segmentColumns.ItemSelected += () =>
+                    {
+                        if (syncing || selected == 0) return;
+                        int columns = (int)segmentColumns.GetSelectedKey();
+                        var bar = Bar(selected);
+                        if (columns < 0 || columns == bar.SegmentColumns) return;
+                        Checkpoint();
+                        bar.SegmentColumns = columns;
+                        if (editingCombat && selected > SystemCount)
+                            bar.OwnColumns = columns != cruiseDraft.CustomBars[selected - SystemCount - 1].Layout.SegmentColumns;
+                        ResetHint();
+                    };
+                    segmentPercent = AddCheckbox(.015f, "Show each segment's percentage", .110f);
+                    segmentPercentText = AddLabel("Show each segment's percentage", .039f, .110f, .398f);
+                    segmentPercent.IsCheckedChanged += checkbox =>
+                    {
+                        if (syncing || selected == 0) return;
+                        Checkpoint();
+                        var bar = Bar(selected);
+                        bar.SegmentPercent = checkbox.IsChecked;
+                        if (editingCombat && selected > SystemCount)
+                            bar.OwnPercent = bar.SegmentPercent != cruiseDraft.CustomBars[selected - SystemCount - 1].Layout.SegmentPercent;
+                    };
+
                     horizontal = AddCheckbox(.015f, "Horizontal stack", .110f);
                     horizontalText = AddLabel("Horizontal stack", .039f, .110f, .176f);
                     horizontal.IsCheckedChanged += checkbox =>
@@ -292,8 +325,11 @@ namespace Marigold
                     else if (!editingCombat)
                     {
                         foreach (var bar in combatDraft.CustomBars)
-                            if (bar.FollowsCruise)
-                                bar.InheritLayout(cruiseDraft.CustomBars.Find(other => other.Id == bar.Id).Layout);
+                        {
+                            var normal = cruiseDraft.CustomBars.Find(other => other.Id == bar.Id).Layout;
+                            if (bar.FollowsCruise) bar.InheritLayout(normal);
+                            else bar.Layout.FollowSegments(normal);
+                        }
                     }
                     editingCombat = !editingCombat;
                     draft = editingCombat ? combatDraft : cruiseDraft;
@@ -391,6 +427,14 @@ namespace Marigold
                             SetField(4, "Opacity", () => bar.Opacity, value => bar.Opacity = value);
                         }
 
+                        bool segmented = bar?.Mode == BarMode.Segmented;
+                        segmentColumns.Visible = segmentColumnsText.Visible = segmented;
+                        segmentPercent.Visible = segmentPercentText.Visible = segmented;
+                        if (segmented)
+                        {
+                            segmentColumns.SelectItemByKey(bar.SegmentColumns, false);
+                            segmentPercent.IsChecked = bar.SegmentPercent;
+                        }
                         bool stack = bar?.Mode == BarMode.Individual;
                         horizontal.Visible = horizontalText.Visible = stack;
                         horizontal.IsChecked = stack && bar.Horizontal;

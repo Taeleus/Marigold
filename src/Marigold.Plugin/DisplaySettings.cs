@@ -262,7 +262,15 @@ namespace Marigold
                 if (line.Length == 0) continue;
                 int split = line.IndexOf('\t');
                 if (split <= 0 || split > 64) throw new InvalidDataException("Invalid combat bar layout.");
-                bars[line.Substring(0, split)] = HealthBarLayout.Parse(line.Substring(split + 1));
+                var parts = line.Substring(split + 1).Split('\t');
+                var layout = HealthBarLayout.Parse(parts[0]);
+                // Older combat looks stored the percentage toggle but had no explicit single-row choice.
+                layout.OwnColumns = layout.SegmentColumns != 0;
+                layout.OwnPercent = true;
+                if (parts.Length > 1 && (parts.Length != 3 || !bool.TryParse(parts[1], out layout.OwnColumns)
+                    || !bool.TryParse(parts[2], out layout.OwnPercent)))
+                    throw new InvalidDataException("Invalid combat segment settings.");
+                bars[line.Substring(0, split)] = layout;
             }
             return bars;
         }
@@ -271,7 +279,7 @@ namespace Marigold
         {
             var lines = new List<string>();
             foreach (var pair in bars)
-                lines.Add(pair.Key + "\t" + pair.Value.Encode());
+                lines.Add(pair.Key + "\t" + pair.Value.Encode() + "\t" + pair.Value.OwnColumns + "\t" + pair.Value.OwnPercent);
             SaveText(CombatBarsPath(path), string.Join("\n", lines));
         }
 

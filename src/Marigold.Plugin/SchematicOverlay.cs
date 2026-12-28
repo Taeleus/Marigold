@@ -217,7 +217,7 @@ namespace Marigold
             }
             foreach (var view in customBarViews)
             {
-                var layout = combatLook && combatBars.TryGetValue(view.Bar.Id, out var own) ? own : view.Bar.Layout;
+                var layout = combatLook && combatBars.TryGetValue(view.Bar.Id, out var own) ? own.FollowSegments(view.Bar.Layout) : view.Bar.Layout;
                 if (layout.Mode == BarMode.Segmented && layout.SegmentPercent && view.Health.Details != null)
                 {
                     // Every segment warns on its own, so one failing block is never hidden by healthy ones.

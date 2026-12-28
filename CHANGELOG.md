@@ -4,7 +4,12 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
-## 0.30.1 — In development
+## 0.30.2 — In development
+
+- Set segments per row and percentages directly in Arrange HUD for cruise and combat.
+- Existing single-row combat overrides inherit cruise wrapping until you set a different combat row width.
+
+## 0.30.1 — Development build
 
 - Inspect matching block names and positions. Spaces work like wildcards between search terms.
 - Wrap segments into rows. New segmented custom bars default to percentages. Individual stacks and segmented systems now support 100 blocks each.
