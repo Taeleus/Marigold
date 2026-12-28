@@ -462,7 +462,7 @@ namespace Marigold
                 });
                 CheckField("Show this bar", draft.Layout.Enabled, value => draft.Layout.Enabled = value);
                 VisibilityRule(draft.Layout);
-                ChoiceField("Warn below total integrity", new[] { "Off", "25%", "50%", "75%" },
+                ChoiceField(draft.Layout.Mode == BarMode.Segmented ? "Warn below per segment" : "Warn below total integrity", new[] { "Off", "25%", "50%", "75%" },
                     draft.Layout.AlertPercent / 25, index => draft.Layout.AlertPercent = index * 25);
                 CheckField("Show its label", draft.Layout.Label, value => draft.Layout.Label = value);
                 CheckField("Simple label", draft.Layout.TitleOnly, value => draft.Layout.TitleOnly = value);

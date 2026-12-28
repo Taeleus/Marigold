@@ -218,26 +218,7 @@ namespace Marigold
             foreach (var view in customBarViews)
             {
                 var layout = combatLook && combatBars.TryGetValue(view.Bar.Id, out var own) ? own.FollowSegments(view.Bar.Layout) : view.Bar.Layout;
-                if (layout.Mode == BarMode.Segmented && layout.SegmentPercent && view.Health.Details != null)
-                {
-                    // Every segment warns on its own, so one failing block is never hidden by healthy ones.
-                    alerts.Observe(view.Bar.Id, view.Bar.Name, 0, view.Health.Integrity);
-                    for (int slot = 0; slot < view.Aligned.Members.Length; slot++)
-                    {
-                        var totals = new IntegrityTotals();
-                        if (view.Health.Details.TryGetValue(view.Aligned.Members[slot].Position, out var member) && member.State != 4)
-                            totals.Add(member);
-                        string key = view.Bar.Id + "#" + slot;
-                        if (view.Dynamic)
-                        {
-                            var p = view.Aligned.Members[slot].Position;
-                            key = view.Bar.Id + "#" + p.X + "/" + p.Y + "/" + p.Z;
-                        }
-                        alerts.Observe(key, view.Bar.Caption(slot), layout.AlertPercent, totals);
-                    }
-                    continue;
-                }
-                alerts.Observe(view.Bar.Id, view.Bar.Name, layout.AlertPercent, view.Health.Integrity);
+                CustomHealthBars.ObserveWarnings(alerts, view.Bar, view.Health, layout, view.Dynamic);
             }
             alerts.EndSample();
         }
@@ -1447,6 +1428,14 @@ namespace Marigold
 
                 if (cooldown > 0)
                     cooldown--;
+                bool inCombat = controls.CombatHud && InCombat;
+                var activeBars = inCombat && controls.UseCombatLayout && combatLayout != null
+                    ? combatLayout.HealthBars : controls.HealthBars;
+                var displayedBars = panel?.ArrangementBars ?? (panel != null || healthPreview ? controls.HealthBars : activeBars);
+                int segmentMask = displayedBars.SegmentMask(inCombat);
+                if (displayedBars != activeBars && controls.Visible)
+                    segmentMask |= activeBars.SegmentMask(inCombat, alertsOnly: true);
+                if (segmentMask != lastSegmentMask) dirty = true;
                 if (dirty && cooldown == 0 && pending == null && observation.Ready)
                 {
                     var timer = Stopwatch.StartNew();
@@ -1457,11 +1446,6 @@ namespace Marigold
                     var station = SampleStation();
                     if (recoveryPreview == null && previewBlocks == null)
                         RefreshMembership(reference, now);
-                    int segmentMask = 0;
-                    for (int i = 1; i < ShipHealth.Names.Length; i++)
-                        if (controls.HealthBars.Bars[i].Mode == BarMode.Segmented ||
-                            combatLayout?.HealthBars.Bars[i].Mode == BarMode.Segmented)
-                            segmentMask |= 1 << i;
                     if (!stationModeActive && lastSegmentMask == segmentMask
                         && lastObservationGeneration == generation
                         && ObservationCache.Same(lastObservation, snapshot))

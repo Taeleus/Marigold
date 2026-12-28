@@ -178,6 +178,20 @@ namespace Marigold
     {
         public readonly HealthBarLayout[] Bars = new HealthBarLayout[ShipHealth.Names.Length];
 
+        // Overall uses existing system totals. Only individual systems need member samples.
+        public int SegmentMask(bool inCombat, bool alertsOnly = false)
+        {
+            int mask = 0;
+            for (int i = 1; i < Bars.Length; i++)
+            {
+                var bar = Bars[i];
+                if (bar.Enabled && bar.Mode == BarMode.Segmented &&
+                    (bar.AlertPercent > 0 || (!alertsOnly && (bar.Visibility != BarVisibility.Combat || inCombat))))
+                    mask |= 1 << i;
+            }
+            return mask;
+        }
+
         public HealthBarSettings()
         {
             for (int i = 0; i < Bars.Length; i++)

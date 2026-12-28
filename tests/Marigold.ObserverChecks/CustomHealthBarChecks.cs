@@ -121,6 +121,14 @@ internal static partial class CustomHealthBarChecks
         bars.Bars[system].Mode = BarMode.Segmented;
         bars.Bars[system].SegmentPercent = true;
         bars.Bars[system].AlertPercent = 25;
+        Check(bars.SegmentMask(false) == 0, "Disabled segmented systems do not request member samples");
+        bars.Bars[system].Enabled = true;
+        bars.Bars[system].Visibility = BarVisibility.Combat;
+        Check(bars.SegmentMask(false, true) == (1 << system), "Active segment warnings still need samples");
+        bars.Bars[system].AlertPercent = 0;
+        Check(bars.SegmentMask(false) == 0 && bars.SegmentMask(true) == (1 << system)
+            && bars.SegmentMask(true, true) == 0, "Combat-only segments follow the active view");
+        bars.Bars[system].AlertPercent = 25;
         var saved = HealthBarSettings.Parse(bars.Encode()).Bars[system];
         Check(saved.Mode == BarMode.Segmented && saved.SegmentPercent && saved.AlertPercent == 25, "System segments persist");
     }
@@ -256,6 +264,24 @@ internal static partial class CustomHealthBarChecks
         Check(CustomHealthBars.Observe(group, current).Integrity.Percent == "100%", "Repairs restore integrity");
 
         group.Aliases[1] = "Aft";
+        foreach (bool numbers in new[] { false, true })
+        {
+            var alerts = new IntegrityAlerts();
+            var rule = new HealthBarLayout { Mode = BarMode.Segmented, SegmentPercent = numbers, AlertPercent = 25 };
+            var aligned = group.Copy();
+            var live = new Dictionary<Point3, BlockSample>();
+            for (int i = 0; i < aligned.Members.Length; i++)
+            {
+                aligned.Members[i].Position = new Point3(100 + i, 0, 0);
+                live.Add(aligned.Members[i].Position, aligned.Members[i]);
+            }
+            CustomHealthBars.ObserveWarnings(alerts, group, CustomHealthBars.Observe(aligned, live, group), rule, false);
+            live.Remove(aligned.Members[1].Position);
+            var loss = CustomHealthBars.Observe(aligned, live, group);
+            CustomHealthBars.ObserveWarnings(alerts, group, loss, rule, false);
+            Check(loss.Integrity.KnownFraction > .25 && alerts.Drain(10)?.Contains("Aft") == true,
+                "Member warnings ignore number visibility and healthy group average");
+        }
         group.Layout.Mode = BarMode.Individual;
         group.Layout.Gap = .012;
         group.Layout.Horizontal = true;

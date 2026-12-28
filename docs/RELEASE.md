@@ -27,6 +27,10 @@ For a single command that covers both launchers, run `./verify-candidate.ps1 -St
 
 ## Verification status
 
+For 0.30.3, verify both runtime packages and manifest builds with the stress suite. In flight, check a segmented group with percentages hidden, a realigned baseline and a change between cruise and combat layouts. Confirm that disabled systems stop requesting per-block samples. Local build checks do not verify in-game loading.
+
+Back up all Marigold data before switching versions. Even without live rules, wrapped arrays and combat overrides can use layout fields that older versions cannot read.
+
 For the 0.29.9 beta, `verify-candidate.ps1 -Stress` passed the Release package builds, runtime tags, observer checks, manifest source builds and [offline stress test](PERFORMANCE-RESULTS.md). A separate offline check ran the installed Pulsar Legacy and Interim compilers against the manifest sources in Debug and Release. The compiler logs are local. A fresh clone can run the candidate script, but it does not reproduce the separate Pulsar compiler check. Neither check starts the game.
 
 The local Legacy 0.29.9 beta passed the in-game checklist, including layout persistence, segmented bar warnings, combat transitions and WeaponCore alerts. Interim gameplay and in-game loading of the final source pin on both launchers remain unverified. Fresh installation, in-game rendering, reconnects and loading from the public listing remain separate checks.

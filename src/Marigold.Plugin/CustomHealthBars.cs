@@ -448,6 +448,31 @@ namespace Marigold
             return totals;
         }
 
+        public static void ObserveWarnings(IntegrityAlerts alerts, CustomHealthBar bar,
+            Observation health, HealthBarLayout layout, bool dynamicMembers)
+        {
+            if (layout.Mode == BarMode.Segmented && layout.AlertPercent > 0 && health.Details != null)
+            {
+                // Every segment warns on its own, so one failing block is never hidden by healthy ones.
+                alerts.Observe(bar.Id, bar.Name, 0, health.Integrity);
+                for (int slot = 0; slot < bar.Members.Length; slot++)
+                {
+                    var totals = new IntegrityTotals();
+                    if (health.Details.TryGetValue(bar.Members[slot].Position, out var member) && member.State != 4)
+                        totals.Add(member);
+                    string key = bar.Id + "#" + slot;
+                    if (dynamicMembers)
+                    {
+                        var p = bar.Members[slot].Position;
+                        key = bar.Id + "#" + p.X + "/" + p.Y + "/" + p.Z;
+                    }
+                    alerts.Observe(key, bar.Caption(slot), layout.AlertPercent, totals);
+                }
+                return;
+            }
+            alerts.Observe(bar.Id, bar.Name, layout.AlertPercent, health.Integrity);
+        }
+
         public static Observation Observe(CustomHealthBar aligned, IDictionary<Point3, BlockSample> current,
             CustomHealthBar saved = null)
         {

@@ -10,6 +10,7 @@ namespace Marigold
         {
             private MyGuiScreenBase hudPreview;
 
+            public HealthBarSettings ArrangementBars => (hudPreview as HudLayoutScreen)?.PreviewBars;
             public bool ArrangingHud => hudPreview is HudLayoutScreen;
 
             public bool PreviewingHud

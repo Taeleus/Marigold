@@ -104,11 +104,11 @@ Open the **Combat** page. **Enable combat HUD** is the master switch. Leave it o
 - **Sounds** (Combat page, off by default, needs WeaponCore) can play one of the game's own cues when an enemy is detected or a torpedo is inbound after a quiet spell. The default cues are **Notification 2** for enemies and **Lock acquired** for torpedoes. They follow your game volume.
 - **Taking damage** reacts to a new hit.
 
-**WeaponCore enemy detected** looks for hostile grids. Turn on **Include neutral grids** to include owned neutral grids reported by WeaponCore. It starts off. The enemy sound uses the same filter. Friendly and unowned grids are excluded. **Torpedoes inbound** uses WeaponCore’s count of locked projectiles, which can include other ammunition. The optional PDC warning checks for switched-off weapons that list projectiles first, regardless of the Projectiles toggle. Sounds, PDC warnings, critical system alerts and combat-only bars require **Enable combat HUD**. Layout switching is optional. `/mg hide` pauses both.
+**WeaponCore enemy detected** looks for hostile grids. Turn on **Include neutral grids** to include owned neutral grids reported by WeaponCore. It starts off. The enemy sound uses the same filter. Friendly and unowned grids are excluded. **Torpedoes inbound** uses WeaponCore’s count of locked projectiles, which can include other ammunition. While either threat signal is recent, the optional PDC warning checks for switched-off weapons that list projectiles first, regardless of the Projectiles toggle. Sounds, PDC warnings, critical system alerts and combat-only bars require **Enable combat HUD**. Layout switching is optional. `/mg hide` pauses both.
 
 In **Options → Keyboard shortcuts**, bind **Switch cruise / combat view** to switch manually until the next automatic transition or grid change. The master switch must be on.
 
-Enable **Warn when a system falls below 25%** for system alerts. For a custom bar, open **Edit bar → Warn below total integrity** and select Off, 25%, 50% or 75%. This checks the whole group even when each member has its own bar. Alerts share a five-second cooldown.
+Enable **Warn when a system falls below 25%** for system alerts. Under **Edit bar**, choose Off, 25%, 50% or 75%. **Warn below per segment** checks each member of a segmented bar even with percentages hidden. If a live rule exceeds 512 members, only the total is available. Other display types use **Warn below total integrity** for the whole group, including Individual. Alerts share a five-second cooldown.
 
 ## Recovery, versions and customization
 

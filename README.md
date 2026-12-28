@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.30.2**.
+Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.30.3**.
 
 ## Get started
 
@@ -87,9 +87,9 @@ Fresh setups have **Enable combat HUD** off. **Use combat layout** and all six t
 
 **Include neutral grids** lets owned neutral contacts reported by WeaponCore trigger enemy detection and its optional sound. It starts off. Friendly and unowned grids are excluded.
 
-The optional PDC warning flashes when WeaponCore detects a threat and a point defense weapon on your grid is switched off. It does not check ammunition or the Projectiles toggle. To use alerts without changing your view, enable the combat HUD and turn off both layout switching and expansion. Use `/mg hide` to silence both until you show Marigold again.
+The optional PDC warning flashes when WeaponCore detects an enemy or incoming locked projectile and a point defense weapon on your grid is switched off. It does not check ammunition or the Projectiles toggle. To use alerts without changing your view, enable the combat HUD and turn off both layout switching and expansion. Use `/mg hide` to silence both until you show Marigold again.
 
-Optional system warnings trigger when integrity drops below 25%. For custom bars, set **Warn below total integrity** to 25%, 50% or 75%. Warnings that arrive during the five-second cooldown appear together when it ends. Repairs cancel pending warnings. If a block’s integrity is unreadable, threshold bars stay visible and warnings wait until the group is definitely below the threshold.
+Optional system warnings trigger when integrity drops below 25%. For segmented custom bars, **Warn below per segment** checks each member even with percentages hidden. Other custom bars use **Warn below total integrity**. Choose 25%, 50% or 75%. Warnings that arrive during the five-second cooldown appear together when it ends. Repairs cancel pending warnings. If a block’s integrity is unreadable, threshold bars stay visible and warnings wait until the group is definitely below the threshold.
 
 ### System bars
 

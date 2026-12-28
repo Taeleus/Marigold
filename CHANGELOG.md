@@ -4,7 +4,13 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
-## 0.30.2 — In development
+## 0.30.3 — In development
+
+- Segmented custom bars warn per member even when percentage labels are off. Alerts also follow the correct block after baseline realignment. Other modes keep group thresholds.
+- Skip per-block system samples for disabled bars and inactive layouts. Arrange HUD previews and active segment alerts still receive the data they need.
+- Clarified combat defaults and PDC warnings. The master switch starts off with all six triggers preselected. PDC warnings require the master switch, a recent threat and a switched-off PDC. They ignore the Projectiles targeting toggle.
+
+## 0.30.2 — Development build
 
 - Set segments per row and percentages directly in Arrange HUD for cruise and combat.
 - Existing single-row combat overrides inherit cruise wrapping until you set a different combat row width.

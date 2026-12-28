@@ -86,6 +86,7 @@ namespace Marigold
                 public bool CombatSaved { get; private set; }
 
                 private float ToolbarY => controlsAtTop ? -.355f : .355f;
+                public HealthBarSettings PreviewBars => draft.Bars;
                 private int SystemCount => draft.Bars.Bars.Length;
                 private int BarCount(int key)
                 {
