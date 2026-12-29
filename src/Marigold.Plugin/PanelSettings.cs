@@ -148,24 +148,29 @@ namespace Marigold
                 Intro("Choose an action, then record a shortcut or type one with Ctrl, Alt or Shift.");
                 owner.LoadHotkeys();
                 var action = ChoiceField("Action", ShortcutActions, 0);
-                var binding = TextField("Shortcut", owner.hotkeys[0] ?? "", 80);
+                var binding = TextField("Shortcut", KeyNames.Display(owner.hotkeys[0]), 80);
                 shortcutBox = binding;
                 action.ItemSelected += () =>
                 {
                     captureShortcut = -1;
-                    binding.Text = owner.hotkeys[(int)action.GetSelectedKey()] ?? "";
+                    binding.Text = KeyNames.Display(owner.hotkeys[(int)action.GetSelectedKey()]);
                 };
                 ActionRow("Press a key", () =>
                 {
                     captureShortcut = (int)action.GetSelectedKey();
                     Status("Press your shortcut with any modifiers. Escape cancels. The binding saves automatically.");
                 }, "Save typed shortcut", () =>
-                    Status(owner.SaveHotkey((int)action.GetSelectedKey(), binding.Text)));
+                {
+                    int index = (int)action.GetSelectedKey();
+                    Status(owner.SaveHotkey(index, binding.Text));
+                    if (owner.hotkeys[index] == KeyNames.Normalize(binding.Text))
+                        binding.Text = KeyNames.Display(owner.hotkeys[index]);
+                });
                 PrimaryAction("Remove shortcut", () =>
                 {
                     captureShortcut = -1;
                     Status(owner.SaveHotkey((int)action.GetSelectedKey(), ""));
-                    binding.Text = "";
+                    binding.Text = KeyNames.Display(owner.hotkeys[(int)action.GetSelectedKey()]);
                 });
                 Note("Shortcuts save immediately. Escape cancels key recording. The game still receives bound keys, so choose combinations that suit your controls.");
             }

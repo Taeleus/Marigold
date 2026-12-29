@@ -88,7 +88,7 @@ namespace Marigold
                     owner.LoadHotkeys();
                     for (int i = 0; i < ShortcutActions.Length; i++)
                     {
-                        string key = owner.hotkeys[i];
+                        string key = KeyNames.Display(owner.hotkeys[i]);
                         Note(T(i == 4 ? "Open Marigold menu" : ShortcutActions[i]) + "  —  " + (string.IsNullOrWhiteSpace(key) ? T("Unbound") : key));
                     }
                     Note("Assign keys in Options under Keyboard shortcuts.");

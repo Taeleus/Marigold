@@ -4,6 +4,10 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
+## 0.30.6
+
+- Quick start and Keyboard shortcuts now show punctuation and number keys as you would type them, including `Ctrl+\` and `=`. Existing bindings keep working.
+
 ## 0.30.5
 
 - Added **Quick start** for new pilots. Choose a renderer, starter bars, a combat layout and optional WeaponCore sounds. Review the changes before applying or skip to keep your settings.

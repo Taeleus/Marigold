@@ -699,7 +699,7 @@ namespace Marigold
                         captureShortcut = -1;
                         Status(owner.SaveHotkey(action, value));
                         if (shortcutBox != null)
-                            shortcutBox.Text = owner.hotkeys[action] ?? "";
+                            shortcutBox.Text = KeyNames.Display(owner.hotkeys[action]);
                         break;
                     }
                 }

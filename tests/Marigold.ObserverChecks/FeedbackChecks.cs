@@ -125,6 +125,19 @@ internal static class FeedbackChecks
             Check(KeyNames.Normalize(pair.Substring(0, n)) == pair.Substring(n + 1), "Readable punctuation key alias");
         }
 
+        foreach (string symbol in new[] { "'", ";", ",", ".", "-", "=", "/", "`", "[", "]", "\\", "ISO \\", "0", "9" })
+        {
+            string binding = "Ctrl+Shift+" + symbol;
+            string code = KeyNames.Normalize(binding);
+            Check(code != binding && KeyNames.Display(code) == binding
+                && KeyNames.Normalize(KeyNames.Display(code)) == code, "Shortcut round trip " + binding);
+        }
+        Check(KeyNames.Display("OemPipe") == "\\" && KeyNames.Display("Ctrl+OemPlus") == "Ctrl+="
+            && KeyNames.Display("OemCloseBrackets") == "]" && KeyNames.Display("oemopenbrackets") == "["
+            && KeyNames.Display("Alt+D7") == "Alt+7", "Readable saved shortcuts");
+        Check(KeyNames.Display(null) == "" && KeyNames.Display("Ctrl+F9") == "Ctrl+F9"
+            && KeyNames.Display("NumPad1") == "NumPad1", "Unbound, function and numpad shortcuts");
+
         Check(
             DisplayFilter.ValidCategories("power,tanks,thrusters")
                 && DisplayFilter.CategoryMatches("MyObjectBuilder_Thrust/Test", "power,thrusters"),
