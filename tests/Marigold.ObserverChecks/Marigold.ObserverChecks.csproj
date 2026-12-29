@@ -9,6 +9,8 @@
   <ItemGroup>
     <Compile Include="../../src/Marigold.Plugin/TexturedShipRaster.cs" Link="TexturedShipRaster.cs" />
     <Compile Include="../../src/Marigold.Plugin/DataPaths.cs" Link="DataPaths.cs" />
+    <Compile Include="../../src/Marigold.Plugin/QuickStartOffer.cs" Link="QuickStartOffer.cs" />
+    <Compile Include="../../src/Marigold.Plugin/QuickStartSettings.cs" Link="QuickStartSettings.cs" />
     <Compile Include="../../src/Marigold.Plugin/FillRaster.cs" Link="FillRaster.cs" />
     <Compile Include="../../src/Marigold.Plugin/SchematicRaster.cs" Link="SchematicRaster.cs" />
     <Compile Include="../../src/Marigold.Plugin/DamagePulse.cs" Link="DamagePulse.cs" />

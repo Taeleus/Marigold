@@ -32,6 +32,7 @@ Import uses installed block definitions for multi-cell bounds and cockpit orient
 
 | Command | Result |
 | --- | --- |
+| `/mg quickstart` | Reopen [Quick start](../README.md#quick-start) to choose and review HUD presets. Only Apply saves changes. |
 | `/mg show`, `hide` | Show or hide all Marigold HUD elements, including health bars. Automatic matching continues. |
 | `/mg spin`, `reset` | Toggle between rotation and a fixed isometric view, or restore the default rotating view and zoom |
 | `/mg left`, `right`, `top`, `bottom` | Snap relative to the controller you are using. The saved anchor still aligns the baseline. |
@@ -185,5 +186,7 @@ Coarse wireframe detail may merge small gaps. Outer extents still follow the act
 Profiles, display preferences, shortcuts, presets, revisions, recovery data and backups all use `<game user data>/Storage/Marigold`. The Windows default is `%APPDATA%/SpaceEngineers/Storage/Marigold`. A custom `-appdata` location changes the game data root. Local blueprint search uses the active game's `Blueprints/local` folder. Profiles are stored in `profiles.bin` with a rolling backup. [Make a separate copy before upgrading](../README.md#install-a-local-package).
 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
+
+Quick start opens automatically after a few seconds in a cockpit if the active Marigold folder is empty or absent. Opening it on a fresh install creates an empty `quick-start.seen` marker so it only appears once. Skip, Cancel and closing the panel leave settings untouched.
 
 `/mg stats` posts timings in chat and writes them to the game log. Failures are also logged. See [the performance test](PERFORMANCE-TEST.md) for how to read the numbers.

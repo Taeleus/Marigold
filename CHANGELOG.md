@@ -4,6 +4,11 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
+## 0.30.5
+
+- Added **Quick start** for new pilots. Choose a renderer, starter bars, a combat layout and optional WeaponCore sounds. Review the changes before applying or skip to keep your settings.
+- Reopen setup from **Options** or `/mg quickstart`. Existing installations keep their settings and skip the automatic prompt.
+
 ## 0.30.4
 
 - Open Marigold from Pulsar's **Configure a plugin** menu with **Ctrl+Alt+/** in a world. The existing chat command opens the same panel.

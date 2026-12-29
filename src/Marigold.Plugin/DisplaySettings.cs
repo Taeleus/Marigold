@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace Marigold
 {
     // Explicit save avoids disk writes on animation frames or transient view commands.
-    internal static class DisplaySettings
+    internal static partial class DisplaySettings
     {
         private static bool IsLayoutName(string name)
         {

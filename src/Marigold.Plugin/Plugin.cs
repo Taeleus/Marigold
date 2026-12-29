@@ -16,7 +16,7 @@ namespace Marigold
 {
     public sealed class Plugin : IPlugin
     {
-        internal const string Version = "0.30.4";
+        internal const string Version = "0.30.5";
 
         private readonly OffensiveDefinitions offensiveDefinitions = new OffensiveDefinitions();
         private MySession session;

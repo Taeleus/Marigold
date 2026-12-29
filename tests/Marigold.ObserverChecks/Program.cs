@@ -116,6 +116,8 @@ internal static class Program
         InterfaceObservationChecks.Run();
         ProfileChecks.Run();
         DataPathChecks.Run();
+        QuickStartOfferChecks.Run();
+        QuickStartSettingsChecks.Run();
         FillChecks.Run();
         SnapshotChecks.Run();
         GeometryChecks.Run();

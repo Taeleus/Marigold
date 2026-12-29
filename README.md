@@ -4,17 +4,27 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from [PluginHub](https://github.com/CometWorks/se1-pulsar-hub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-This guide covers **Marigold 0.30.4**. Open `/mg ui` in a world to check your installed version. If Pulsar shows an earlier build, some features in this guide may be unavailable. [Changelog](CHANGELOG.md#0304)
+This guide covers **Marigold 0.30.5** on `dev`. Open `/mg ui` in a world to check your installed version. If Pulsar shows an earlier build, some features in this guide may be unavailable. [Changelog](CHANGELOG.md#0305)
 
 ## Get started
 
-1. Sit in the cockpit you want to use as the ship's orientation reference.
+1. Sit in the cockpit you want to use as the ship's orientation reference. On a fresh install, **Quick start** opens once after a few seconds. Choose **Review changes → Apply** or **Skip** to keep the defaults.
 2. Type **`/mg capture`** in chat to save a **baseline** for missing-block detection. From **`/mg ui`**, you can also use **Ship → Capture this ship** and click again to confirm.
 3. Use **`/mg ui`** to configure the schematic and health bars.
 
 A baseline is the layout your ship should have. Capture records the blocks currently present, including damaged ones. If sections are already missing, use a saved baseline or import a blueprint of the complete ship.
 
 The baseline stays fixed while you take damage and make repairs. Capture again when you want a changed ship layout to become the new reference.
+
+### Quick start
+
+Reopen setup with **`/mg quickstart`** or **Options → Quick start**. If you already have Marigold data, setup opens only when you ask. You can edit your choices or cancel on the review screen.
+
+- **Ship only** hides default system bars. **Cruise bars** shows overall integrity and brings up other systems after a fault. **Keep default bars** preserves an existing setup.
+- **Standard (GPU)** and **Weak GPU (CPU)** both select Textured Ship for the default display. The renderer applies to Textured Ship and Monochrome Ship across all ships.
+- **Enable combat HUD** uses your saved combat layout or creates one. With Cruise bars selected, a new combat layout uses Combat bars. Otherwise it starts as a copy of the default display. **Play combat sounds** enables the two WeaponCore cues. Both switches start off on a fresh install.
+
+**Apply** saves these settings directly. Your baselines, custom bars and ship-specific layouts stay intact. Move or resize items in **Arrange HUD** and change individual settings at any time.
 
 ## Read your ship's condition
 
@@ -40,7 +50,7 @@ In a world, press **Ctrl+Alt+/** and select **Marigold** in Pulsar, or type **`/
 - **Bars** lets you enable system bars or create bars for particular blocks and groups.
 - **Combat** has the combat HUD master switch, every trigger, the timer, the PDC warning and optional combat sounds.
 - **Ships** covers saved ships and versions, automatic matching, connector-docked ships and recovering alignment after cockpit loss.
-- **Options** covers language, rendering performance and keyboard shortcuts.
+- **Options** covers Quick start, language, rendering performance and keyboard shortcuts.
 - **Save & share** lets you save a default or a layout for this ship, reuse a named layout, or share a layout through the clipboard.
 
 Views follow the cockpit you're using. Marigold uses the saved cockpit to align the baseline. Under **Ship → Systems and filters**, choose a system or a quick preset and hide or dim the rest of the ship. Open **Advanced** to combine systems, set an exact opacity for other systems, or style them individually.

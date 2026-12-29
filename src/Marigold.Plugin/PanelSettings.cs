@@ -138,14 +138,16 @@ namespace Marigold
                 Note("New faults pulse for four seconds. Turn both off for a still display.");
             }
 
+            private static readonly string[] ShortcutActions =
+            {
+                "Cycle system", "Cycle block states", "Toggle expanded HUD", "Show / hide HUD", "Open this panel", "Switch cruise / combat view"
+            };
+
             private void Shortcuts()
             {
                 Intro("Choose an action, then record a shortcut or type one with Ctrl, Alt or Shift.");
                 owner.LoadHotkeys();
-                var action = ChoiceField("Action", new[]
-                {
-                    "Cycle system", "Cycle block states", "Toggle expanded HUD", "Show / hide HUD", "Open this panel", "Switch cruise / combat view"
-                }, 0);
+                var action = ChoiceField("Action", ShortcutActions, 0);
                 var binding = TextField("Shortcut", owner.hotkeys[0] ?? "", 80);
                 shortcutBox = binding;
                 action.ItemSelected += () =>
@@ -301,6 +303,7 @@ namespace Marigold
             {
                 Columns(() =>
                 {
+                    ActionControl("Quick start", StartQuickSetup);
                     Heading("Language");
                     ChoiceField("Interface language", new[] { "English", "Español" },
                         owner.controls.Language == "es" ? 1 : 0, i =>
@@ -380,17 +383,7 @@ namespace Marigold
                     return;
                 }
                 confirm = null;
-                var bars = new HealthBarSettings();
-                for (int i = 0; i < bars.Bars.Length; i++)
-                {
-                    var bar = bars.Bars[i];
-                    bar.Enabled = true;
-                    bar.Mode = BarMode.Combined;
-                    bar.TitleOnly = !combat && i != 0;
-                    if (i != 0 && (!combat || (i != 2 && i != 3 && i != 6)))
-                        bar.Visibility = BarVisibility.RecentFault;
-                }
-                owner.controls.HealthBars = bars;
+                owner.controls.HealthBars = HealthBarSettings.Starter(combat);
                 Status(T("Starter bars applied. Save & share to keep them."));
             }
 

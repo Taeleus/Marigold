@@ -410,6 +410,11 @@ namespace Marigold
 
         private string ReferenceCommand(string action)
         {
+            if (action == "ui" || action == "quickstart")
+            {
+                OpenPanel(action == "quickstart");
+                return "Marigold controls opened.";
+            }
             if (action == "profile force")
                 return RecoveryCommand("force");
             if (action.StartsWith("recovery ", StringComparison.Ordinal))
@@ -1212,12 +1217,7 @@ namespace Marigold
                 string before = controls.GeometryOptions;
                 if (controls.TryHandle(text, ref sendToOthers, out response))
                 {
-                    if (controls.ReferenceAction == "ui")
-                    {
-                        OpenPanel();
-                        response = "Marigold controls opened.";
-                    }
-                    else if (controls.ReferenceAction != null)
+                    if (controls.ReferenceAction != null)
                         response = ReferenceCommand(controls.ReferenceAction);
                     if (controls.CopyDiagnostics)
                     {
@@ -1255,12 +1255,33 @@ namespace Marigold
         private bool captureHintShown;
         private int firstSeatTicks;
 
+        private void QuickStartOpened()
+        {
+            captureHintShown = true;
+            if (QuickStartOffer.ShouldOffer(DataRoot) && !QuickStartOffer.TryMarkSeen(DataRoot))
+                MyLog.Default.WriteLine("[Marigold] Could not mark Quick start as seen.");
+        }
+
         private void OfferFirstCapture()
         {
             if (captureHintShown || grid == null || !controls.Visible || panel != null || commandUtilities == null
                 || profileStore == null || previewBlocks != null || recoveryPreview != null || ++firstSeatTicks < 180) return;
+            var gui = MyAPIGateway.Gui;
+            if (gui == null || gui.IsCursorVisible || gui.ChatEntryVisible || MyHud.MinimalHud || MyHud.CutsceneHud) return;
             captureHintShown = true;
             if (profileStore.Warning != null || profileStore.Profiles.Count != 0) return;
+            if (QuickStartOffer.ShouldOffer(DataRoot))
+            {
+                try
+                {
+                    OpenPanel(quickStart: true);
+                    return;
+                }
+                catch (Exception error)
+                {
+                    MyLog.Default.WriteLine("[Marigold] Cannot open Quick start: " + error);
+                }
+            }
             commandUtilities.ShowMessage("Marigold", UiText.Get(controls.Language,
                 "No saved ships yet. Use /mg capture on an intact ship or /mg ui to import a blueprint."));
         }

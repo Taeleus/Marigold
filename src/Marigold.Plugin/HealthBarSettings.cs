@@ -201,6 +201,21 @@ namespace Marigold
                 };
         }
 
+        public static HealthBarSettings Starter(bool combat)
+        {
+            var bars = new HealthBarSettings();
+            for (int i = 0; i < bars.Bars.Length; i++)
+            {
+                var bar = bars.Bars[i];
+                bar.Enabled = true;
+                bar.Mode = BarMode.Combined;
+                bar.TitleOnly = !combat && i != 0;
+                if (i != 0 && (!combat || (i != 2 && i != 3 && i != 6)))
+                    bar.Visibility = BarVisibility.RecentFault;
+            }
+            return bars;
+        }
+
         public string Encode()
         {
             var a = new string[ShipHealth.Names.Length];

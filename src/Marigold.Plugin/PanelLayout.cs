@@ -51,6 +51,8 @@ namespace Marigold
             {
                 get
                 {
+                    if (tab == QuickStartPage)
+                        return "Only Apply saves changes. Reopen Quick start in Options or with /mg quickstart.";
                     if (tab == 13 || tab == 17 || tab == 27)
                         return "";
                     if (tab == 22)
@@ -87,7 +89,7 @@ namespace Marigold
                         return 8;
                     if (tab == 28)
                         return 28;
-                    if (tab == 11 || tab == 12)
+                    if (tab == 11 || tab == 12 || tab == QuickStartPage)
                         return 12;
                     return tab == 13 || tab == 17 || tab == 27 ? -1 : 4;
                 }

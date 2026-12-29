@@ -1,7 +1,8 @@
 # Marigold roadmap
 
-## Supported features in 0.30.4
+## Supported features in 0.30.5
 
+- **Quick start** — review HUD presets on first use or reopen setup with `/mg quickstart`.
 - **Saved ships** — manage up to 64 ships and 64 versions per ship. Deleted ship files follow the rolling profile backup.
 - **HUD controls** — open the same panel from Pulsar’s **Configure a plugin** menu or `/mg ui`. Arrange and save layouts for individual ships or reuse a default.
 - **Health bars** — track live terminal names and groups across ships. Wrap segments into rows and choose percentage labels independently for cruise and combat.

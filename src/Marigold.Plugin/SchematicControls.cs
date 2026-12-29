@@ -191,7 +191,7 @@ namespace Marigold
 
         public const double DefaultYaw = 0;
         public double Yaw = DefaultYaw, Pitch = -0.4, Zoom = 0.85;
-        public const string Help = "/mg ui opens graphical controls. /mg show|hide|spin|reset|left|right|top|bottom|in|out. Help: /mg help display, /mg help profiles, /mg help blueprint. Diagnostics: /mg report or /mg stats. /mg station on|off; /mg auto on|off|status|retry.";
+        public const string Help = "/mg ui opens graphical controls. /mg quickstart opens setup. /mg show|hide|spin|reset|left|right|top|bottom|in|out. Help: /mg help display, /mg help profiles, /mg help blueprint. Diagnostics: /mg report or /mg stats. /mg station on|off; /mg auto on|off|status|retry.";
 
         public static bool Owns(string text)
         {
@@ -440,8 +440,9 @@ namespace Marigold
                 return Help;
             switch (args[1].ToLowerInvariant())
             {
+                case "quickstart":
                 case "ui":
-                    ReferenceAction = "ui";
+                    ReferenceAction = args[1].ToLowerInvariant();
                     return "Open controls.";
                 case "anchor":
                 case "claim":

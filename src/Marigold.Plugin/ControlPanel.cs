@@ -27,11 +27,11 @@ namespace Marigold
                     "Load a world to configure Marigold, then press Ctrl+Alt+/ or type /mg ui."))));
         }
 
-        private void OpenPanel()
+        private void OpenPanel(bool quickStart = false)
         {
             if (panel != null)
                 return;
-            var opened = new Panel(this);
+            var opened = new Panel(this, quickStart);
             panel = opened;
             opened.Closed += (screen, unloading) =>
             {
@@ -47,6 +47,7 @@ namespace Marigold
                 panel = null;
                 throw;
             }
+            if (quickStart) QuickStartOpened();
         }
 
         private void ClosePanel()
@@ -79,12 +80,7 @@ namespace Marigold
             {
                 string before = controls.GeometryOptions;
                 string response = controls.Execute("/mg " + command);
-                if (controls.ReferenceAction == "ui")
-                {
-                    OpenPanel();
-                    response = "Marigold controls opened.";
-                }
-                else if (controls.ReferenceAction != null)
+                if (controls.ReferenceAction != null)
                     response = ReferenceCommand(controls.ReferenceAction);
                 if (controls.StatsRequested)
                     response = Statistics();
@@ -144,7 +140,7 @@ namespace Marigold
             private string[] localFiles = new string[0], localNames = new string[0];
             private Task<BlueprintCatalog.Listing> catalog;
 
-            public Panel(SchematicOverlay owner) : base(
+            public Panel(SchematicOverlay owner, bool quickStart) : base(
                 new Vector2(.5f, .5f),
                 new Vector4(.03f, .06f, .08f, 1),
                 new Vector2(.96f, .96f),
@@ -153,6 +149,7 @@ namespace Marigold
             )
             {
                 this.owner = owner;
+                if (quickStart) tab = QuickStartPage;
                 RecoveryView.Execute("/mg spin");
                 CanHideOthers = false;
                 RecreateControls(true);
@@ -240,7 +237,7 @@ namespace Marigold
                     owner.EndPanelRecovery();
                 if (pathBox != null)
                     path = pathBox.Text;
-                history.Push(tab);
+                if (tab != QuickStartPage) history.Push(tab);
                 tab = next;
                 confirm = null;
                 Status("");
@@ -301,7 +298,8 @@ namespace Marigold
                 "Health bar colors",
                 "Choose a color",
                 "Named layouts",
-                "Combat"
+                "Combat",
+                "Quick start"
             };
 
             public override void RecreateControls(bool constructor)
@@ -361,6 +359,7 @@ namespace Marigold
                     case 26: ColorPicker(); break;
                     case 27: NamedLayouts(); break;
                     case 28: Combat(); break;
+                    case QuickStartPage: QuickStart(); break;
                 }
                 FinishWorkspace();
             }

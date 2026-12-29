@@ -25,6 +25,10 @@ Each package contains `plugin.dll`, `plugin.pdb`, and `plugin.xml` for its launc
 
 For a single command that covers both launchers, run `./verify-candidate.ps1 -Stress` from PowerShell to build both packages, verify DLL versions and runtime tags, run the observer checks and compile the manifest sources for both targets. Pass `-Bin64` for a different game installation. Omit `-Stress` to skip the synthetic 50,000-block workload. This command leaves both packages in `artifacts`. Installation and in-game checks are separate.
 
+## Development build 0.30.5
+
+`./verify-candidate.ps1 -Stress` passed for both Release packages and all 77 manifest-selected sources on both targets. The observer harness covers Quick start eligibility, skipping, preset mapping, persistence and rollback. In-game checks are still pending for the first cockpit prompt, English and Spanish layout, and applying presets on both launchers.
+
 ## Verification status for 0.30.4
 
 [PluginHub PR #551](https://github.com/CometWorks/se1-pulsar-hub/pull/551) proposes [`0784fb3`](https://github.com/Taeleus/Marigold/commit/0784fb3042412eb45d4061f26245c45dc1c7025a). The following results apply to that source.
@@ -48,7 +52,7 @@ The [observer regression test](../tests/Marigold.ObserverChecks/StabilizationChe
 1. Push the candidate commit so Pulsar can fetch it. From a checkout without pending production changes, run `./prepare-release.ps1 -Commit <full-source-sha>`. The script writes `artifacts/PluginHub/Marigold.xml` with the requested commit, the `CLR;CoreCLR` runtime list, and the platform filter from the pinned source.
 2. Close Space Engineers. Move any installed Marigold package with the production plugin ID outside Pulsar's scanned `Local` folders, or use an isolated Pulsar installation. Remove any same-ID development folder source and older test Local Hub entries. Pulsar can discover a competing local copy even if it is disabled.
 3. Copy the candidate XML into a dedicated folder. Launch Pulsar with `-sources`, open **Plugins → Sources → Add Local Hub**, and select that folder. Apply the changes, enable the candidate, and restart. Verify the commit in the descriptor and the Local Hub origin in Pulsar.
-4. Check the launcher's `info.log` for the Marigold source commit when Pulsar fetches it. A cached source may skip the fetch. Confirm the selected source in Pulsar and check the Space Engineers log for `[Marigold] Ship observer initialized (0.30.4)` when testing this build. A checked Local Hub entry alone does not establish which copy loaded.
+4. Check the launcher's `info.log` for the Marigold source commit when Pulsar fetches it. A cached source may skip the fetch. Confirm the selected source in Pulsar and check the version in the Space Engineers log entry `[Marigold] Ship observer initialized`. A checked Local Hub entry alone does not establish which copy loaded.
 5. Load a world and sit in a cockpit. Open **Ctrl+Alt+/ → Marigold**, close the panel, then reopen with `/mg ui`. Confirm the expected version, HUD and saved settings. Repeat on each launcher and record the platform, source, commit and results.
 
 For a quick source smoke test alongside an installed DLL, use a temporary plugin ID and distinct name. Enable only the candidate. Use the production ID for the final check after clearing competing sources. Back up Marigold's [game data](../README.md#your-saved-data) before a fresh-install or existing-profile test.
