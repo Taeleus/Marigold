@@ -1567,7 +1567,10 @@ namespace Marigold
                 || (MyAPIGateway.Gui.IsCursorVisible && panel == null)
                 || (layout == null && MyHud.MinimalHud)
                 || MyHud.CutsceneHud)
+            {
+                barTrails = null;
                 return;
+            }
             try
             {
                 long drawStart = Stopwatch.GetTimestamp();
@@ -1642,6 +1645,8 @@ namespace Marigold
 
                 if (!editingPanel)
                     DrawHealthBars(screen);
+                else
+                    barTrails = null;
                 double drawMs = (Stopwatch.GetTimestamp() - drawStart) * 1000.0 / Stopwatch.Frequency;
                 if (drawSamples >= 600)
                 {

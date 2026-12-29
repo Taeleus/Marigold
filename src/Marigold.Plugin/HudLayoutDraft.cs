@@ -100,7 +100,7 @@ namespace Marigold
         {
             string signature = draft.Appearance.Encode() + "|" + draft.Bars.Encode() + "|" + draft.ShipVisible;
             foreach (var bar in draft.CustomBars)
-                if (!bar.FollowsCruise) signature += "|" + bar.Id + ":" + bar.Layout.Encode() + ":" + bar.Layout.OwnColumns + ":" + bar.Layout.OwnPercent;
+                if (!bar.FollowsCruise) signature += "|" + bar.Id + ":" + bar.Layout.Encode() + ":" + bar.Layout.OwnColumns + ":" + bar.Layout.OwnPercent + ":" + bar.Layout.OwnStyle;
             return signature;
         }
 
@@ -115,10 +115,10 @@ namespace Marigold
             foreach (var bar in draft.CustomBars)
             {
                 var normal = cruise.CustomBars.Find(other => other.Id == bar.Id);
-                if (bar.FollowsCruise || (normal != null && normal.Layout.Encode() == bar.Layout.Encode()))
-                    bars.Remove(bar.Id);
-                else
+                if (bar.NeedsCombatLayout(normal?.Layout))
                     bars[bar.Id] = bar.Layout.Copy();
+                else
+                    bars.Remove(bar.Id);
             }
             DisplaySettings.SaveCombatBars(settingsPath, bars);
             combatBars = bars;

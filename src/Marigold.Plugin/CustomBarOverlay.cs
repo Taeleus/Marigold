@@ -194,6 +194,7 @@ namespace Marigold
 
         private void ResetCustomBarHealth()
         {
+            barTrails = null;
             alerts.Reset();
             dynamicProfile = null;
             dynamicBars.Clear();
@@ -471,19 +472,15 @@ namespace Marigold
             if (!layout.Enabled)
                 return;
             var health = view.Health;
-            if (view.Dynamic)
-            {
-                if (layout.Mode == BarMode.Individual && view.Bar.Members.Length > CustomHealthBars.MaxIndividual)
-                {
-                    layout = layout.Copy();
-                    layout.Mode = BarMode.Combined;
-                }
-                // Editor drafts hold rules, while the worker view holds their current members.
-                if (bar.Members != view.Bar.Members) bar = view.Bar;
-            }
+            // Editor drafts hold rules, while the worker view holds their current members.
+            if (view.Dynamic && bar.Members != view.Bar.Members) bar = view.Bar;
             int total = bar.Members.Length;
             if (view.Aligned.Members.Length != total || total == 0) return;
-            int count = layout.Mode == BarMode.Individual ? total : 1;
+            var style = BarEffects.Resolve(layout, controls.DefaultBarStyle);
+            // Oversized live groups fall back to a combined bar. Keep the layout
+            // instance stable so the damage trail survives from frame to frame.
+            bool individual = layout.Mode == BarMode.Individual && total <= CustomHealthBars.MaxIndividual;
+            int count = individual ? total : 1;
             int columns = layout.ColumnsFor(total), rows = layout.RowsFor(total);
             var bounds = HudLayoutGeometry.Bar(screen, layout, false, layout.Mode == BarMode.Segmented ? rows : count);
             float rowHeight = (bounds.Height - (layout.Label ? HudLayoutGeometry.BarLabelHeight : 0) - 2 * (rows - 1)) / rows;
@@ -504,13 +501,12 @@ namespace Marigold
             {
                 var item = HudLayoutGeometry.Item(bounds, layout.Horizontal, i, count, gap);
                 MemberHealth member = default;
-                if (layout.Mode == BarMode.Individual && (health.Details == null ||
+                if (individual && (health.Details == null ||
                     !health.Details.TryGetValue(bar.Members[i].Position, out member)))
                     continue;
 
                 if (!preview && layout.Visibility != BarVisibility.Always)
                 {
-                    bool individual = layout.Mode == BarMode.Individual;
                     bool disabled = individual ? member.State == 2 || member.State == 3
                         : health.Counts[2] + health.Counts[3] > 0;
                     bool fault = disabled || (individual ? member.State == 1 : health.Counts[1] > 0);
@@ -525,12 +521,12 @@ namespace Marigold
 
                 if (layout.Label)
                 {
-                    string text = layout.Mode == BarMode.Individual ? bar.Caption(i) : bar.Name;
+                    string text = individual ? bar.Caption(i) : bar.Name;
                     if (!layout.TitleOnly)
                     {
                         if (layout.Mode == BarMode.States)
                             text += ": " + health.Counts[0] + "/" + total + " " + UiText.Get(controls.Language, "healthy blocks");
-                        else if (layout.Mode == BarMode.Individual)
+                        else if (individual)
                             text += ": " + (member.State == 4 ? "?" : IntegrityTotals.Format(member.Fraction));
                         else if (!segmentNumbers)
                             text += ": " + health.Integrity.Percent;
@@ -555,14 +551,17 @@ namespace Marigold
                         DrawPortion(item, offset, portion, state, layout.Opacity);
                         offset += portion;
                     }
+                    if (style != BarStyle.Solid)
+                        FinishBar(item, layout, style, BarEffects.HealthyFraction(health.Counts[0], total, health.Counts[4]),
+                            0, 1, bar.Members);
                 }
-                else if (layout.Mode == BarMode.Individual)
-                    DrawMember(item, member, layout.Opacity);
+                else if (individual)
+                    DrawMember(item, member, layout, style, i, bar.Members);
                 else if (layout.Mode == BarMode.Segmented && !crowded && health.Details != null)
                 {
                     for (int slot = 0; slot < total; slot++)
                         if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
-                            DrawMember(HudLayoutGeometry.SegmentCell(item, slot, columns, rows), member, layout.Opacity);
+                            DrawMember(HudLayoutGeometry.SegmentCell(item, slot, columns, rows), member, layout, style, slot, bar.Members);
                     if (segmentNumbers)
                     {
                         for (int slot = 0; slot < total; slot++)
@@ -572,7 +571,7 @@ namespace Marigold
                     }
                 }
                 else
-                    DrawIntegrity(item, health.Integrity, layout.Opacity);
+                    DrawIntegrity(item, health.Integrity, layout, style, 0, 1, bar.Members);
             }
         }
     }

@@ -99,6 +99,7 @@ namespace Marigold
                         bar.Label = copied.Label;
                         bar.TitleOnly = copied.TitleOnly;
                         bar.Opacity = copied.Opacity;
+                        SetBarStyle(copied.Style);
                         Select(selected);
                     }
                     else if (!ctrl && !locked.Contains(selected) && linked.Count >= 2 && input.IsNewKeyPressed(MyKeys.H))

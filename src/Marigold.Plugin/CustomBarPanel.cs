@@ -237,6 +237,7 @@ namespace Marigold
                     name = TextField("Bar name", customName, 128);
                     name.TextChanged += box => customName = box.Text;
                     mode = ChoiceField("Display type", BarTypes(customGroupSource), customGroupSource ? 2 : 1);
+                    BarStyleField(segments);
                     CheckField("Show this bar", visible, value => visible = value);
                     CheckField("Show its label", label, value => label = value);
                     CheckField("Simple label", simple, value => simple = value);
@@ -347,6 +348,7 @@ namespace Marigold
                         AddMemberLabels(bar, labels);
                     }
                     bar.Layout.Mode = (BarMode)mode.GetSelectedKey();
+                    bar.Layout.Style = segments.Style;
                     if (bar.Layout.Mode == BarMode.Segmented)
                     {
                         bar.Layout.SegmentPercent = segments.SegmentPercent;
@@ -460,6 +462,7 @@ namespace Marigold
                     }
                     rebuildBarEditor = true;
                 });
+                BarStyleField(draft.Layout);
                 CheckField("Show this bar", draft.Layout.Enabled, value => draft.Layout.Enabled = value);
                 VisibilityRule(draft.Layout);
                 ChoiceField(draft.Layout.Mode == BarMode.Segmented ? "Warn below per segment" : "Warn below total integrity", new[] { "Off", "25%", "50%", "75%" },

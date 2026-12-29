@@ -21,6 +21,7 @@
     <Compile Include="../../src/Marigold.Plugin/CombatSounds.cs" Link="CombatSounds.cs" />
     <Compile Include="../../src/Marigold.Plugin/ShipHealth.cs" Link="ShipHealth.cs" />
     <Compile Include="../../src/Marigold.Plugin/HealthBarSettings.cs" Link="HealthBarSettings.cs" />
+    <Compile Include="../../src/Marigold.Plugin/BarEffects.cs" Link="BarEffects.cs" />
     <Compile Include="../../src/Marigold.Plugin/CustomHealthBars.cs" Link="CustomHealthBars.cs" />
     <Compile Include="../../src/Marigold.Plugin/HudAppearance.cs" Link="HudAppearance.cs" />
     <Compile Include="../../src/Marigold.Plugin/InspectionMap.cs" Link="InspectionMap.cs" />

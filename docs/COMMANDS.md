@@ -153,6 +153,16 @@ Choose **Combined integrity** for a system or group to show the percentage of ma
 
 **Bars → More options → Bar colors** changes the healthy segment color or links it to the healthy schematic outline. Other segments use the state colors. Select **Power** to give reactors, batteries, or solar panels their own sections. Unchecked sources stay in **Other**, so every expected power block still counts. Save the display to keep these settings.
 
+### Bar styles
+
+**Bars → Default style** saves a local preference in `bar-style.txt` for every ship. **Bar style → Use default** follows that preference. Choose a specific style on a system or custom bar to override it. **Arrange HUD** also lets you set a separate combat style. Copying a bar with **Ctrl+C** and **Ctrl+V** in Arrange HUD includes its style.
+
+- **Solid** is the original fill and the initial default.
+- **Damage trail** shows the lost portion for a moment, then fades back to the current value over a second. It tracks healthy block count in **Block states** and remaining integrity in other display types. Repairs clear it. Unreadable values and hidden bars start fresh on their next valid reading.
+- **Pips** adds up to ten equal divisions per reading. Narrow cells and dense grids use fewer dividers. Choose **Segmented** under **Display type** to track individual members. Each member can have its own pips.
+
+Styles preserve the configured colors, percentages, thresholds and alerts. The default stays local when you share a layout. System bar overrides travel with the layout.
+
 ### Custom bars
 
 In **Bars → Add custom bar**, create up to 16 bars per ship. Single blocks and terminal groups use a fixed list of matching baseline blocks.

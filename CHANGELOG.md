@@ -4,6 +4,12 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
+## 0.31.0
+
+- Choose **Solid**, **Damage trail** or **Pips** in **Bars**. Set one default for all ships or override individual bars, including in **Arrange HUD**. Existing setups keep their appearance.
+- Damage trails follow each visible reading. Pips use the same spacing as segmented integrity and adapt to the available width. Both retain the existing state colors, values and alerts.
+- Saving a custom bar with a style override uses profile format 9. [Back up your data](README.md#your-saved-data) before testing.
+
 ## 0.30.6
 
 - Quick start and Keyboard shortcuts now show punctuation and number keys as you would type them, including `Ctrl+\` and `=`. Existing bindings keep working.

@@ -82,6 +82,24 @@ internal static partial class CustomHealthBarChecks
         Check(CustomHealthBars.Same(profile.CustomBars, loaded.CustomBars)
             && Convert.ToBase64String(File.ReadAllBytes(file + ".v7.bak")) == Convert.ToBase64String(original),
             "Live pattern survives restart and preserves pre-upgrade backup");
+        var version8 = File.ReadAllBytes(file);
+        Check(BitConverter.ToInt32(version8, 4) == 8 && loaded.CustomBars[1].Layout.Style == BarStyle.Default,
+            "Unstyled live bars retain version 8 and follow the global style");
+        var styled = loaded.Copy();
+        styled.CustomBars[0].Layout.Style = BarStyle.Pips;
+        styled.CustomBars[1].Layout.Style = BarStyle.Trail;
+        store.Put(styled);
+        var restored = new ProfileStore(root).Find(profile.Id);
+        Check(BitConverter.ToInt32(File.ReadAllBytes(file), 4) == 9 && CustomHealthBars.Same(styled.CustomBars, restored.CustomBars),
+            "Version 9 restores fixed and live bars with independent styles");
+        store.Put(styled.Copy());
+        Check(Convert.ToBase64String(File.ReadAllBytes(file + ".v8.bak")) == Convert.ToBase64String(version8)
+            && Convert.ToBase64String(File.ReadAllBytes(file + ".v7.bak")) == Convert.ToBase64String(original),
+            "Style migration preserves both earlier databases across subsequent saves");
+        var templates = DefaultBars.Parse(DefaultBars.Encode(new List<CustomHealthBar>
+            { DefaultBars.Template(restored.CustomBars[0]), DefaultBars.Template(restored.CustomBars[1]) }));
+        Check(templates[0].Layout.Style == BarStyle.Pips && templates[1].Layout.Style == BarStyle.Trail,
+            "Reusable custom bars retain per-bar styles");
         var defaults = DefaultBars.Parse(DefaultBars.Encode(new List<CustomHealthBar>
             { DefaultBars.Template(live), DefaultBars.Template(group) }));
         var own = new List<CustomHealthBar>();

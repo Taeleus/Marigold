@@ -10,6 +10,44 @@ namespace Marigold
         private sealed partial class Panel
         {
             private bool customBarSelected;
+            private static readonly string[] BarStyles = { "Use default", "Solid", "Damage trail", "Pips" };
+            private string BarStyleHelp => T("Damage trail shows recent losses of integrity.") + "\n"
+                + T("In Block states it tracks the number of healthy blocks.") + "\n"
+                + T("Pips mark equal divisions regardless of block count.");
+
+            private void DefaultBarStyleField()
+            {
+                var field = ChoiceField("Default style", new[] { BarStyles[1], BarStyles[2], BarStyles[3] },
+                    (int)owner.controls.DefaultBarStyle - 1);
+                field.SetToolTip(BarStyleHelp);
+                field.ItemSelected += () =>
+                {
+                    int index = (int)field.GetSelectedKey() + 1;
+                    if (index <= 0 || index >= BarStyles.Length || index == (int)owner.controls.DefaultBarStyle) return;
+                    try
+                    {
+                        DisplaySettings.SaveBarStyle(owner.settingsPath, (BarStyle)index);
+                        owner.controls.DefaultBarStyle = (BarStyle)index;
+                        Status("Default bar style saved for all ships.");
+                    }
+                    catch (Exception error)
+                    {
+                        field.SelectItemByKey((int)owner.controls.DefaultBarStyle - 1, false);
+                        Status(error.Message);
+                    }
+                };
+                Note("Saves immediately for all ships. Bars with their own style keep it.");
+            }
+
+            private void BarStyleField(HealthBarLayout layout, Action changed = null)
+            {
+                ChoiceField("Bar style", BarStyles, (int)layout.Style, index =>
+                {
+                    if (index < 0 || index >= BarStyles.Length || index == (int)layout.Style) return;
+                    layout.Style = (BarStyle)index;
+                    changed?.Invoke();
+                }, share: .60f).SetToolTip(BarStyleHelp);
+            }
 
             private void VisibilityRule(HealthBarLayout layout, Action changed = null)
             {
@@ -52,7 +90,7 @@ namespace Marigold
             private void SaveCustom(CustomHealthBar bar)
             {
                 try { Status(owner.SaveCustomBar(bar)); }
-                catch (Exception e) { Status(e.Message); }
+                catch (Exception e) { rebuildBars = true; Status(e.Message); }
             }
 
             private void HealthBars()
@@ -61,7 +99,7 @@ namespace Marigold
                 Note("Choose which bars to show. Use Arrange HUD to move or resize them.");
                 var bars = owner.controls.HealthBars.Bars;
                 var customBars = CustomBarList();
-                var custom = customBarSelected && customBars != null ? customBars.Find(item => item.Id == customBarId) : null;
+                var custom = customBarSelected && customBars != null ? customBars.Find(item => item.Id == customBarId)?.Copy() : null;
                 customBarSelected = custom != null;
                 var layout = bars[healthBarSelected];
                 customBarButtons = () =>
@@ -75,6 +113,7 @@ namespace Marigold
                 };
                 Columns(() =>
                 {
+                    DefaultBarStyleField();
                     Heading("System bars");
                     for (int i = 0; i < bars.Length; i++)
                     {
@@ -94,7 +133,8 @@ namespace Marigold
                         var bar = item;
                         BarRow(bar.Name, bar.Layout.Enabled, on =>
                         {
-                            var changed = bar.Copy();
+                            // The toggle and the selected bar's settings must save the same draft.
+                            var changed = bar.Id == custom?.Id ? custom : bar.Copy();
                             changed.Layout.Enabled = on;
                             SaveCustom(changed);
                         }, customBarSelected && bar.Id == customBarId, () =>
@@ -109,6 +149,7 @@ namespace Marigold
                     if (custom != null)
                     {
                         Heading(custom.Name);
+                        BarStyleField(custom.Layout, () => SaveCustom(custom));
                         VisibilityRule(custom.Layout, () => SaveCustom(custom));
                         CheckField("Show its label", custom.Layout.Label, value =>
                         {
@@ -138,6 +179,7 @@ namespace Marigold
                         rebuildBars = true;
                         owner.dirty = true;
                     }, true, .66f);
+                    BarStyleField(layout);
                     if (capped) Note("Segmented supports up to 100 blocks. Larger systems use combined integrity instead of segments.");
                     else if (layout.Mode == BarMode.Segmented)
                     {

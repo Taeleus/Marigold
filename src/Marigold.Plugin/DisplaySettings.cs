@@ -10,6 +10,9 @@ namespace Marigold
     // Explicit save avoids disk writes on animation frames or transient view commands.
     internal static partial class DisplaySettings
     {
+        // Eight full bar layouts and both schematic views can exceed 2 KiB at round-trip precision.
+        private const int MaxDisplayLength = 4096;
+
         private static bool IsLayoutName(string name)
         {
             // Only the final .txt is a file extension. Keep periods in the display name.
@@ -103,7 +106,7 @@ namespace Marigold
 
         private static string[] ReadSettings(string path)
         {
-            if (new FileInfo(path).Length > 2048)
+            if (new FileInfo(path).Length > MaxDisplayLength)
                 throw new InvalidDataException("Display settings are too large.");
             return File.ReadAllLines(path);
         }
@@ -267,9 +270,11 @@ namespace Marigold
                 // Older combat looks stored the percentage toggle but had no explicit single-row choice.
                 layout.OwnColumns = layout.SegmentColumns != 0;
                 layout.OwnPercent = true;
-                if (parts.Length > 1 && (parts.Length != 3 || !bool.TryParse(parts[1], out layout.OwnColumns)
-                    || !bool.TryParse(parts[2], out layout.OwnPercent)))
-                    throw new InvalidDataException("Invalid combat segment settings.");
+                if (parts.Length > 1 && ((parts.Length != 3 && parts.Length != 4)
+                    || !bool.TryParse(parts[1], out layout.OwnColumns)
+                    || !bool.TryParse(parts[2], out layout.OwnPercent)
+                    || (parts.Length == 4 && !bool.TryParse(parts[3], out layout.OwnStyle))))
+                    throw new InvalidDataException("Invalid combat bar settings.");
                 bars[line.Substring(0, split)] = layout;
             }
             return bars;
@@ -279,7 +284,17 @@ namespace Marigold
         {
             var lines = new List<string>();
             foreach (var pair in bars)
-                lines.Add(pair.Key + "\t" + pair.Value.Encode() + "\t" + pair.Value.OwnColumns + "\t" + pair.Value.OwnPercent);
+            {
+                // FollowSegments resolves the live cruise style in place. Save only explicit overrides.
+                var layout = pair.Value;
+                if (!layout.OwnStyle && layout.Style != BarStyle.Default)
+                {
+                    layout = layout.Copy();
+                    layout.Style = BarStyle.Default;
+                }
+                lines.Add(pair.Key + "\t" + layout.Encode() + "\t" + layout.OwnColumns + "\t" + layout.OwnPercent
+                    + (layout.OwnStyle ? "\tTrue" : ""));
+            }
             SaveText(CombatBarsPath(path), string.Join("\n", lines));
         }
 
@@ -332,6 +347,31 @@ namespace Marigold
             SaveText(SoundsPath(path), sounds.Encode());
         }
 
+        private static string BarStylePath(string path) => Path.Combine(Path.GetDirectoryName(path), "bar-style.txt");
+
+        private static BarStyle LoadBarStyle(string path)
+        {
+            string file = BarStylePath(path);
+            if (!File.Exists(file)) return BarStyle.Solid;
+            if (new FileInfo(file).Length <= 16)
+            {
+                switch (File.ReadAllText(file).Trim())
+                {
+                    case "Solid": return BarStyle.Solid;
+                    case "Trail": return BarStyle.Trail;
+                    case "Pips": return BarStyle.Pips;
+                }
+            }
+            throw new InvalidDataException("Invalid default health bar style.");
+        }
+
+        public static void SaveBarStyle(string path, BarStyle style)
+        {
+            if (style != BarStyle.Solid && style != BarStyle.Trail && style != BarStyle.Pips)
+                throw new ArgumentOutOfRangeException(nameof(style));
+            SaveText(BarStylePath(path), style.ToString());
+        }
+
         private static string RatePath(string path) => Path.Combine(Path.GetDirectoryName(path), "gpu-preview-hz.txt");
 
         public static int LoadGpuRate(string path)
@@ -357,6 +397,8 @@ namespace Marigold
             }
 
             SchematicControls layout = null;
+            controls.DefaultBarStyle = BarStyle.Solid;
+            Read("Default health bar style", () => controls.DefaultBarStyle = LoadBarStyle(path));
             Read("Textured Ship renderer", () => LoadTexturedShipRenderer(path, controls));
             Read("GPU preview rate", () => controls.GpuPreviewHz = LoadGpuRate(path));
             Read("GPU wireframe", () => controls.GpuWireframe = LoadGpuWireframe(path));
@@ -421,7 +463,7 @@ namespace Marigold
 
         public static void Import(string text, SchematicControls c)
         {
-            if (string.IsNullOrWhiteSpace(text) || text.Length > 2048)
+            if (string.IsNullOrWhiteSpace(text) || text.Length > MaxDisplayLength)
                 throw new InvalidDataException("Clipboard does not contain a valid Marigold display config.");
             Apply(text.Trim().Replace("\r", "").Split('\n'), c);
         }

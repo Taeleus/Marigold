@@ -183,6 +183,7 @@ internal static class DisplayChecks
                 "Combined power bar survives display serialization");
             CheckNamedLayouts(folder);
             CheckDisplaySources(folder);
+            VerifyBarStyles(Path.Combine(folder, "styles"));
         }
         finally
         {
@@ -265,6 +266,73 @@ internal static class DisplayChecks
         Console.WriteLine("PASS: " + count + " display/settings/profile-suggestion checks.");
     }
 
+    private static void VerifyBarStyles(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, "display.txt");
+        var controls = new SchematicControls();
+        var warnings = new System.Collections.Generic.List<string>();
+        DisplaySettings.LoadPreferences(path, controls, warnings.Add);
+        Check(controls.DefaultBarStyle == BarStyle.Solid && warnings.Count == 0 && Directory.GetFiles(folder).Length == 0,
+            "Missing bar style uses Solid without writing preferences");
+        const string legacy = "True,True,0.75,0.48,0.22,0.014,1,0";
+        var original = HealthBarLayout.Parse(legacy);
+        Check(original.Style == BarStyle.Default && original.Encode() == legacy, "Legacy bars follow the default without a format change");
+        foreach (var style in new[] { BarStyle.Solid, BarStyle.Trail, BarStyle.Pips })
+        {
+            DisplaySettings.SaveBarStyle(path, style);
+            controls = new SchematicControls();
+            DisplaySettings.LoadPreferences(path, controls, warnings.Add);
+            original.Style = style;
+            Check(controls.DefaultBarStyle == style && warnings.Count == 0 && HealthBarLayout.Parse(original.Encode()).Style == style,
+                "Global and per-bar style round trip " + style);
+        }
+        bool rejected = false;
+        try { DisplaySettings.SaveBarStyle(path, BarStyle.Default); }
+        catch (ArgumentOutOfRangeException) { rejected = true; }
+        Check(rejected, "The global style cannot inherit from itself");
+        DisplaySettings.SaveGpuRate(path, 15);
+        File.WriteAllText(Path.Combine(folder, "bar-style.txt"), "Unexpected");
+        DisplaySettings.LoadPreferences(path, controls, warnings.Add);
+        Check(warnings.Count == 1 && controls.DefaultBarStyle == BarStyle.Solid && controls.GpuPreviewHz == 15,
+            "Damaged style preference falls back independently");
+
+        var layout = new SchematicControls { Category = DisplayFilter.Categories.Substring(4).Replace(' ', ',') };
+        const double fraction = 1.2345678901234567e-112;
+        foreach (var view in new[] { layout.Appearance.Compact, layout.Appearance.Expanded })
+        {
+            view.X = view.Y = view.Background = view.ShipOpacity = fraction;
+            view.Size = .32123456789012345;
+            view.BackgroundHeight = view.BackgroundWidth = .4567890123456789;
+        }
+        layout.Appearance.Outline = layout.Appearance.Fill = layout.Appearance.Pulse = layout.Appearance.ContextOpacity = fraction;
+        foreach (var bar in layout.HealthBars.Bars)
+        {
+            bar.Mode = BarMode.Segmented;
+            bar.Style = BarStyle.Trail;
+            bar.AlertPercent = 50;
+            bar.SegmentColumns = 100;
+            bar.SegmentPercent = true;
+            bar.X = bar.Y = bar.Opacity = bar.Gap = fraction;
+            bar.Width = .12345678901234567;
+            bar.Height = .012345678901234567;
+        }
+        string text = DisplaySettings.Export(layout);
+        controls.DefaultBarStyle = BarStyle.Pips;
+        DisplaySettings.Import(text, controls);
+        Check(text.Length > 2048 && controls.HealthBars.Encode() == layout.HealthBars.Encode() && controls.DefaultBarStyle == BarStyle.Pips,
+            "Full precision styled display imports without replacing the global style");
+        DisplaySettings.Save(path, layout);
+        controls = new SchematicControls();
+        DisplaySettings.Load(path, controls);
+        Check(controls.HealthBars.Encode() == layout.HealthBars.Encode(), "Full precision styled display reloads from disk");
+        rejected = false;
+        string encoded = original.Encode();
+        try { HealthBarLayout.Parse(encoded.Substring(0, encoded.LastIndexOf(',') + 1) + "9"); }
+        catch (InvalidDataException) { rejected = true; }
+        Check(rejected, "Unknown per-bar style rejected");
+    }
+
     private static void VerifyCombatBars(string settingsPath)
     {
         Check(DisplaySettings.LoadCombatBars(settingsPath).Count == 0, "No custom bar looks exist until the combat layout sets one");
@@ -295,6 +363,19 @@ internal static class DisplayChecks
         combat = DisplaySettings.LoadCombatBars(settingsPath)["pdc"].FollowSegments(cruise);
         Check(combat.RowsFor(12) == 1 && combat.SegmentPercent && cruise.RowsFor(12) == 2,
             "Explicit single combat row survives reload independently of percentages");
+        cruise.Style = BarStyle.Trail;
+        Check(combat.FollowSegments(cruise).Style == BarStyle.Trail && !combat.OwnStyle,
+            "Pre-style combat overrides inherit cruise style");
+        bars["pdc"] = combat;
+        DisplaySettings.SaveCombatBars(settingsPath, bars);
+        Check(DisplaySettings.LoadCombatBars(settingsPath)["pdc"].Style == BarStyle.Default && combat.Style == BarStyle.Trail,
+            "Saving a resolved combat position does not freeze or change its inherited style");
+        combat.OwnStyle = true;
+        combat.Style = BarStyle.Default;
+        DisplaySettings.SaveCombatBars(settingsPath, bars);
+        combat = DisplaySettings.LoadCombatBars(settingsPath)["pdc"].FollowSegments(cruise);
+        Check(combat.OwnStyle && combat.Style == BarStyle.Default && combat.SegmentPercent && combat.RowsFor(12) == 1,
+            "Combat can follow the global style independently of cruise and segment settings");
         bool rejected = false;
         System.IO.File.WriteAllText(file, "no tab here");
         try { DisplaySettings.LoadCombatBars(settingsPath); }

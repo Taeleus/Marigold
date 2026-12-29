@@ -65,9 +65,9 @@ namespace Marigold
                 private bool editingCombat;
                 private readonly List<MyGuiControlBase> toolbar = new List<MyGuiControlBase>();
                 private readonly NumericField[] fields = new NumericField[8];
-                private MyGuiControlCombobox element, segmentColumns;
+                private MyGuiControlCombobox element, segmentColumns, barStyle;
                 private MyGuiControlCheckbox segmentPercent;
-                private MyGuiControlLabel segmentColumnsText, segmentPercentText;
+                private MyGuiControlLabel segmentColumnsText, segmentPercentText, barStyleText;
                 private MyGuiControlCheckbox showElement, showLabel, simpleLabel, scaleBackground, horizontal;
                 private MyGuiControlLabel hint, simpleLabelText, scaleBackgroundText, horizontalText;
                 private int selected;
@@ -217,7 +217,7 @@ namespace Marigold
                         ResetHint();
                     };
                     segmentPercent = AddCheckbox(.015f, "Show each segment's percentage", .110f);
-                    segmentPercentText = AddLabel("Show each segment's percentage", .039f, .110f, .398f);
+                    segmentPercentText = AddLabel("Show percentages", .039f, .110f, .176f);
                     segmentPercent.IsCheckedChanged += checkbox =>
                     {
                         if (syncing || selected == 0) return;
@@ -238,6 +238,23 @@ namespace Marigold
                             Bar(selected).Horizontal = checkbox.IsChecked;
                             Synchronize(() => SetBarDimensions(Bar(selected), BarCount(selected)));
                         }
+                    };
+
+                    // The fourth slot on the lower row is only used for opacity when editing the ship.
+                    barStyleText = AddLabel("Bar style", .227f, .076f, .212f);
+                    barStyle = new MyGuiControlCombobox(new Vector2(.330f, .110f),
+                        size: new Vector2(.206f, .036f), openAreaItemsCount: BarStyles.Length, isAutoEllipsisEnabled: true);
+                    for (int i = 0; i < BarStyles.Length; i++)
+                        barStyle.AddItem(i, editor.T(BarStyles[i]), sort: false);
+                    barStyle.SetToolTip(editor.BarStyleHelp);
+                    Add(barStyle);
+                    barStyle.ItemSelected += () =>
+                    {
+                        if (syncing || selected == 0) return;
+                        int index = (int)barStyle.GetSelectedKey();
+                        if (index < 0 || index >= BarStyles.Length || index == (int)Bar(selected).Style) return;
+                        Checkpoint();
+                        SetBarStyle((BarStyle)index);
                     };
 
                     for (int i = 0; i < fields.Length; i++)
@@ -377,6 +394,14 @@ namespace Marigold
                         : draft.CustomBars[key - SystemCount - 1].Layout;
                 }
 
+                private void SetBarStyle(BarStyle style)
+                {
+                    var bar = Bar(selected);
+                    bar.Style = style;
+                    if (editingCombat && selected > SystemCount)
+                        bar.OwnStyle = style != cruiseDraft.CustomBars[selected - SystemCount - 1].Layout.Style;
+                }
+
                 private double ShipX
                 {
                     get { return draft.Appearance.View(draft.Expanded).X; }
@@ -428,6 +453,8 @@ namespace Marigold
                             SetField(4, "Opacity", () => bar.Opacity, value => bar.Opacity = value);
                         }
 
+                        barStyle.Visible = barStyleText.Visible = bar != null;
+                        if (bar != null) barStyle.SelectItemByKey((int)bar.Style, false);
                         bool segmented = bar?.Mode == BarMode.Segmented;
                         segmentColumns.Visible = segmentColumnsText.Visible = segmented;
                         segmentPercent.Visible = segmentPercentText.Visible = segmented;
@@ -619,7 +646,9 @@ namespace Marigold
 
                     if (!input.IsLeftMousePressed() && editing is MyGuiControlSlider)
                         editing = null;
-                    if (!receivedFocusInThisUpdate && !dragging && !element.IsOpen && Shortcuts())
+                    // A dropdown can extend beyond the toolbar and cover draggable HUD elements.
+                    bool choosing = element.IsOpen || segmentColumns.IsOpen || barStyle.IsOpen;
+                    if (!receivedFocusInThisUpdate && !dragging && !choosing && Shortcuts())
                         return;
                     var normalized = MyGuiManager.MouseCursorPosition;
                     var cursor = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(normalized);
@@ -644,7 +673,7 @@ namespace Marigold
 
                     bool overToolbar = Math.Abs(normalized.X - .5f) <= ToolbarSize.X / 2
                         && Math.Abs(normalized.Y - .5f - ToolbarY) <= ToolbarSize.Y / 2;
-                    if (!receivedFocusInThisUpdate && !overToolbar && !element.IsOpen && (input.IsNewLeftMousePressed() || input.IsNewRightMousePressed()))
+                    if (!receivedFocusInThisUpdate && !overToolbar && !choosing && (input.IsNewLeftMousePressed() || input.IsNewRightMousePressed()))
                     {
                         var screen = ScreenSize();
                         resizing = selected != 0 && Hit(ResizeHandle(screen, Bounds(screen, selected)), cursor);

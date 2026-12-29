@@ -4,7 +4,7 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from [PluginHub](https://github.com/CometWorks/se1-pulsar-hub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-This guide covers **Marigold 0.30.5** on `dev`. Open `/mg ui` in a world to check your installed version. If Pulsar shows an earlier build, some features in this guide may be unavailable. [Changelog](CHANGELOG.md#0305)
+This guide covers **Marigold 0.31.0** on `dev`. Open `/mg ui` in a world to check your installed version. If Pulsar shows an earlier build, some features in this guide may be unavailable. [Changelog](CHANGELOG.md#0310)
 
 ## Get started
 
@@ -79,7 +79,7 @@ Right-click an element in **Arrange HUD** to select its properties without movin
 | G / L | Toggle snapping or lock dragging for the selected element during this session |
 | M | Match selected bars to the primary bar’s size |
 | H / V | Space three or more elements horizontally or vertically |
-| Ctrl+C / Ctrl+V | Copy and paste a bar’s dimensions, labels and opacity |
+| Ctrl+C / Ctrl+V | Copy and paste a bar’s dimensions, labels, opacity and style |
 
 Use **Save & share** to try starter bars. Cruise keeps Overall visible. Combat also keeps Power, Thrusters and Offensive visible. Other system bars appear during faults and briefly after repair. Both presets replace only system bars after confirmation.
 
@@ -100,6 +100,12 @@ Fresh setups have **Enable combat HUD** off. **Use combat layout** and all six t
 The optional PDC warning flashes when WeaponCore detects an enemy or incoming locked projectile and a point defense weapon on your grid is switched off. It does not check ammunition or the Projectiles toggle. To use alerts without changing your view, enable the combat HUD and turn off both layout switching and expansion. Use `/mg hide` to silence both until you show Marigold again.
 
 Optional system warnings trigger when integrity drops below 25%. For segmented custom bars, **Warn below per segment** checks each member even with percentages hidden. Other custom bars use **Warn below total integrity**. Choose 25%, 50% or 75%. Warnings that arrive during the five-second cooldown appear together when it ends. Repairs cancel pending warnings. If a block’s integrity is unreadable, threshold bars stay visible and warnings wait until the group is definitely below the threshold.
+
+### Bar styles
+
+**Bars → Default style** saves your choice immediately for all ships. **Solid** keeps the original appearance. **Damage trail** briefly shows the amount just lost as a pale strip that drains away. **Pips** divides the fill into equal steps. Use **Display type → Segmented** when you want one reading per block or system.
+
+Select a system or custom bar and choose **Bar style** to override the default. Choose **Use default** to follow it again. You can also set the style in **Arrange HUD** for cruise and combat. Save system bar changes through **Save & share**.
 
 ### System bars
 
@@ -171,7 +177,7 @@ Wireframe modes draw from block bounds. **Textured Ship** uses available models,
 
 ## Install a local package
 
-**Back up before upgrading.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Fixed bars use format 7. Saving a live name match upgrades the profile database to format 8, which 0.29.9 cannot read. Builds that only support earlier formats cannot read the upgraded file. To switch back, close the game and restore your backup from before the upgrade. Keep newer data separately.
+**Back up before upgrading.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Profiles use format 7 for fixed bars and format 8 for live name matches. Saving a custom bar with its own style uses format 9, which requires 0.31.0 or later. Changing only the global default keeps the existing profile format. Older builds may also reject layouts with new style fields. To switch back, close the game and restore your backup from before the upgrade. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 

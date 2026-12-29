@@ -25,9 +25,15 @@ Each package contains `plugin.dll`, `plugin.pdb`, and `plugin.xml` for its launc
 
 For a single command that covers both launchers, run `./verify-candidate.ps1 -Stress` from PowerShell to build both packages, verify DLL versions and runtime tags, run the observer checks and compile the manifest sources for both targets. Pass `-Bin64` for a different game installation. Omit `-Stress` to skip the synthetic 50,000-block workload. This command leaves both packages in `artifacts`. Installation and in-game checks are separate.
 
-## Development build 0.30.5
+## Development build 0.31.0
 
-`./verify-candidate.ps1 -Stress` passed for both Release packages and all 77 manifest-selected sources on both targets. The observer harness covers Quick start eligibility, skipping, preset mapping, persistence and rollback. In-game checks are still pending for the first cockpit prompt, English and Spanish layout, and applying presets on both launchers.
+`./verify-candidate.ps1 -Stress` passed for both Release packages and all 78 manifest-selected sources on both targets. The .NET 10 observer harness covered shortcut round trips, [bar styles and damage trails](../tests/Marigold.ObserverChecks/BarEffectsChecks.cs), persistence, profile backups and a 50,000-block synthetic workload. The stress workload runs once during the Legacy build and does not measure the in-game renderer.
+
+In-game verification is pending on both launchers. Check shortcut labels in Quick start and Options. Try a global style and a different style on one bar, switch between cruise and combat, then reconnect. Check trail timing under damage and repairs, and check pip spacing on wrapped bars with percentage labels.
+
+## Verification status for 0.30.5
+
+`./verify-candidate.ps1 -Stress` passed for both Release packages and all 77 manifest-selected sources on both targets. The observer harness covers Quick start eligibility, skipping, preset mapping, persistence and rollback. Quick start was seen in game in English. Separate results for both launchers and Spanish layout remain unconfirmed.
 
 ## Verification status for 0.30.4
 
@@ -42,6 +48,8 @@ For a single command that covers both launchers, run `./verify-candidate.ps1 -St
 | Pinned source | Neither launcher has a confirmed in-game run from the proposed Local Hub pin. |
 
 ## Profile compatibility
+
+Saving a custom bar with an explicit style, including **Solid**, writes format 9. **Use default** requires no new style field. Changing the global default alone writes `bar-style.txt` and leaves profile databases untouched. The [custom bar checks](../tests/Marigold.ObserverChecks/CustomHealthBarChecks.cs) verify fixed and live styles across reloads and preservation of earlier format 7 and 8 backups.
 
 Wrapped bars and combat overrides can also use layout fields older versions cannot read. Close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The first save after upgrading an older profile database preserves a versioned copy alongside the rolling backup.
 

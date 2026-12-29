@@ -189,6 +189,11 @@ namespace Marigold
         private string inheritedLayout;
         public bool FollowsCruise => inheritedLayout != null && Layout.Encode() == inheritedLayout;
 
+        // Cruise may temporarily match an existing combat style. Editing another
+        // bar must not drop that override when the two look the same.
+        public bool NeedsCombatLayout(HealthBarLayout cruise)
+            => Layout.OwnStyle || (!FollowsCruise && (cruise == null || Layout.Encode() != cruise.Encode()));
+
         public void InheritLayout(HealthBarLayout normal)
         {
             inheritedLayout = normal.Encode();

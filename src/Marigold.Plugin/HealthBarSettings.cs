@@ -8,6 +8,8 @@ namespace Marigold
 
     internal enum BarMode { States, Combined, Segmented, Individual }
 
+    internal enum BarStyle { Default, Solid, Trail, Pips }
+
     internal sealed class HealthBarLayout
     {
         public const double MinWidth = .05, MaxWidth = .8, MinHeight = .005, MaxHeight = .08;
@@ -20,16 +22,18 @@ namespace Marigold
         public int RowsFor(int members) => Mode != BarMode.Segmented || members <= 0 || members > CustomHealthBars.MaxSegments
             ? 1 : 1 + (members - 1) / ColumnsFor(members);
         // Combat custom bars can inherit these independently of their position and visibility.
-        public bool OwnColumns, OwnPercent;
+        public bool OwnColumns, OwnPercent, OwnStyle;
         public HealthBarLayout FollowSegments(HealthBarLayout cruise)
         {
             if (!OwnColumns) SegmentColumns = cruise.SegmentColumns;
             if (!OwnPercent) SegmentPercent = cruise.SegmentPercent;
+            if (!OwnStyle) Style = cruise.Style;
             return this;
         }
 
         public int PowerMask;
         public BarMode Mode;
+        public BarStyle Style;
         public BarVisibility Visibility;
         public int AlertPercent;
 
@@ -74,11 +78,18 @@ namespace Marigold
                     PowerMask.ToString(CultureInfo.InvariantCulture)
                 }
             );
-            if (Mode != BarMode.States || Horizontal || Gap != .005 || Visibility != BarVisibility.Always || AlertPercent != 0 || SegmentPercent || SegmentColumns != 0)
+            // Preserve the original short forms unless a later field is required.
+            bool columns = SegmentColumns != 0 || Style != BarStyle.Default;
+            bool percent = SegmentPercent || columns;
+            bool alert = AlertPercent != 0 || percent;
+            bool visibility = Visibility != BarVisibility.Always || alert;
+            if (Mode != BarMode.States || Horizontal || Gap != .005 || visibility)
                 return layout + "," + TitleOnly + "," + (int)Mode + "," + Horizontal + "," + N(Gap)
-                    + (Visibility == BarVisibility.Always && AlertPercent == 0 && !SegmentPercent && SegmentColumns == 0 ? "" : "," + (int)Visibility)
-                    + (AlertPercent == 0 && !SegmentPercent && SegmentColumns == 0 ? "" : "," + AlertPercent)
-                    + (SegmentColumns != 0 ? "," + SegmentPercent + "," + SegmentColumns : SegmentPercent ? ",True" : "");
+                    + (visibility ? "," + (int)Visibility : "")
+                    + (alert ? "," + AlertPercent : "")
+                    + (percent ? "," + SegmentPercent : "")
+                    + (columns ? "," + SegmentColumns : "")
+                    + (Style == BarStyle.Default ? "" : "," + (int)Style);
             return TitleOnly ? layout + ",True" : layout;
         }
 
@@ -91,7 +102,7 @@ namespace Marigold
         {
             var a = text.Split(',');
             bool enabled, label;
-            if (a.Length < 7 || (a.Length > 9 && (a.Length < 12 || a.Length > 16)) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
+            if (a.Length < 7 || (a.Length > 9 && (a.Length < 12 || a.Length > 17)) || !bool.TryParse(a[0], out enabled) || !bool.TryParse(a[1], out label))
                 throw new InvalidDataException("Invalid health bar settings.");
             var n = new double[5];
             for (int i = 0; i < 5; i++)
@@ -125,8 +136,11 @@ namespace Marigold
             if (a.Length >= 15 && !bool.TryParse(a[14], out segmentPercent))
                 throw new InvalidDataException("Invalid segment percentage setting.");
             int columns = 0;
-            if (a.Length == 16 && (!int.TryParse(a[15], out columns) || columns < 0 || columns > CustomHealthBars.MaxSegments))
+            if (a.Length >= 16 && (!int.TryParse(a[15], out columns) || columns < 0 || columns > CustomHealthBars.MaxSegments))
                 throw new InvalidDataException("Invalid segment column count.");
+            int style = 0;
+            if (a.Length == 17 && (!int.TryParse(a[16], out style) || style < 0 || style > (int)BarStyle.Pips))
+                throw new InvalidDataException("Unknown bar style.");
             double minWidth = mode == (int)BarMode.Individual && horizontal
                 ? MinWidth / CustomHealthBars.MaxIndividual : MinWidth;
             if (n[2] < minWidth || n[2] > MaxWidth || n[3] < MinHeight || n[3] > MaxHeight)
@@ -136,6 +150,7 @@ namespace Marigold
                 AlertPercent = alert,
                 Visibility = (BarVisibility)visibility,
                 Mode = (BarMode)mode,
+                Style = (BarStyle)style,
                 Horizontal = horizontal,
                 Gap = gap,
                 PowerMask = mask,

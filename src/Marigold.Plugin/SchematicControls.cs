@@ -147,6 +147,7 @@ namespace Marigold
         public bool Expanded;
         public bool Station = false, AutoAssociate = true;
         public bool UseGpuTexturedShip = true;
+        public BarStyle DefaultBarStyle = BarStyle.Solid;
         public int CombatSeconds = 30;
         public CombatTrigger CombatTriggers = CombatTrigger.Default;
         // Master switch. Off keeps the HUD unchanged in combat, whatever the options below say.
