@@ -78,7 +78,7 @@ Station changes save to the selected ship profile, or remain session-local until
 
 ## Graphical interface
 
-Open `/mg ui` or press **Ctrl+Alt+/** and select **Marigold** in Pulsar for **Ship**, **Display**, **Bars**, **Combat**, **Ships** and **Options**. The sidebar also has **Arrange HUD** and **Save & share**. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
+In a world, open `/mg ui` or press **Ctrl+Alt+/** and select **Marigold** in Pulsar for **Ship**, **Display**, **Bars**, **Combat**, **Ships** and **Options**. The sidebar also has **Arrange HUD** and **Save & share**. **Preview HUD** shows the layout without discarding editor fields or a custom-bar draft. **Return to editor** resumes editing. Each saved ship has a profile number. The chat commands also accept the profile's GUID, and `profile select` is an alias for `profile load`.
 
 To browse blueprints, open **Ship → Import blueprint → Find blueprint**. Select any combination of Local, Workshop, and Cloud, enter part of a name, and select a search result to load it. Prepare the target grid, choose the corresponding cockpit, and preview before choosing **Use baseline**. Workshop searches check up to 10,000 folders and local searches check up to 2,000. Each checks up to 500 blueprint files and 16 folder levels. **Partial results** stays visible if the scan was cut short. To locate a specific file, enter its full path under **Import blueprint** instead.
 
@@ -106,7 +106,7 @@ Open the **Combat** page. **Enable combat HUD** is the master switch. Leave it o
 
 **WeaponCore enemy detected** looks for hostile grids. Turn on **Include neutral grids** to include owned neutral grids reported by WeaponCore. It starts off. The enemy sound uses the same filter. Friendly and unowned grids are excluded. **Torpedoes inbound** uses WeaponCore’s count of locked projectiles, which can include other ammunition. While either threat signal is recent, the optional PDC warning checks for switched-off weapons that list projectiles first, regardless of the Projectiles toggle. Sounds, PDC warnings, critical system alerts and combat-only bars require **Enable combat HUD**. Layout switching is optional. `/mg hide` pauses both.
 
-In **Options → Keyboard shortcuts**, bind **Switch cruise / combat view** to switch manually until the next automatic transition or grid change. The master switch must be on.
+In **Options → Keyboard shortcuts**, bind **Switch cruise / combat view** to switch manually. A fresh combat trigger can override manual cruise even while the previous return timer is running. Changing ships clears the manual selection. The master switch must be on.
 
 Enable **Warn when a system falls below 25%** for system alerts. Under **Edit bar**, choose Off, 25%, 50% or 75%. **Warn below per segment** checks each member of a segmented bar even with percentages hidden. If a live rule exceeds 512 members, only the total is available. Other display types use **Warn below total integrity** for the whole group, including Individual. Alerts share a five-second cooldown.
 

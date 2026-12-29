@@ -1,5 +1,9 @@
 # Performance results
 
+## 0.30.4 offline retest
+
+The synthetic 50,000-block health and inspection test passed 20 batches of 1,000 hits. The test thread averaged **35.5 ms** and **15,480,153 bytes allocated** per batch. These measurements exclude rendering and file operations.
+
 ## 0.29.6 offline retest
 
 All 20 batches passed on the synthetic 50,000-block grid. The test thread averaged **39.0 ms** and **15,480,145 bytes allocated** per batch for health and inspection. This excludes rendering and file operations.

@@ -2,9 +2,9 @@
 
 Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare your ship with a saved baseline, spot damaged or missing blocks, and track individual systems.
 
-**Install from [PluginHub](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
+**Install from [PluginHub](https://github.com/CometWorks/se1-pulsar-hub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-Open `/mg ui` to check your installed version. See the [changelog](CHANGELOG.md) for changes in **0.30.4**.
+This guide covers **Marigold 0.30.4**. Open `/mg ui` in a world to check your installed version. If Pulsar shows an earlier build, some features in this guide may be unavailable. [Changelog](CHANGELOG.md#0304)
 
 ## Get started
 
@@ -171,7 +171,7 @@ Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-an
    - Interim: If `%APPDATA%/Pulsar/Interim` exists, use its `Local/Marigold` subfolder. Otherwise use `%APPDATA%/Pulsar/Legacy/Local/Marigold`. Creating a separate `Interim` directory switches the launcher to that data directory.
 
    An existing `MarigoldDev` folder also works. Keep one Marigold package in the scanned folder. For a portable Pulsar install, use the equivalent folder under the launcher directory.
-3. Start Pulsar, enable Marigold and restart if prompted. Sit in a cockpit and open **`/mg ui`**.
+3. Start Pulsar, enable Marigold and restart if prompted. Sit in a cockpit and open **`/mg ui`**. Check the version before testing. Move the local package outside Pulsar’s `Local` folder before switching back to PluginHub.
 
 On Bazzite, a player using Pulsar Legacy from the game's Steam folder confirmed this local plugin path. Put the three files in `~/.local/share/Steam/steamapps/common/SpaceEngineers/Pulsar/Legacy/Local/Marigold/`. On Bazzite, `~` can resolve to `/var/home/<username>`. If Steam or Pulsar is installed elsewhere, use the `Legacy/Local` folder under that Pulsar install.
 

@@ -1,6 +1,6 @@
 # Build and release Marigold
 
-Check the [PluginHub listing](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) for the published source commit. See the [changelog](../CHANGELOG.md) for changes by version.
+Check the [PluginHub listing](https://github.com/CometWorks/se1-pulsar-hub/blob/main/Plugins/Marigold.xml) for the published source commit. See the [changelog](../CHANGELOG.md) for changes by version.
 
 ## Development screenshots
 
@@ -25,19 +25,21 @@ Each package contains `plugin.dll`, `plugin.pdb`, and `plugin.xml` for its launc
 
 For a single command that covers both launchers, run `./verify-candidate.ps1 -Stress` from PowerShell to build both packages, verify DLL versions and runtime tags, run the observer checks and compile the manifest sources for both targets. Pass `-Bin64` for a different game installation. Omit `-Stress` to skip the synthetic 50,000-block workload. This command leaves both packages in `artifacts`. Installation and in-game checks are separate.
 
-## Verification status
+## Verification status for 0.30.4
 
-For 0.30.3, verify both runtime packages and manifest builds with the stress suite. In flight, check a segmented group with percentages hidden, a realigned baseline and a change between cruise and combat layouts. Confirm that disabled systems stop requesting per-block samples. Local build checks do not verify in-game loading.
+[PluginHub PR #551](https://github.com/CometWorks/se1-pulsar-hub/pull/551) proposes [`0784fb3`](https://github.com/Taeleus/Marigold/commit/0784fb3042412eb45d4061f26245c45dc1c7025a). The following results apply to that source.
 
-Back up all Marigold data before switching versions. Even without live rules, wrapped arrays and combat overrides can use layout fields that older versions cannot read.
-
-For the 0.29.9 beta, `verify-candidate.ps1 -Stress` passed the Release package builds, runtime tags, observer checks, manifest source builds and [offline stress test](PERFORMANCE-RESULTS.md). A separate offline check ran the installed Pulsar Legacy and Interim compilers against the manifest sources in Debug and Release. The compiler logs are local. A fresh clone can run the candidate script, but it does not reproduce the separate Pulsar compiler check. Neither check starts the game.
-
-The local Legacy 0.29.9 beta passed the in-game checklist, including layout persistence, segmented bar warnings, combat transitions and WeaponCore alerts. Interim gameplay and in-game loading of the final source pin on both launchers remain unverified. Fresh installation, in-game rendering, reconnects and loading from the public listing remain separate checks.
+| Check | Result |
+| --- | --- |
+| Offline verification | `./verify-candidate.ps1 -Stress` passed both Release packages, runtime and version checks, observer regressions, [50,000-block stress test](PERFORMANCE-RESULTS.md#0304-offline-retest) and compilation of all 74 manifest-selected files for both frameworks. |
+| Pulsar 2.5.0 integration | Offline checks confirmed discovery and invocation of the configuration callback. |
+| Legacy on Windows | In-game checks passed with the local 0.30.4 DLL, including the configuration menu. The earlier Local Hub attempt loaded 0.29.9. |
+| Interim on Windows | In-game testing of 0.30.4 remains unverified. |
+| Pinned source | Neither launcher has a confirmed in-game run from the proposed Local Hub pin. |
 
 ## Profile compatibility
 
-Close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The first save after upgrading an older profile database preserves a versioned copy alongside the rolling backup.
+Wrapped bars and combat overrides can also use layout fields older versions cannot read. Close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The first save after upgrading an older profile database preserves a versioned copy alongside the rolling backup.
 
 The [observer regression test](../tests/Marigold.ObserverChecks/StabilizationChecks.cs) reads a format 6 profile from 0.23.1, checks the custom bar settings, saves in format 7 and verifies the original backup stays byte-identical after two saves. The first live name rule upgrades the database to format 8. The live bar checks verify that the original format 7 file is preserved. Older builds need compatible data. Restore the full pre-test copy with the game closed or test in a separate game data folder.
 
@@ -46,7 +48,8 @@ The [observer regression test](../tests/Marigold.ObserverChecks/StabilizationChe
 1. Push the candidate commit so Pulsar can fetch it. From a checkout without pending production changes, run `./prepare-release.ps1 -Commit <full-source-sha>`. The script writes `artifacts/PluginHub/Marigold.xml` with the requested commit, the `CLR;CoreCLR` runtime list, and the platform filter from the pinned source.
 2. Close Space Engineers. Move any installed Marigold package with the production plugin ID outside Pulsar's scanned `Local` folders, or use an isolated Pulsar installation. Remove any same-ID development folder source and older test Local Hub entries. Pulsar can discover a competing local copy even if it is disabled.
 3. Copy the candidate XML into a dedicated folder. Launch Pulsar with `-sources`, open **Plugins → Sources → Add Local Hub**, and select that folder. Apply the changes, enable the candidate, and restart. Verify the commit in the descriptor and the Local Hub origin in Pulsar.
-4. Load a world, sit in a cockpit and open `/mg ui`. Check the version, the HUD, and the Pulsar log for compilation or loading errors. Record the launcher, platform, commit, and results.
+4. Check the launcher's `info.log` for the Marigold source commit when Pulsar fetches it. A cached source may skip the fetch. Confirm the selected source in Pulsar and check the Space Engineers log for `[Marigold] Ship observer initialized (0.30.4)` when testing this build. A checked Local Hub entry alone does not establish which copy loaded.
+5. Load a world and sit in a cockpit. Open **Ctrl+Alt+/ → Marigold**, close the panel, then reopen with `/mg ui`. Confirm the expected version, HUD and saved settings. Repeat on each launcher and record the platform, source, commit and results.
 
 For a quick source smoke test alongside an installed DLL, use a temporary plugin ID and distinct name. Enable only the candidate. Use the production ID for the final check after clearing competing sources. Back up Marigold's [game data](../README.md#your-saved-data) before a fresh-install or existing-profile test.
 

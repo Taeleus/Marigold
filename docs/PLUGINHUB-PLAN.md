@@ -1,6 +1,6 @@
 # PluginHub updates
 
-The [PluginHub listing](https://github.com/StarCpt/PluginHub/blob/main/Plugins/Marigold.xml) uses `CLR;CoreCLR` for **Legacy and Interim** and `Windows;Proton` for platform eligibility. This includes Bazzite through Proton. Native Linux Interim remains unsupported pending model and texture path fixes and in-game testing of both Textured Ship renderers. [Dual-runtime release](https://github.com/StarCpt/PluginHub/pull/362) · [Pulsar runtime and platform checks](https://github.com/SpaceGT/Pulsar/blob/v2.4.3/Shared/Tools.cs) · [Platform review](https://github.com/StarCpt/PluginHub/pull/362#pullrequestreview-5928295452)
+The [PluginHub listing](https://github.com/CometWorks/se1-pulsar-hub/blob/main/Plugins/Marigold.xml) uses `CLR;CoreCLR` for **Legacy and Interim** and `Windows;Proton` for platform eligibility. This includes Bazzite through Proton. Native Linux Interim remains unsupported pending model and texture path fixes and in-game testing of both Textured Ship renderers. [Dual-runtime release](https://github.com/CometWorks/se1-pulsar-hub/pull/362) · [Pulsar runtime and platform checks](https://github.com/SpaceGT/Pulsar/blob/v2.5.0/Shared/Tools.cs) · [Platform review](https://github.com/CometWorks/se1-pulsar-hub/pull/362#pullrequestreview-5928295452)
 
 ## Manifest
 
@@ -8,7 +8,7 @@ The [PluginHub listing](https://github.com/StarCpt/PluginHub/blob/main/Plugins/M
 - Verify the pinned source and PluginHub descriptors both specify `Windows;Proton` and `CLR;CoreCLR`.
 - Select `src/Marigold.Plugin` as the source directory. The loader supplies Harmony. The project's Harmony reference is for local compilation.
 - Use the player-facing description from the source manifest. It explains `/mg capture` and the equivalent **Ship → Capture this ship** path. Keep the description within 1,000 characters.
-- Run PluginHub's `python test.py Plugins/` with the candidate descriptor applied. Review the exact diff from the published source pin to the proposed pin. [PluginHub rules](https://github.com/StarCpt/PluginHub/wiki/Plugins#rules)
+- Run PluginHub's `python test.py Plugins/` with the candidate descriptor applied. Review the exact diff from the published source pin to the proposed pin. [PluginHub rules](https://github.com/CometWorks/se1-pulsar-hub/wiki/Plugins#rules)
 
 ## Review and submission
 
@@ -18,4 +18,4 @@ Keep the PR in draft until in-game testing on Legacy and Interim is complete. [B
 
 Use the [release guide](RELEASE.md#test-the-pinned-source) to verify source loading. Keep local binary runs, source compilation and in-game source loading distinct in the review. Link the [changelog](../CHANGELOG.md) and summarize the changes that matter to players.
 
-[Interim contribution](https://github.com/Taeleus/Marigold/pull/3) · [Initial submission](https://github.com/StarCpt/PluginHub/pull/285)
+[Interim contribution](https://github.com/Taeleus/Marigold/pull/3) · [Initial submission](https://github.com/CometWorks/se1-pulsar-hub/pull/285)

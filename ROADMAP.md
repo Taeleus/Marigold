@@ -1,10 +1,11 @@
 # Marigold roadmap
 
-## Supported features
+## Supported features in 0.30.4
 
 - **Saved ships** — manage up to 64 ships and 64 versions per ship. Deleted ship files follow the rolling profile backup.
-- **Layouts** — reorganized menus, first-use guidance, named layouts, HUD editing, duplicate bar previews and group matching across ships.
-- **Combat** — independent cruise and combat layouts, conditional bars, optional WeaponCore triggers, sounds and point defense warnings.
+- **HUD controls** — open the same panel from Pulsar’s **Configure a plugin** menu or `/mg ui`. Arrange and save layouts for individual ships or reuse a default.
+- **Health bars** — track live terminal names and groups across ships. Wrap segments into rows and choose percentage labels independently for cruise and combat.
+- **Combat** — independent cruise and combat layouts, conditional bars, optional WeaponCore triggers including neutral detection, sounds and point defense warnings.
 - **Rendering** — optional GPU HD Wireframe, per-system wireframes in model views, damage fill fixes and improved model detail.
 - **Reliability** — versioned backups, diagnostics, dual-runtime package verification and a [50,000-block offline test](docs/PERFORMANCE-RESULTS.md).
 
