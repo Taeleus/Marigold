@@ -4,6 +4,12 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
+## 0.31.1
+
+- **Damage trail** is now a checkbox. Combine it with **Solid** or **Pips** in **Bars** and **Arrange HUD**. Saved choices from 0.31.0 keep their fill and trail settings.
+- Pips share a single grid across colors, power sources and trails. Each numbered segment gets one uninterrupted cell.
+- Saving a custom bar with both Pips and Damage trail requires profile format 10. Changing the global default alone leaves profiles untouched. [Back up your data](README.md#your-saved-data) before testing.
+
 ## 0.31.0
 
 - Choose **Solid**, **Damage trail** or **Pips** in **Bars**. Set one default for all ships or override individual bars, including in **Arrange HUD**. Existing setups keep their appearance.

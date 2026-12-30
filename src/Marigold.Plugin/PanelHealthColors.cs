@@ -10,43 +10,64 @@ namespace Marigold
         private sealed partial class Panel
         {
             private bool customBarSelected;
-            private static readonly string[] BarStyles = { "Use default", "Solid", "Damage trail", "Pips" };
+            private static readonly string[] BarStyles = { "Use default", "Solid", "Pips" };
             private string BarStyleHelp => T("Damage trail shows recent losses of integrity.") + "\n"
                 + T("In Block states it tracks the number of healthy blocks.") + "\n"
-                + T("Pips mark equal divisions regardless of block count.");
+                + T("Pips mark equal steps. Numbered segments each get one pip.") + "\n"
+                + T("Use default follows both the fill and the damage trail.");
 
-            private void DefaultBarStyleField()
+            private void BarStyleField(HealthBarLayout layout = null, Action changed = null)
             {
-                var field = ChoiceField("Default style", new[] { BarStyles[1], BarStyles[2], BarStyles[3] },
-                    (int)owner.controls.DefaultBarStyle - 1);
+                bool global = layout == null;
+                BarStyle Current() => global ? owner.controls.DefaultBarStyle : layout.Style;
+                BarStyle Effective() => global ? Current() : BarEffects.Resolve(layout, owner.controls.DefaultBarStyle);
+                int Selected() => BarEffects.FillIndex(Current()) - (global ? 1 : 0);
+
+                var field = ChoiceField(global ? "Default style" : "Bar style",
+                    global ? new[] { BarStyles[1], BarStyles[2] } : BarStyles, Selected(), share: .60f);
                 field.SetToolTip(BarStyleHelp);
+                bool syncing = false;
+                MyGuiControlCheckbox trail = null;
+                trail = CheckField(global ? "Default damage trail" : "Damage trail", BarEffects.HasTrail(Effective()), on =>
+                {
+                    // Changing a checkbox on an inherited bar pins the fill the player is seeing.
+                    if (!syncing) ApplyStyle(BarEffects.Compose(BarEffects.HasPips(Effective()), on));
+                });
+                trail.SetToolTip(BarStyleHelp);
                 field.ItemSelected += () =>
                 {
-                    int index = (int)field.GetSelectedKey() + 1;
-                    if (index <= 0 || index >= BarStyles.Length || index == (int)owner.controls.DefaultBarStyle) return;
-                    try
-                    {
-                        DisplaySettings.SaveBarStyle(owner.settingsPath, (BarStyle)index);
-                        owner.controls.DefaultBarStyle = (BarStyle)index;
-                        Status("Default bar style saved for all ships.");
-                    }
-                    catch (Exception error)
-                    {
-                        field.SelectItemByKey((int)owner.controls.DefaultBarStyle - 1, false);
-                        Status(error.Message);
-                    }
+                    int index = (int)field.GetSelectedKey();
+                    if (syncing || index < 0 || index == Selected()) return;
+                    if (global) index++;
+                    ApplyStyle(index == 0 ? BarStyle.Default : BarEffects.Compose(index == 2, trail.IsChecked));
                 };
-                Note("Saves immediately for all ships. Bars with their own style keep it.");
-            }
+                if (global) Note("Saves immediately for all ships. Bars with their own style keep it.");
 
-            private void BarStyleField(HealthBarLayout layout, Action changed = null)
-            {
-                ChoiceField("Bar style", BarStyles, (int)layout.Style, index =>
+                void ApplyStyle(BarStyle style)
                 {
-                    if (index < 0 || index >= BarStyles.Length || index == (int)layout.Style) return;
-                    layout.Style = (BarStyle)index;
-                    changed?.Invoke();
-                }, share: .60f).SetToolTip(BarStyleHelp);
+                    if (style == Current()) return;
+                    if (global)
+                    {
+                        try
+                        {
+                            DisplaySettings.SaveBarStyle(owner.settingsPath, style);
+                            owner.controls.DefaultBarStyle = style;
+                            rebuildBars = true; // Refresh the selected bar if it follows the default.
+                            Status("Default bar style saved for all ships.");
+                        }
+                        catch (Exception error) { Status(error.Message); }
+                    }
+                    else
+                    {
+                        layout.Style = style;
+                        changed?.Invoke();
+                    }
+
+                    syncing = true;
+                    if (field.GetSelectedKey() != Selected()) field.SelectItemByKey(Selected(), false);
+                    trail.IsChecked = BarEffects.HasTrail(Effective());
+                    syncing = false;
+                }
             }
 
             private void VisibilityRule(HealthBarLayout layout, Action changed = null)
@@ -113,7 +134,7 @@ namespace Marigold
                 };
                 Columns(() =>
                 {
-                    DefaultBarStyleField();
+                    BarStyleField();
                     Heading("System bars");
                     for (int i = 0; i < bars.Length; i++)
                     {

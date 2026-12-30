@@ -25,11 +25,15 @@ Each package contains `plugin.dll`, `plugin.pdb`, and `plugin.xml` for its launc
 
 For a single command that covers both launchers, run `./verify-candidate.ps1 -Stress` from PowerShell to build both packages, verify DLL versions and runtime tags, run the observer checks and compile the manifest sources for both targets. Pass `-Bin64` for a different game installation. Omit `-Stress` to skip the synthetic 50,000-block workload. This command leaves both packages in `artifacts`. Installation and in-game checks are separate.
 
-## Development build 0.31.0
+## Development build 0.31.1
+
+`./verify-candidate.ps1 -Stress` passed for both Release packages, all 78 manifest-selected sources on both targets and the 50,000-block offline workload. The [bar tests](../tests/Marigold.ObserverChecks/BarEffectsChecks.cs) cover fill and trail combinations, shared power grids, partial pips and wrapped percentage cells. In-game verification remains pending. Check the two controls in Bars and Arrange HUD, damage a grid with both effects active and verify the saved choices on reconnect.
+
+## Verification status for 0.31.0
 
 `./verify-candidate.ps1 -Stress` passed for both Release packages and all 78 manifest-selected sources on both targets. The .NET 10 observer harness covered shortcut round trips, [bar styles and damage trails](../tests/Marigold.ObserverChecks/BarEffectsChecks.cs), persistence, profile backups and a 50,000-block synthetic workload. The stress workload runs once during the Legacy build and does not measure the in-game renderer.
 
-In-game verification is pending on both launchers. Check shortcut labels in Quick start and Options. Try a global style and a different style on one bar, switch between cruise and combat, then reconnect. Check trail timing under damage and repairs, and check pip spacing on wrapped bars with percentage labels.
+The in-game test passed for shortcuts, style selection, damage and repairs, switching layouts and reconnecting. The tester flagged uneven pip spacing and requested trails on pips. Launcher-specific results were not recorded separately.
 
 ## Verification status for 0.30.5
 
@@ -49,7 +53,7 @@ In-game verification is pending on both launchers. Check shortcut labels in Quic
 
 ## Profile compatibility
 
-Saving a custom bar with an explicit style, including **Solid**, writes format 9. **Use default** requires no new style field. Changing the global default alone writes `bar-style.txt` and leaves profile databases untouched. The [custom bar checks](../tests/Marigold.ObserverChecks/CustomHealthBarChecks.cs) verify fixed and live styles across reloads and preservation of earlier format 7 and 8 backups.
+Custom bar overrides use format 9 for Solid, Solid with a trail or Pips alone. Pips with a trail requires format 10. **Use default** requires no new style field. Changing only the global defaults writes `bar-style.txt` and leaves profile databases untouched. The [custom bar checks](../tests/Marigold.ObserverChecks/CustomHealthBarChecks.cs) verify fixed and live styles across reloads and preservation of earlier format 7, 8 and 9 backups.
 
 Wrapped bars and combat overrides can also use layout fields older versions cannot read. Close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The first save after upgrading an older profile database preserves a versioned copy alongside the rolling backup.
 

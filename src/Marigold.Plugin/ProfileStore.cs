@@ -7,7 +7,7 @@ namespace Marigold
 {
     internal sealed class ProfileStore
     {
-        private const int Version = 9, MaxBlocks = 250000;
+        private const int Version = 10, MaxBlocks = 250000;
         public const int MaxProfiles = 64;
         private readonly bool revisions;
         private readonly Action<string> reportFileError;
@@ -438,8 +438,9 @@ namespace Marigold
                 throw new InvalidOperationException(Warning);
             Validate(next);
             int following = LowestAvailable(next);
-            // Retain the earliest compatible format. Per-bar style overrides need the extended layout.
-            int outputVersion = next.Exists(p => p.CustomBars.Exists(bar => bar.Layout.Style != BarStyle.Default)) ? 9
+            // Only stored overrides count. Version 9 readers reject the combined style.
+            int outputVersion = next.Exists(p => p.CustomBars.Exists(bar => bar.Layout.Style == BarStyle.PipsTrail)) ? 10
+                : next.Exists(p => p.CustomBars.Exists(bar => bar.Layout.Style != BarStyle.Default)) ? 9
                 : next.Exists(p => p.CustomBars.Exists(bar => bar.Live)) ? 8 : 7;
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

@@ -54,6 +54,9 @@ internal static partial class CustomHealthBarChecks
         store.Put(profile);
         string file = Path.Combine(root, "profiles.bin");
         var original = File.ReadAllBytes(file);
+        DisplaySettings.SaveBarStyle(Path.Combine(root, "display.txt"), BarStyle.PipsTrail);
+        Check(Convert.ToBase64String(File.ReadAllBytes(file)) == Convert.ToBase64String(original),
+            "Global pips and trail preference leaves profiles untouched");
         Check(BitConverter.ToInt32(original, 4) == 7, "No format change for fixed bars");
         var live = new CustomHealthBar { Name = "Engines", Pattern = "Drives;Main*" };
         Check(group.Layout.SegmentPercent, "New segmented bars show percentages");
@@ -90,16 +93,32 @@ internal static partial class CustomHealthBarChecks
         styled.CustomBars[1].Layout.Style = BarStyle.Trail;
         store.Put(styled);
         var restored = new ProfileStore(root).Find(profile.Id);
-        Check(BitConverter.ToInt32(File.ReadAllBytes(file), 4) == 9 && CustomHealthBars.Same(styled.CustomBars, restored.CustomBars),
+        var version9 = File.ReadAllBytes(file);
+        Check(BitConverter.ToInt32(version9, 4) == 9 && CustomHealthBars.Same(styled.CustomBars, restored.CustomBars),
             "Version 9 restores fixed and live bars with independent styles");
-        store.Put(styled.Copy());
-        Check(Convert.ToBase64String(File.ReadAllBytes(file + ".v8.bak")) == Convert.ToBase64String(version8)
+        var combined = restored.Copy();
+        combined.CustomBars[0].Layout.Style = BarStyle.PipsTrail;
+        store.Put(combined);
+        Check(BitConverter.ToInt32(File.ReadAllBytes(file), 4) == 10, "One combined bar requires version 10");
+        combined = combined.Copy();
+        combined.CustomBars[1].Layout.Style = BarStyle.PipsTrail;
+        store.Put(combined);
+        var reloaded = new ProfileStore(root).Find(profile.Id);
+        Check(BitConverter.ToInt32(File.ReadAllBytes(file), 4) == 10 && CustomHealthBars.Same(combined.CustomBars, reloaded.CustomBars),
+            "Version 10 persists combined pips and damage trail on fixed and live bars");
+        Check(Convert.ToBase64String(File.ReadAllBytes(file + ".v9.bak")) == Convert.ToBase64String(version9)
+            && Convert.ToBase64String(File.ReadAllBytes(file + ".v8.bak")) == Convert.ToBase64String(version8)
             && Convert.ToBase64String(File.ReadAllBytes(file + ".v7.bak")) == Convert.ToBase64String(original),
-            "Style migration preserves both earlier databases across subsequent saves");
+            "Style migration preserves earlier databases across subsequent saves");
+        store.Put(styled.Copy());
+        Check(BitConverter.ToInt32(File.ReadAllBytes(file), 4) == 9, "Removing all combined overrides restores format 9");
         var templates = DefaultBars.Parse(DefaultBars.Encode(new List<CustomHealthBar>
             { DefaultBars.Template(restored.CustomBars[0]), DefaultBars.Template(restored.CustomBars[1]) }));
         Check(templates[0].Layout.Style == BarStyle.Pips && templates[1].Layout.Style == BarStyle.Trail,
             "Reusable custom bars retain per-bar styles");
+        var combinedTemplate = DefaultBars.Template(reloaded.CustomBars[1]);
+        Check(DefaultBars.Parse(DefaultBars.Encode(new List<CustomHealthBar> { combinedTemplate }))[0].Layout.Style == BarStyle.PipsTrail,
+            "Reusable live bar template retains combined pips and damage trail");
         var defaults = DefaultBars.Parse(DefaultBars.Encode(new List<CustomHealthBar>
             { DefaultBars.Template(live), DefaultBars.Template(group) }));
         var own = new List<CustomHealthBar>();

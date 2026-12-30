@@ -66,8 +66,8 @@ namespace Marigold
                 private readonly List<MyGuiControlBase> toolbar = new List<MyGuiControlBase>();
                 private readonly NumericField[] fields = new NumericField[8];
                 private MyGuiControlCombobox element, segmentColumns, barStyle;
-                private MyGuiControlCheckbox segmentPercent;
-                private MyGuiControlLabel segmentColumnsText, segmentPercentText, barStyleText;
+                private MyGuiControlCheckbox segmentPercent, barTrail;
+                private MyGuiControlLabel segmentColumnsText, segmentPercentText, barStyleText, barTrailText;
                 private MyGuiControlCheckbox showElement, showLabel, simpleLabel, scaleBackground, horizontal;
                 private MyGuiControlLabel hint, simpleLabelText, scaleBackgroundText, horizontalText;
                 private int selected;
@@ -240,6 +240,18 @@ namespace Marigold
                         }
                     };
 
+                    // Share the third column with the percentage or stack toggle below.
+                    barTrail = AddCheckbox(.015f, "Damage trail", .072f);
+                    barTrailText = AddLabel("Damage trail", .039f, .072f, .176f);
+                    barTrail.SetToolTip(editor.BarStyleHelp);
+                    barTrail.IsCheckedChanged += checkbox =>
+                    {
+                        if (syncing || selected == 0) return;
+                        var fill = BarEffects.Resolve(Bar(selected), editor.owner.controls.DefaultBarStyle);
+                        Checkpoint();
+                        SetBarStyle(BarEffects.Compose(BarEffects.HasPips(fill), checkbox.IsChecked));
+                    };
+
                     // The fourth slot on the lower row is only used for opacity when editing the ship.
                     barStyleText = AddLabel("Bar style", .227f, .076f, .212f);
                     barStyle = new MyGuiControlCombobox(new Vector2(.330f, .110f),
@@ -252,9 +264,9 @@ namespace Marigold
                     {
                         if (syncing || selected == 0) return;
                         int index = (int)barStyle.GetSelectedKey();
-                        if (index < 0 || index >= BarStyles.Length || index == (int)Bar(selected).Style) return;
+                        if (index < 0 || index >= BarStyles.Length || index == BarEffects.FillIndex(Bar(selected).Style)) return;
                         Checkpoint();
-                        SetBarStyle((BarStyle)index);
+                        SetBarStyle(index == 0 ? BarStyle.Default : BarEffects.Compose(index == 2, barTrail.IsChecked));
                     };
 
                     for (int i = 0; i < fields.Length; i++)
@@ -400,6 +412,14 @@ namespace Marigold
                     bar.Style = style;
                     if (editingCombat && selected > SystemCount)
                         bar.OwnStyle = style != cruiseDraft.CustomBars[selected - SystemCount - 1].Layout.Style;
+                    Synchronize(() => SyncBarStyle(bar));
+                }
+
+                private void SyncBarStyle(HealthBarLayout bar)
+                {
+                    int index = BarEffects.FillIndex(bar.Style);
+                    if (barStyle.GetSelectedKey() != index) barStyle.SelectItemByKey(index, false);
+                    barTrail.IsChecked = BarEffects.HasTrail(BarEffects.Resolve(bar, editor.owner.controls.DefaultBarStyle));
                 }
 
                 private double ShipX
@@ -454,7 +474,8 @@ namespace Marigold
                         }
 
                         barStyle.Visible = barStyleText.Visible = bar != null;
-                        if (bar != null) barStyle.SelectItemByKey((int)bar.Style, false);
+                        barTrail.Visible = barTrailText.Visible = bar != null;
+                        if (bar != null) SyncBarStyle(bar);
                         bool segmented = bar?.Mode == BarMode.Segmented;
                         segmentColumns.Visible = segmentColumnsText.Visible = segmented;
                         segmentPercent.Visible = segmentPercentText.Visible = segmented;

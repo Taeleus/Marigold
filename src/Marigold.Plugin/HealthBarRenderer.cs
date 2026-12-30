@@ -9,30 +9,30 @@ namespace Marigold
     {
         private BarTrails barTrails;
 
-        // Draw on top of the fill, before the label. Block states fill the
-        // entire track, including the part that has just stopped being healthy.
-        private void FinishBar(RectangleF body, HealthBarLayout bar, BarStyle style, double value,
+        private static void DrawBand(RectangleF range, Color color, BarPaint paint)
+        {
+            if (paint.Pips == 0)
+            {
+                MyRenderProxy.DrawSprite(Texture, ref range, null, color, 0, false, false);
+                return;
+            }
+            for (int i = 0; i < paint.Pips; i++)
+            {
+                var slice = paint.Slice(range, i);
+                if (slice.Width > 0 && slice.Height > 0)
+                    MyRenderProxy.DrawSprite(Texture, ref slice, null, color, 0, false, false);
+            }
+        }
+
+        private void DrawTrail(RectangleF body, HealthBarLayout bar, BarPaint paint, double value,
             int slot, int cells, object members)
         {
-            if (bar.Opacity <= 0) return;
-            if (style == BarStyle.Pips)
-            {
-                int count = BarEffects.PipCount(body.Width, cells);
-                for (int i = 1; i < count; i++)
-                {
-                    var gap = new RectangleF(body.X + BarEffects.DividerLeft(body.Width, count, i), body.Y, 2, body.Height);
-                    DrawDivider(gap, bar.Opacity);
-                }
-            }
-            else if (style == BarStyle.Trail && panel == null && !healthPreview)
-            {
-                if (barTrails == null) barTrails = new BarTrails(DrawingBars);
-                double lost = barTrails.Sample(bar, members, slot, cells, clock.Elapsed.TotalSeconds, value);
-                if (lost <= 0) return;
-                var ghost = new RectangleF(body.X + (float)(body.Width * value), body.Y, (float)(body.Width * lost), body.Height);
-                var color = new Color(240, 250, 255, (byte)(135 * bar.Opacity));
-                MyRenderProxy.DrawSprite(Texture, ref ghost, null, color, 0, false, false);
-            }
+            if (bar.Opacity <= 0 || panel != null || healthPreview) return;
+            if (barTrails == null) barTrails = new BarTrails(DrawingBars);
+            double lost = barTrails.Sample(bar, members, slot, cells, clock.Elapsed.TotalSeconds, value);
+            if (lost <= 0) return;
+            var ghost = new RectangleF(body.X + (float)(body.Width * value), body.Y, (float)(body.Width * lost), body.Height);
+            DrawBand(ghost, new Color(240, 250, 255, (byte)(135 * bar.Opacity)), paint);
         }
 
         private static void DrawDivider(RectangleF rect, double opacity)
@@ -40,17 +40,17 @@ namespace Marigold
             MyRenderProxy.DrawSprite(Texture, ref rect, null, new Color(12, 22, 32, (byte)(255 * opacity)), 0, false, false);
         }
 
-        private void DrawPortion(RectangleF body, double offset, double fraction, int state, double opacity)
+        private void DrawPortion(RectangleF body, double offset, double fraction, int state, double opacity, BarPaint paint)
         {
             if (fraction <= 0 || opacity <= 0) return;
             uint rgb = DrawingAppearance.HealthBarColor(state);
             var color = new Color((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, (byte)(255 * opacity));
             var rect = new RectangleF(body.X + (float)(body.Width * offset), body.Y, (float)(body.Width * fraction), body.Height);
-            MyRenderProxy.DrawSprite(Texture, ref rect, null, color, 0, false, false);
+            DrawBand(rect, color, paint);
         }
 
         private void DrawIntegrity(RectangleF body, IntegrityTotals totals, HealthBarLayout layout,
-            BarStyle style, int slot, int cells, object members = null)
+            BarPaint paint, int slot, int cells, object members = null)
         {
             if (totals.Maximum <= 0) return;
             double opacity = layout.Opacity;
@@ -58,35 +58,35 @@ namespace Marigold
             for (int state = 0; state < 3; state++)
             {
                 double fraction = totals.Remaining[state] / totals.Maximum;
-                DrawPortion(body, offset, fraction, state, opacity);
+                DrawPortion(body, offset, fraction, state, opacity, paint);
                 offset += fraction;
             }
             double missing = totals.Missing / totals.Maximum, unknown = totals.Unknown / totals.Maximum;
-            DrawPortion(body, 1 - missing - unknown, missing, 3, opacity * .42);
-            DrawPortion(body, 1 - unknown, unknown, 4, opacity * .65);
-            if (style != BarStyle.Solid)
-                FinishBar(body, layout, style, totals.KnownFraction, slot, cells, members);
+            DrawPortion(body, 1 - missing - unknown, missing, 3, opacity * .42, paint);
+            DrawPortion(body, 1 - unknown, unknown, 4, opacity * .65, paint);
+            if (paint.Trail)
+                DrawTrail(body, layout, paint, totals.KnownFraction, slot, cells, members);
         }
 
         private void DrawMember(RectangleF body, MemberHealth member, HealthBarLayout layout,
-            BarStyle style, int slot, BlockSample[] members)
+            BarPaint paint, int slot, BlockSample[] members)
         {
             double opacity = layout.Opacity;
             if (member.State >= 3)
             {
-                DrawPortion(body, 0, 1, member.State, opacity * .42);
-                DrawPortion(new RectangleF(body.X, body.Y, body.Width, 1), 0, 1, member.State, opacity);
-                DrawPortion(new RectangleF(body.X, body.Bottom - 1, body.Width, 1), 0, 1, member.State, opacity);
+                DrawPortion(body, 0, 1, member.State, opacity * .42, paint);
+                DrawPortion(new RectangleF(body.X, body.Y, body.Width, 1), 0, 1, member.State, opacity, paint);
+                DrawPortion(new RectangleF(body.X, body.Bottom - 1, body.Width, 1), 0, 1, member.State, opacity, paint);
                 if (body.Width > 4)
                 {
-                    DrawPortion(new RectangleF(body.X, body.Y, 1, body.Height), 0, 1, member.State, opacity);
-                    DrawPortion(new RectangleF(body.Right - 1, body.Y, 1, body.Height), 0, 1, member.State, opacity);
+                    DrawPortion(new RectangleF(body.X, body.Y, 1, body.Height), 0, 1, member.State, opacity, paint);
+                    DrawPortion(new RectangleF(body.Right - 1, body.Y, 1, body.Height), 0, 1, member.State, opacity, paint);
                 }
             }
             else
-                DrawPortion(body, 0, member.Fraction, member.State, opacity);
-            if (style != BarStyle.Solid)
-                FinishBar(body, layout, style, member.State == 4 ? double.NaN : member.Fraction, slot, members.Length, members);
+                DrawPortion(body, 0, member.Fraction, member.State, opacity, paint);
+            if (paint.Trail)
+                DrawTrail(body, layout, paint, member.State == 4 ? double.NaN : member.Fraction, slot, members.Length, members);
         }
 
         private readonly double[] faultUntil = new double[ShipHealth.Names.Length];
@@ -147,19 +147,20 @@ namespace Marigold
                 if (total == 0)
                     continue;
                 var style = BarEffects.Resolve(layout, controls.DefaultBarStyle);
+                var body = new RectangleF(x, y, width, height);
                 if (segments > 0 && width >= 4 * columns && rowHeight >= 2)
                 {
-                    var body = new RectangleF(x, y, width, height);
                     bool numbers = layout.SegmentPercent && rowHeight >= 10 && HudLayoutGeometry.SegmentNumbersFit(width, columns);
                     for (int slot = 0; slot < segments; slot++)
                     {
                         var cell = HudLayoutGeometry.SegmentCell(body, slot, columns, rows);
                         var totals = health.Segment(group, slot);
-                        DrawIntegrity(cell, totals, layout, style, slot, segments);
+                        DrawIntegrity(cell, totals, layout, new BarPaint(style, cell, segments, numbers), slot, segments);
                         if (numbers && totals.Maximum > 0) DrawSegmentNumber(cell, totals.Percent, layout.Opacity);
                     }
                     continue;
                 }
+                var paint = new BarPaint(style, body);
                 double offset = 0;
                 int[, ] sections = split && !integrity ? health.PowerSections(layout.PowerMask) : null;
                 for (int section = 0; section < (split ? 4 : 1); section++)
@@ -176,27 +177,26 @@ namespace Marigold
                         }
                         double fraction = totals.Maximum / health.Integrity[group].Maximum;
                         sectionWidth = width * (float)fraction;
-                        DrawIntegrity(new RectangleF(sectionX, y, sectionWidth, height), totals, layout, style, section, split ? 4 : 1);
+                        DrawIntegrity(new RectangleF(sectionX, y, sectionWidth, height), totals, layout, paint, section, split ? 4 : 1);
                         offset += fraction;
                     }
                     else
                     {
                         double start = offset;
-                        var body = new RectangleF(x, y, width, height);
                         for (int state = 0; state < 5; state++)
                         {
                             double portion = (double)(split ? sections[section, state] : health.Counts[group, state]) / total;
-                            DrawPortion(body, offset, portion, state, layout.Opacity);
+                            DrawPortion(body, offset, portion, state, layout.Opacity, paint);
                             offset += portion;
                         }
                         if (offset == start) continue;
                         sectionWidth = width * (float)(offset - start);
-                        if (style != BarStyle.Solid)
+                        if (paint.Trail)
                         {
                             int healthy = split ? sections[section, 0] : health.Counts[group, 0];
                             int unknown = split ? sections[section, 4] : health.Counts[group, 4];
                             int size = split ? (int)Math.Round((offset - start) * total) : total;
-                            FinishBar(new RectangleF(sectionX, y, sectionWidth, height), layout, style,
+                            DrawTrail(new RectangleF(sectionX, y, sectionWidth, height), layout, paint,
                                 BarEffects.HealthyFraction(healthy, size, unknown), section, split ? 4 : 1, null);
                         }
                     }
@@ -204,7 +204,11 @@ namespace Marigold
                     if (split)
                     {
                         if (sectionX > x)
-                            DrawDivider(new RectangleF(sectionX - 1, y, 2, height), layout.Opacity);
+                        {
+                            // Mark power sources by their captions without restarting the pip grid.
+                            float mark = paint.Pips > 1 ? Math.Min(3, height) : height;
+                            DrawDivider(new RectangleF(sectionX - 1, y + height - mark, 2, mark), layout.Opacity);
+                        }
 
                         if (layout.Label)
                             MyGuiManager.DrawString(

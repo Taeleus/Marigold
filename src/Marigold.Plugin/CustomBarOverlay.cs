@@ -542,26 +542,30 @@ namespace Marigold
                 }
                 var background = new RectangleF(item.X - 2, item.Y - 2, item.Width + 4, item.Height + 4);
                 MyRenderProxy.DrawSprite(Texture, ref background, null, new Color(12, 22, 32, (byte)(210 * layout.Opacity)), 0, false, false);
+                var paint = new BarPaint(style, item, count);
                 if (layout.Mode == BarMode.States)
                 {
                     double offset = 0;
                     for (int state = 0; state < health.Counts.Length; state++)
                     {
                         double portion = (double)health.Counts[state] / total;
-                        DrawPortion(item, offset, portion, state, layout.Opacity);
+                        DrawPortion(item, offset, portion, state, layout.Opacity, paint);
                         offset += portion;
                     }
-                    if (style != BarStyle.Solid)
-                        FinishBar(item, layout, style, BarEffects.HealthyFraction(health.Counts[0], total, health.Counts[4]),
+                    if (paint.Trail)
+                        DrawTrail(item, layout, paint, BarEffects.HealthyFraction(health.Counts[0], total, health.Counts[4]),
                             0, 1, bar.Members);
                 }
                 else if (individual)
-                    DrawMember(item, member, layout, style, i, bar.Members);
+                    DrawMember(item, member, layout, paint, i, bar.Members);
                 else if (layout.Mode == BarMode.Segmented && !crowded && health.Details != null)
                 {
                     for (int slot = 0; slot < total; slot++)
                         if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
-                            DrawMember(HudLayoutGeometry.SegmentCell(item, slot, columns, rows), member, layout, style, slot, bar.Members);
+                        {
+                            var cell = HudLayoutGeometry.SegmentCell(item, slot, columns, rows);
+                            DrawMember(cell, member, layout, new BarPaint(style, cell, total, segmentNumbers), slot, bar.Members);
+                        }
                     if (segmentNumbers)
                     {
                         for (int slot = 0; slot < total; slot++)
@@ -571,7 +575,7 @@ namespace Marigold
                     }
                 }
                 else
-                    DrawIntegrity(item, health.Integrity, layout, style, 0, 1, bar.Members);
+                    DrawIntegrity(item, health.Integrity, layout, paint, 0, 1, bar.Members);
             }
         }
     }

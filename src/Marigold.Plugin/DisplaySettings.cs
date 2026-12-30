@@ -360,6 +360,7 @@ namespace Marigold
                     case "Solid": return BarStyle.Solid;
                     case "Trail": return BarStyle.Trail;
                     case "Pips": return BarStyle.Pips;
+                    case "PipsTrail": return BarStyle.PipsTrail;
                 }
             }
             throw new InvalidDataException("Invalid default health bar style.");
@@ -367,7 +368,7 @@ namespace Marigold
 
         public static void SaveBarStyle(string path, BarStyle style)
         {
-            if (style != BarStyle.Solid && style != BarStyle.Trail && style != BarStyle.Pips)
+            if (style < BarStyle.Solid || style > BarStyle.PipsTrail)
                 throw new ArgumentOutOfRangeException(nameof(style));
             SaveText(BarStylePath(path), style.ToString());
         }

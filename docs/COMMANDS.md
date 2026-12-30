@@ -155,11 +155,13 @@ Choose **Combined integrity** for a system or group to show the percentage of ma
 
 ### Bar styles
 
-**Bars → Default style** saves a local preference in `bar-style.txt` for every ship. **Bar style → Use default** follows that preference. Choose a specific style on a system or custom bar to override it. **Arrange HUD** also lets you set a separate combat style. Copying a bar with **Ctrl+C** and **Ctrl+V** in Arrange HUD includes its style.
+**Bars → Default style** and **Default damage trail** save immediately in `bar-style.txt` for every ship. Each bar starts on **Use default**. Choosing a fill keeps the current trail setting. Toggling **Damage trail** on an inherited bar keeps its current fill and makes both settings specific to that bar. Choose **Use default** again to restore both defaults.
+
+**Arrange HUD** lets you set a separate combat style. Copying a bar with **Ctrl+C** and **Ctrl+V** in Arrange HUD includes its fill and trail.
 
 - **Solid** is the original fill and the initial default.
-- **Damage trail** shows the lost portion for a moment, then fades back to the current value over a second. It tracks healthy block count in **Block states** and remaining integrity in other display types. Repairs clear it. Unreadable values and hidden bars start fresh on their next valid reading.
-- **Pips** adds up to ten equal divisions per reading. Narrow cells and dense grids use fewer dividers. Choose **Segmented** under **Display type** to track individual members. Each member can have its own pips.
+- **Pips** divides a bar into ten equal steps where space allows. Power sources share one grid. Narrow bars and dense stacks use fewer steps. In **Display type → Segmented**, each segment with a visible percentage gets one uninterrupted cell.
+- **Damage trail** works with either fill. It holds the lost portion briefly, then drains back to the current value over a second. It tracks healthy block count in **Block states** and remaining integrity in other display types. Repairs clear it. Unreadable values and hidden bars start fresh on their next valid reading.
 
 Styles preserve the configured colors, percentages, thresholds and alerts. The default stays local when you share a layout. System bar overrides travel with the layout.
 

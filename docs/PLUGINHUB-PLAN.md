@@ -14,7 +14,7 @@ The [PluginHub listing](https://github.com/CometWorks/se1-pulsar-hub/blob/main/P
 
 Use the commit in the live listing as the comparison base. Pin the tested commit from `Taeleus/Marigold` on `master` and include a link to the full comparison in the PR.
 
-Keep the PR in draft until in-game testing on Legacy and Interim is complete. [Back up the full data folder](../README.md#your-saved-data) before testing. Marigold 0.29.9 cannot read format 8 profiles saved with live name rules. Profile format 9 adds custom bar style overrides and requires 0.31.0 or later.
+Keep the PR in draft until in-game testing on Legacy and Interim is complete. [Back up the full data folder](../README.md#your-saved-data) before testing. Marigold 0.29.9 cannot read format 8 profiles saved with live name rules. Profile format 9 adds custom bar style overrides and requires 0.31.0 or later. Combining Pips and Damage trail on a saved custom bar requires format 10 and 0.31.1 or later.
 
 Use the [release guide](RELEASE.md#test-the-pinned-source) to verify source loading. Keep local binary runs, source compilation and in-game source loading distinct in the review. Link the [changelog](../CHANGELOG.md) and summarize the changes that matter to players.
 

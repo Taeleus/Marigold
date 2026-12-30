@@ -8,7 +8,8 @@ namespace Marigold
 
     internal enum BarMode { States, Combined, Segmented, Individual }
 
-    internal enum BarStyle { Default, Solid, Trail, Pips }
+    // These values are stored in layouts, profiles and the clipboard.
+    internal enum BarStyle { Default = 0, Solid = 1, Trail = 2, Pips = 3, PipsTrail = 4 }
 
     internal sealed class HealthBarLayout
     {
@@ -139,7 +140,7 @@ namespace Marigold
             if (a.Length >= 16 && (!int.TryParse(a[15], out columns) || columns < 0 || columns > CustomHealthBars.MaxSegments))
                 throw new InvalidDataException("Invalid segment column count.");
             int style = 0;
-            if (a.Length == 17 && (!int.TryParse(a[16], out style) || style < 0 || style > (int)BarStyle.Pips))
+            if (a.Length == 17 && (!int.TryParse(a[16], out style) || style < 0 || style > (int)BarStyle.PipsTrail))
                 throw new InvalidDataException("Unknown bar style.");
             double minWidth = mode == (int)BarMode.Individual && horizontal
                 ? MinWidth / CustomHealthBars.MaxIndividual : MinWidth;

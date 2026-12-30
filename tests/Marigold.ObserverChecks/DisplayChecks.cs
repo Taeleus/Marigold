@@ -278,8 +278,12 @@ internal static class DisplayChecks
         const string legacy = "True,True,0.75,0.48,0.22,0.014,1,0";
         var original = HealthBarLayout.Parse(legacy);
         Check(original.Style == BarStyle.Default && original.Encode() == legacy, "Legacy bars follow the default without a format change");
-        foreach (var style in new[] { BarStyle.Solid, BarStyle.Trail, BarStyle.Pips })
+        int code = 0;
+        foreach (var style in new[] { BarStyle.Solid, BarStyle.Trail, BarStyle.Pips, BarStyle.PipsTrail })
         {
+            string stored = legacy + ",False,0,False,0.005,0,0,False,0," + ++code;
+            Check(HealthBarLayout.Parse(stored).Style == style && HealthBarLayout.Parse(stored).Encode() == stored,
+                "Stable saved bar style code " + code);
             DisplaySettings.SaveBarStyle(path, style);
             controls = new SchematicControls();
             DisplaySettings.LoadPreferences(path, controls, warnings.Add);
@@ -309,7 +313,7 @@ internal static class DisplayChecks
         foreach (var bar in layout.HealthBars.Bars)
         {
             bar.Mode = BarMode.Segmented;
-            bar.Style = BarStyle.Trail;
+            bar.Style = BarStyle.PipsTrail;
             bar.AlertPercent = 50;
             bar.SegmentColumns = 100;
             bar.SegmentPercent = true;
@@ -328,7 +332,7 @@ internal static class DisplayChecks
         Check(controls.HealthBars.Encode() == layout.HealthBars.Encode(), "Full precision styled display reloads from disk");
         rejected = false;
         string encoded = original.Encode();
-        try { HealthBarLayout.Parse(encoded.Substring(0, encoded.LastIndexOf(',') + 1) + "9"); }
+        try { HealthBarLayout.Parse(encoded.Substring(0, encoded.LastIndexOf(',') + 1) + "5"); }
         catch (InvalidDataException) { rejected = true; }
         Check(rejected, "Unknown per-bar style rejected");
     }
@@ -376,6 +380,11 @@ internal static class DisplayChecks
         combat = DisplaySettings.LoadCombatBars(settingsPath)["pdc"].FollowSegments(cruise);
         Check(combat.OwnStyle && combat.Style == BarStyle.Default && combat.SegmentPercent && combat.RowsFor(12) == 1,
             "Combat can follow the global style independently of cruise and segment settings");
+        bars["pdc"].Style = BarStyle.PipsTrail;
+        DisplaySettings.SaveCombatBars(settingsPath, bars);
+        combat = DisplaySettings.LoadCombatBars(settingsPath)["pdc"].FollowSegments(cruise);
+        Check(combat.OwnStyle && combat.Style == BarStyle.PipsTrail && cruise.Style == BarStyle.Trail,
+            "Combat can combine pips and trail without changing the cruise style");
         bool rejected = false;
         System.IO.File.WriteAllText(file, "no tab here");
         try { DisplaySettings.LoadCombatBars(settingsPath); }

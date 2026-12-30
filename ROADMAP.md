@@ -1,11 +1,11 @@
 # Marigold roadmap
 
-## Supported features in 0.31.0
+## Supported features in 0.31.1
 
 - **Quick start** — review HUD presets on first use or reopen setup with `/mg quickstart`.
 - **Saved ships** — manage up to 64 ships and 64 versions per ship. Deleted ship files follow the rolling profile backup.
 - **HUD controls** — open the same panel from Pulsar’s **Configure a plugin** menu or `/mg ui`. Arrange and save layouts for individual ships or reuse a default.
-- **Health bars** — track live terminal names and groups across ships. Wrap segments into rows and choose percentage labels independently for cruise and combat. Use Solid, Damage trail or Pips as a default or per bar.
+- **Health bars** — track live terminal names and groups across ships. Wrap segments into rows and choose percentage labels independently for cruise and combat. Add a damage trail to Solid or Pips as a default or per bar.
 - **Combat** — independent cruise and combat layouts, conditional bars, optional WeaponCore triggers including neutral detection, sounds and point defense warnings.
 - **Rendering** — optional GPU HD Wireframe, per-system wireframes in model views, damage fill fixes and improved model detail.
 - **Reliability** — versioned backups, diagnostics, dual-runtime package verification and a [50,000-block offline test](docs/PERFORMANCE-RESULTS.md).
@@ -24,7 +24,7 @@ Verify fresh installation, upgrades, first capture, translations and reconnects 
 
 ## Ideas for later
 
-- **Bar styles.** Consider gradient and thin bars after testing the first three styles in game.
+- **Bar styles.** Consider gradient and thin bars.
 - **Block inspection.** Revisit the parked inspector together with deck slicing.
 - **Native Linux Interim.** Resolve model and texture paths using Linux separators and on-disk casing. Test CPU and GPU Textured Ship in game before widening the listing.
 - **Pan the schematic.** Let players pan the ship model within the HUD display.
