@@ -41,15 +41,8 @@ namespace Marigold
             {
                 if (setup == null)
                 {
-                    var current = owner.controls;
                     hasSavedDefaults = File.Exists(owner.settingsPath);
-                    setup = new QuickStartPreset
-                    {
-                        Bars = hasSavedDefaults ? QuickStartBars.Keep : QuickStartBars.None,
-                        UseGpu = current.UseGpuTexturedShip,
-                        Combat = current.CombatHud,
-                        Sounds = current.CombatHud && current.Sounds.Enemy && current.Sounds.Torpedo
-                    };
+                    setup = QuickStartPreset.Suggest(owner.controls, hasSavedDefaults);
                 }
                 if (reviewingSetup)
                 {
@@ -65,7 +58,10 @@ namespace Marigold
                         ? new[] { "Ship only", "Cruise bars", "Keep default bars" }
                         : new[] { "Ship only", "Cruise bars" },
                         (int)setup.Bars, i => setup.Bars = (QuickStartBars)i, share: .70f);
-                    Note("Start with the ship alone or add overall health and bars for recent faults.");
+                    Note("Cruise bars show overall health and highlight systems with recent faults.");
+                    CheckField("Default damage trail", setup.DamageTrail, value => setup.DamageTrail = value)
+                        .SetToolTip(TrailHelp);
+                    Note("Damage trail shows recent losses of integrity.");
                     ChoiceField("Preset", new[] { "Standard (GPU)", "Weak GPU (CPU)" },
                         setup.UseGpu ? 0 : 1, i => setup.UseGpu = i == 0, share: .70f);
                     Note("Weak GPU uses the CPU to draw Textured Ship.");
@@ -74,9 +70,8 @@ namespace Marigold
                     {
                         setup.Combat = value;
                         cues.Enabled = value;
-                        if (!value) setup.Sounds = cues.IsChecked = false;
                     });
-                    Note("Switch to a separate layout during combat.");
+                    Note("Choose what changes during combat on the Combat page.");
                     cues = CheckField("Play combat sounds", setup.Sounds, value => setup.Sounds = value);
                     cues.Enabled = setup.Combat;
                     Note("Enemy and torpedo alerts need the combat HUD and WeaponCore.");
@@ -104,22 +99,33 @@ namespace Marigold
                     : setup.Bars == QuickStartBars.Cruise
                     ? "Replace default system bars with Cruise bars. Overall stays visible. Other systems appear after a fault."
                     : "Hide all default system bars.");
-                Note("Ship layouts, custom bars and baselines stay as they are.");
+                Note("Keep saved ship layouts, custom bar definitions and baselines.");
                 Heading("All ships");
+                Note(setup.DamageTrail
+                    ? "Default damage trail on. Bars with their own setting keep it."
+                    : "Default damage trail off. Bars with their own setting keep it.");
                 Note(setup.UseGpu
                     ? "Ship renderer — GPU for Textured Ship and Monochrome Ship."
                     : "Ship renderer — CPU for Textured Ship and Monochrome Ship.");
                 if (!setup.Combat)
                     Note("Combat HUD off. Keep any saved combat layout.");
+                else if (!owner.controls.UseCombatLayout)
+                    Note("Combat HUD on. Keep the current view settings.");
                 else if (owner.combatLayout != null)
                     Note("Combat HUD on. Use your existing combat layout.");
                 else
                     Note(setup.Bars == QuickStartBars.Cruise
                         ? "Combat HUD on. Create a combat layout with Combat bars."
                         : "Combat HUD on. Copy the default layout for combat. Customize it under Combat.");
-                Note(setup.Sounds
-                    ? "WeaponCore sounds on. Enemy detected — Notification 2. Torpedo inbound — Lock acquired."
-                    : "Enemy and torpedo sounds off.");
+                var sounds = setup.ResolveSounds(owner.controls.Sounds);
+                if (!setup.Combat || !sounds.Any)
+                    Note("Enemy and torpedo sounds off.");
+                else
+                {
+                    var names = SchematicOverlay.SoundCueNames;
+                    if (sounds.Enemy) Note(T("Enemy detected sound") + " — " + T(names[sounds.EnemyCue]));
+                    if (sounds.Torpedo) Note(T("Torpedo inbound sound") + " — " + T(names[sounds.TorpedoCue]));
+                }
                 ActionRow("Edit choices", () => ShowSetupStep(false), "Cancel", CancelSetup);
                 PrimaryAction("Apply", ApplySetup);
             }

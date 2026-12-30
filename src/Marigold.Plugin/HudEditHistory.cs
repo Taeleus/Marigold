@@ -89,7 +89,7 @@ namespace Marigold
                     else if (selected > 0 && ctrl && input.IsNewKeyPressed(MyKeys.C))
                     {
                         copied = Bar(selected).Copy();
-                        hint.Text = editor.T("Bar style copied");
+                        hint.Text = editor.T("Bar settings copied");
                     }
                     else if (selected > 0 && ctrl && input.IsNewKeyPressed(MyKeys.V) && copied != null)
                     {
@@ -99,7 +99,7 @@ namespace Marigold
                         bar.Label = copied.Label;
                         bar.TitleOnly = copied.TitleOnly;
                         bar.Opacity = copied.Opacity;
-                        SetBarStyle(copied.Style);
+                        SetBarTrail(BarEffects.TrailEnabled(copied, editor.owner.controls.DefaultBarStyle));
                         Select(selected);
                     }
                     else if (!ctrl && !locked.Contains(selected) && linked.Count >= 2 && input.IsNewKeyPressed(MyKeys.H))

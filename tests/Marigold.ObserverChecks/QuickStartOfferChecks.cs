@@ -33,7 +33,7 @@ internal static class QuickStartOfferChecks
             Check(QuickStartOffer.ShouldOffer(other), "A different empty game data folder gets its own offer");
             int index = 0;
             foreach (string previous in new[] {
-                "display.txt", "hotkeys.txt", "combat.txt", "textured-renderer.txt", "default-bars.txt",
+                "display.txt", "hotkeys.txt", "combat.txt", "textured-renderer.txt", "default-bars.txt", "bar-style.txt",
                 "display-123.txt.default", "profiles.bin", "profiles.bin.bak", "presets/layout.txt",
                 "revisions/123/profiles.bin", "deleted-ships/123/display.txt", "recovery/profiles.bin"
             })

@@ -1,6 +1,5 @@
 using System;
 using Marigold;
-using VRageMath;
 
 internal static class BarEffectsChecks
 {
@@ -15,10 +14,11 @@ internal static class BarEffectsChecks
 
         var settings = new HealthBarSettings();
         var bar = settings.Bars[0];
-        Check(BarEffects.Resolve(bar, new SchematicControls().DefaultBarStyle) == BarStyle.Solid, "Solid on first use");
-        Check(BarEffects.Resolve(bar, BarStyle.Trail) == BarStyle.Trail, "Inherit global bar style");
+        var defaults = new SchematicControls();
+        Check(!BarEffects.TrailEnabled(bar, defaults.DefaultBarStyle), "No trail without a saved preference or Apply");
+        Check(BarEffects.TrailEnabled(bar, BarStyle.Trail), "Inherit an opted-in global trail");
         bar.Style = BarStyle.Solid;
-        Check(BarEffects.Resolve(bar, BarStyle.Pips) == BarStyle.Solid, "Explicit solid overrides global pips");
+        Check(!BarEffects.TrailEnabled(bar, BarStyle.PipsTrail), "Explicit off overrides legacy global trail");
         var combat = new CustomHealthBar();
         combat.InheritLayout(bar);
         Check(!combat.NeedsCombatLayout(bar), "Unedited combat bars still follow cruise");
@@ -28,61 +28,58 @@ internal static class BarEffectsChecks
         Check(combat.NeedsCombatLayout(bar), "Matching cruise temporarily must not discard an explicit combat style");
         bar.Style = BarStyle.Pips;
         Check(combat.Layout.FollowSegments(bar).Style == BarStyle.Default, "Explicit combat default stays independent");
+        var cruise = new HealthBarLayout { Style = BarStyle.Trail };
+        combat.InheritLayout(cruise);
+        BarEffects.SetTrail(combat.Layout, false, BarStyle.Solid, cruise);
+        BarEffects.SetTrail(cruise, false, BarStyle.Solid);
+        BarEffects.SetTrail(combat.Layout, true, BarStyle.Solid, cruise);
+        Check(!combat.FollowsCruise && combat.NeedsCombatLayout(cruise)
+            && combat.Layout.FollowSegments(cruise).Style == BarStyle.Trail,
+            "Combat edits matching the old cruise snapshot survive switching and Apply");
+        combat.InheritLayout(cruise);
+        combat.Layout.OwnPercent = true;
+        Check(!combat.FollowsCruise && combat.NeedsCombatLayout(cruise), "Keep independent combat percentages");
+        combat.Layout.OwnPercent = false;
+        combat.Layout.OwnColumns = true;
+        Check(!combat.FollowsCruise && combat.NeedsCombatLayout(cruise), "Keep independent combat columns");
         Check(BarEffects.HealthyFraction(3, 4, 0) == .75, "Block states follow healthy block count");
         Check(double.IsNaN(BarEffects.HealthyFraction(3, 4, 1)) && double.IsNaN(BarEffects.HealthyFraction(0, 0, 0)),
             "An unreadable or empty bar cannot signal damage");
 
-        var body = new RectangleF(13.24f, 11.8f, 308.6f, 15.6f);
-        Check(BarEffects.FillIndex(BarStyle.Default) == 0, "First fill option restores both defaults");
-        foreach (var style in new[] { BarStyle.Solid, BarStyle.Trail, BarStyle.Pips, BarStyle.PipsTrail })
+        // Exercise every saved pre-0.31.2 combination, including global Pips
+        // with a local trail and the inverse. Reading it must not rewrite it.
+        foreach (var global in new[] { BarStyle.Solid, BarStyle.Trail, BarStyle.Pips, BarStyle.PipsTrail })
+        foreach (BarStyle saved in Enum.GetValues(typeof(BarStyle)))
         {
-            var paint = new BarPaint(style, body);
-            bool pips = style == BarStyle.Pips || style == BarStyle.PipsTrail;
-            Check(paint.Pips == (pips ? 10 : 0) && BarEffects.FillIndex(style) == (pips ? 2 : 1), "Fill choice");
-            Check(paint.Trail == (style == BarStyle.Trail || style == BarStyle.PipsTrail), "Independent trail switch");
-            Check(BarEffects.Compose(pips, paint.Trail) == style, "Checkbox and fill round trip");
-        }
-
-        Check(new BarPaint(BarStyle.Pips, new RectangleF(0, 0, 7, 10)).Pips == 1, "No gaps on tiny tracks");
-        Check(new BarPaint(BarStyle.Pips, new RectangleF(0, 0, 48, 10)).Pips == 5, "Use fifths on a narrow bar");
-        for (int cells = 1; cells <= CustomHealthBars.MaxSegments; cells++)
-        {
-            int pips = new BarPaint(BarStyle.Pips, body, cells).Pips;
-            Check(pips >= 1 && pips <= 10 && (pips - 1) * cells <= 128, "Bound pip work on dense grids");
-        }
-
-        // Split power sources, adjacent state colors and the fading trail share a
-        // single grid. A partial pip must neither grow a seam nor bridge a gutter.
-        var grid = new BarPaint(BarStyle.PipsTrail, body);
-        for (int i = 0; i < grid.Pips; i++)
-        {
-            var pip = grid.Slice(body, i);
-            var cell = HudLayoutGeometry.SegmentCell(body, i, grid.Pips, 1);
-            Check(Math.Abs(pip.X - cell.X) <= .501f && Math.Abs(pip.Right - cell.Right) <= .501f,
-                "Pixel-snapped boundaries match segmented integrity");
-            Check(i == 0 || pip.X - grid.Slice(body, i - 1).Right == 2, "Uniform two-pixel gutter");
-            Check(pip.Y == 12 && pip.Bottom == 27 && pip.Width >= 29 && pip.Width <= 30, "Whole pixel extents");
-            foreach (float fraction in new[] { 0f, 1f / 11, .1f, .42f, .5f, .68f, .999f, 1f })
+            var original = new HealthBarLayout { Style = saved, Mode = BarMode.Segmented, SegmentPercent = true, SegmentColumns = 3 };
+            var encoded = original.Encode();
+            var current = HealthBarLayout.Parse(encoded);
+            var expected = saved == BarStyle.Default ? global : saved;
+            bool enabled = expected == BarStyle.Trail || expected == BarStyle.PipsTrail;
+            Check(BarEffects.TrailEnabled(current, global) == enabled && encoded == current.Encode(),
+                "Only explicit trail choices survive old fill settings");
+            foreach (bool on in new[] { false, true })
             {
-                float cut = body.X + body.Width * fraction;
-                var fill = grid.Slice(new RectangleF(body.X, body.Y, cut - body.X, body.Height), i);
-                var tail = grid.Slice(new RectangleF(cut, body.Y, body.Right - cut, body.Height), i);
-                Check(fill.Width + tail.Width == pip.Width && (fill.Width == 0 || fill.X == pip.X)
-                    && (tail.Width == 0 || tail.Right == pip.Right), "Adjacent fills cover exactly the pip");
-            }
-        }
+                var edited = current.Copy();
+                BarEffects.SetTrail(edited, on, global);
+                edited = HealthBarLayout.Parse(edited.Encode());
+                Check(BarEffects.TrailEnabled(edited, global) == on && edited.Style <= BarStyle.Trail,
+                    "Checkbox writes only default, solid or trail");
+                Check((edited.Style == BarStyle.Default) == (on == BarEffects.HasTrail(global)),
+                    "Matching the global setting resumes inheritance");
+                Check(edited.Mode == BarMode.Segmented && edited.SegmentPercent && edited.RowsFor(12) == 4,
+                    "Toggling a trail keeps the PDC percentage array intact");
 
-        // The two- and three-column arrays in the reported Drives and PDC HUD.
-        foreach (int columns in new[] { 2, 3 })
-        {
-            var array = new RectangleF(16.2f, 13.8f, 149.3f, 69.8f);
-            for (int slot = 0; slot < columns * 4; slot++)
-            {
-                var cell = HudLayoutGeometry.SegmentCell(array, slot, columns, 4);
-                var numbered = new BarPaint(BarStyle.PipsTrail, cell, columns * 4, true);
-                var pip = numbered.Slice(cell, 0);
-                Check(numbered.Pips == 1 && numbered.Trail && Math.Abs(pip.Width - cell.Width) < 1,
-                    "One uninterrupted reading per numbered cell");
+                var flight = new CustomHealthBar();
+                flight.InheritLayout(current);
+                BarEffects.SetTrail(flight.Layout, on, global, current);
+                Check(flight.Layout.OwnStyle == (on != enabled) && flight.NeedsCombatLayout(current) == (on != enabled),
+                    "Only a different combat trail needs an override");
+                Check(BarEffects.TrailEnabled(flight.Layout.FollowSegments(current), global) == on,
+                    "Combat checkbox retains the requested value");
+                BarEffects.SetTrail(flight.Layout, enabled, global, current);
+                Check(!flight.Layout.OwnStyle && flight.FollowsCruise && current.Encode() == encoded,
+                    "Matching cruise restores inheritance without changing cruise");
             }
         }
 
@@ -126,6 +123,6 @@ internal static class BarEffectsChecks
         Check(trails.Sample(bar, members, 0, 1, 7.1, .2) == 0, "Combined fallback cannot reuse the first segment");
         Check(trails.EndFrame() && !trails.EndFrame(), "Release the cache when no trail bars are drawn");
         Check(Loss(7.2, .1) == 0, "Newly shown bar starts cleanly");
-        Console.WriteLine("PASS: " + checks + " bar style and damage trail checks.");
+        Console.WriteLine("PASS: " + checks + " damage trail and legacy bar setting checks.");
     }
 }

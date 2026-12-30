@@ -65,9 +65,9 @@ namespace Marigold
                 private bool editingCombat;
                 private readonly List<MyGuiControlBase> toolbar = new List<MyGuiControlBase>();
                 private readonly NumericField[] fields = new NumericField[8];
-                private MyGuiControlCombobox element, segmentColumns, barStyle;
+                private MyGuiControlCombobox element, segmentColumns;
                 private MyGuiControlCheckbox segmentPercent, barTrail;
-                private MyGuiControlLabel segmentColumnsText, segmentPercentText, barStyleText, barTrailText;
+                private MyGuiControlLabel segmentColumnsText, segmentPercentText, barTrailText;
                 private MyGuiControlCheckbox showElement, showLabel, simpleLabel, scaleBackground, horizontal;
                 private MyGuiControlLabel hint, simpleLabelText, scaleBackgroundText, horizontalText;
                 private int selected;
@@ -240,33 +240,15 @@ namespace Marigold
                         }
                     };
 
-                    // Share the third column with the percentage or stack toggle below.
-                    barTrail = AddCheckbox(.015f, "Damage trail", .072f);
-                    barTrailText = AddLabel("Damage trail", .039f, .072f, .176f);
-                    barTrail.SetToolTip(editor.BarStyleHelp);
+                    // The final slot holds textured opacity only when editing the ship.
+                    barTrail = AddCheckbox(.239f, "Damage trail", .110f);
+                    barTrailText = AddLabel("Damage trail", .263f, .110f, .176f);
+                    barTrail.SetToolTip(editor.TrailHelp);
                     barTrail.IsCheckedChanged += checkbox =>
                     {
                         if (syncing || selected == 0) return;
-                        var fill = BarEffects.Resolve(Bar(selected), editor.owner.controls.DefaultBarStyle);
                         Checkpoint();
-                        SetBarStyle(BarEffects.Compose(BarEffects.HasPips(fill), checkbox.IsChecked));
-                    };
-
-                    // The fourth slot on the lower row is only used for opacity when editing the ship.
-                    barStyleText = AddLabel("Bar style", .227f, .076f, .212f);
-                    barStyle = new MyGuiControlCombobox(new Vector2(.330f, .110f),
-                        size: new Vector2(.206f, .036f), openAreaItemsCount: BarStyles.Length, isAutoEllipsisEnabled: true);
-                    for (int i = 0; i < BarStyles.Length; i++)
-                        barStyle.AddItem(i, editor.T(BarStyles[i]), sort: false);
-                    barStyle.SetToolTip(editor.BarStyleHelp);
-                    Add(barStyle);
-                    barStyle.ItemSelected += () =>
-                    {
-                        if (syncing || selected == 0) return;
-                        int index = (int)barStyle.GetSelectedKey();
-                        if (index < 0 || index >= BarStyles.Length || index == BarEffects.FillIndex(Bar(selected).Style)) return;
-                        Checkpoint();
-                        SetBarStyle(index == 0 ? BarStyle.Default : BarEffects.Compose(index == 2, barTrail.IsChecked));
+                        SetBarTrail(checkbox.IsChecked);
                     };
 
                     for (int i = 0; i < fields.Length; i++)
@@ -296,7 +278,7 @@ namespace Marigold
 
                     Select(selected);
                     FocusedControl = element;
-                    element.SetToolTip(editor.T("Ctrl+click to group. G snaps. L locks dragging. Ctrl+C/V copies bar style. M matches size. H/V spaces groups."));
+                    element.SetToolTip(editor.T("Ctrl+click to group. G snaps. L locks dragging. Ctrl+C/V copies bar settings. M matches size. H/V spaces groups."));
                 }
 
                 private void Add(MyGuiControlBase control)
@@ -406,20 +388,11 @@ namespace Marigold
                         : draft.CustomBars[key - SystemCount - 1].Layout;
                 }
 
-                private void SetBarStyle(BarStyle style)
+                private void SetBarTrail(bool enabled)
                 {
-                    var bar = Bar(selected);
-                    bar.Style = style;
-                    if (editingCombat && selected > SystemCount)
-                        bar.OwnStyle = style != cruiseDraft.CustomBars[selected - SystemCount - 1].Layout.Style;
-                    Synchronize(() => SyncBarStyle(bar));
-                }
-
-                private void SyncBarStyle(HealthBarLayout bar)
-                {
-                    int index = BarEffects.FillIndex(bar.Style);
-                    if (barStyle.GetSelectedKey() != index) barStyle.SelectItemByKey(index, false);
-                    barTrail.IsChecked = BarEffects.HasTrail(BarEffects.Resolve(bar, editor.owner.controls.DefaultBarStyle));
+                    var cruise = editingCombat && selected > SystemCount
+                        ? cruiseDraft.CustomBars[selected - SystemCount - 1].Layout : null;
+                    BarEffects.SetTrail(Bar(selected), enabled, editor.owner.controls.DefaultBarStyle, cruise);
                 }
 
                 private double ShipX
@@ -473,9 +446,8 @@ namespace Marigold
                             SetField(4, "Opacity", () => bar.Opacity, value => bar.Opacity = value);
                         }
 
-                        barStyle.Visible = barStyleText.Visible = bar != null;
                         barTrail.Visible = barTrailText.Visible = bar != null;
-                        if (bar != null) SyncBarStyle(bar);
+                        if (bar != null) barTrail.IsChecked = BarEffects.TrailEnabled(bar, editor.owner.controls.DefaultBarStyle);
                         bool segmented = bar?.Mode == BarMode.Segmented;
                         segmentColumns.Visible = segmentColumnsText.Visible = segmented;
                         segmentPercent.Visible = segmentPercentText.Visible = segmented;
@@ -668,7 +640,7 @@ namespace Marigold
                     if (!input.IsLeftMousePressed() && editing is MyGuiControlSlider)
                         editing = null;
                     // A dropdown can extend beyond the toolbar and cover draggable HUD elements.
-                    bool choosing = element.IsOpen || segmentColumns.IsOpen || barStyle.IsOpen;
+                    bool choosing = element.IsOpen || segmentColumns.IsOpen;
                     if (!receivedFocusInThisUpdate && !dragging && !choosing && Shortcuts())
                         return;
                     var normalized = MyGuiManager.MouseCursorPosition;

@@ -4,11 +4,11 @@ Marigold adds a ship schematic and damage HUD to **Space Engineers 1**. Compare 
 
 **Install from [PluginHub](https://github.com/CometWorks/se1-pulsar-hub/blob/main/Plugins/Marigold.xml).** In Pulsar’s plugin list, enable **Marigold** and restart if prompted. Pulsar Legacy and Interim support Windows and Proton, including Bazzite through Proton. Native Linux Interim is unsupported.
 
-This guide covers **Marigold 0.31.1** on `dev`. Open `/mg ui` in a world to check your installed version. If Pulsar shows an earlier build, some features in this guide may be unavailable. [Changelog](CHANGELOG.md#0311)
+This guide covers **Marigold 0.31.2** on `dev`. Open `/mg ui` in a world to check your installed version. If Pulsar shows an earlier build, some features in this guide may be unavailable. [Changelog](CHANGELOG.md#0312)
 
 ## Get started
 
-1. Sit in the cockpit you want to use as the ship's orientation reference. On a fresh install, **Quick start** opens once after a few seconds. Choose **Review changes → Apply** or **Skip** to keep the defaults.
+1. Sit in the cockpit you want to use as the ship's orientation reference. On a fresh install, **Quick start** opens once after a few seconds. Choose **Review changes → Apply** to use the recommendations or **Skip** to leave your settings alone.
 2. Type **`/mg capture`** in chat to save a **baseline** for missing-block detection. From **`/mg ui`**, you can also use **Ship → Capture this ship** and click again to confirm.
 3. Use **`/mg ui`** to configure the schematic and health bars.
 
@@ -20,9 +20,10 @@ The baseline stays fixed while you take damage and make repairs. Capture again w
 
 Reopen setup with **`/mg quickstart`** or **Options → Quick start**. If you already have Marigold data, setup opens only when you ask. You can edit your choices or cancel on the review screen.
 
-- **Ship only** hides default system bars. **Cruise bars** shows overall integrity and brings up other systems after a fault. **Keep default bars** preserves an existing setup.
+- New setups start with **Cruise bars**. Overall integrity stays visible and other systems appear after a fault. If you've saved a default display, setup selects **Keep default bars**. Choose **Ship only** to hide the system bars.
+- **Default damage trail** is checked each time you open Quick start. Uncheck it before applying to turn off the global trail. Individual bar settings take priority. An update alone never enables trails.
 - **Standard (GPU)** and **Weak GPU (CPU)** both select Textured Ship for the default display. The renderer applies to Textured Ship and Monochrome Ship across all ships.
-- **Enable combat HUD** uses your saved combat layout or creates one. With Cruise bars selected, a new combat layout uses Combat bars. Otherwise it starts as a copy of the default display. **Play combat sounds** enables the two WeaponCore cues. Both switches start off on a fresh install.
+- **Enable combat HUD** and **Play combat sounds** start off. If you enable combat layout switching, Marigold uses your saved layout or creates one. With Cruise bars selected, a new combat layout uses Combat bars. Otherwise it copies the default display. Rerunning setup keeps your combat actions and individual WeaponCore sound choices.
 
 **Apply** saves these settings directly. Your baselines, custom bars and ship-specific layouts stay intact. Move or resize items in **Arrange HUD** and change individual settings at any time.
 
@@ -79,7 +80,7 @@ Right-click an element in **Arrange HUD** to select its properties without movin
 | G / L | Toggle snapping or lock dragging for the selected element during this session |
 | M | Match selected bars to the primary bar’s size |
 | H / V | Space three or more elements horizontally or vertically |
-| Ctrl+C / Ctrl+V | Copy and paste a bar’s dimensions, labels, opacity and style |
+| Ctrl+C / Ctrl+V | Copy and paste a bar’s dimensions, labels, opacity and damage trail |
 
 Use **Save & share** to try starter bars. Cruise keeps Overall visible. Combat also keeps Power, Thrusters and Offensive visible. Other system bars appear during faults and briefly after repair. Both presets replace only system bars after confirmation.
 
@@ -101,13 +102,13 @@ The optional PDC warning flashes when WeaponCore detects an enemy or incoming lo
 
 Optional system warnings trigger when integrity drops below 25%. For segmented custom bars, **Warn below per segment** checks each member even with percentages hidden. Other custom bars use **Warn below total integrity**. Choose 25%, 50% or 75%. Warnings that arrive during the five-second cooldown appear together when it ends. Repairs cancel pending warnings. If a block’s integrity is unreadable, threshold bars stay visible and warnings wait until the group is definitely below the threshold.
 
-### Bar styles
+### Damage trails
 
-Under **Bars**, choose **Solid** or **Pips** for **Default style**. Turn on **Default damage trail** with either fill to show recent losses as a pale strip that drains away. These choices save immediately for all ships.
+Turn on **Bars → Default damage trail** to see a pale strip where health was just lost. The strip drains away over a second and clears on repair. The default saves immediately for all ships.
 
-To customize one bar, select it and choose **Bar style → Pips**, then check **Damage trail**. Choose **Use default** to follow both defaults again. **Display type → Segmented** gives you one reading per block or system. With percentages on, each numbered cell is a single pip.
+To override the default, select a bar and change **Damage trail**. Toggle it back to match the default to follow future changes again. **Display type → Segmented** still gives you one reading per block or system, with optional percentages.
 
-You can also set the fill and trail in **Arrange HUD** for cruise and combat. Save system bar changes through **Save & share**.
+Use **Arrange HUD** to set different trails for cruise and combat. A custom bar in combat follows its cruise setting until you change it. Save cruise system bar changes through **Save & share**.
 
 ### System bars
 
@@ -179,7 +180,7 @@ Wireframe modes draw from block bounds. **Textured Ship** uses available models,
 
 ## Install a local package
 
-**Back up before upgrading.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Saving a custom bar with both Pips and Damage trail uses profile format 10, which requires 0.31.1 or later. Changing only the global defaults keeps the existing profile format. Older builds may also reject layouts with new style fields. To switch back, close the game and restore your backup from before the upgrade. Keep newer data separately.
+**Back up before upgrading.** Close the game and copy the entire [saved data folder](#your-saved-data) somewhere outside Marigold. Custom bar trail overrides use profile format 9 or later. Existing format 10 profiles from 0.31.1 remain readable. Changing only the global trail leaves profiles untouched. To switch back, close the game and restore your backup from before the upgrade. Keep newer data separately.
 
 Use the package for your launcher. [Build instructions](docs/RELEASE.md#build-and-check)
 

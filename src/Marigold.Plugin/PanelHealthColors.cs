@@ -10,64 +10,34 @@ namespace Marigold
         private sealed partial class Panel
         {
             private bool customBarSelected;
-            private static readonly string[] BarStyles = { "Use default", "Solid", "Pips" };
-            private string BarStyleHelp => T("Damage trail shows recent losses of integrity.") + "\n"
-                + T("In Block states it tracks the number of healthy blocks.") + "\n"
-                + T("Pips mark equal steps. Numbered segments each get one pip.") + "\n"
-                + T("Use default follows both the fill and the damage trail.");
+            private string TrailHelp => T("Damage trail shows recent losses of integrity.") + "\n"
+                + T("In Block states it tracks the number of healthy blocks.");
 
-            private void BarStyleField(HealthBarLayout layout = null, Action changed = null)
+            private void DefaultTrailField()
             {
-                bool global = layout == null;
-                BarStyle Current() => global ? owner.controls.DefaultBarStyle : layout.Style;
-                BarStyle Effective() => global ? Current() : BarEffects.Resolve(layout, owner.controls.DefaultBarStyle);
-                int Selected() => BarEffects.FillIndex(Current()) - (global ? 1 : 0);
-
-                var field = ChoiceField(global ? "Default style" : "Bar style",
-                    global ? new[] { BarStyles[1], BarStyles[2] } : BarStyles, Selected(), share: .60f);
-                field.SetToolTip(BarStyleHelp);
-                bool syncing = false;
-                MyGuiControlCheckbox trail = null;
-                trail = CheckField(global ? "Default damage trail" : "Damage trail", BarEffects.HasTrail(Effective()), on =>
+                CheckField("Default damage trail", BarEffects.HasTrail(owner.controls.DefaultBarStyle), on =>
                 {
-                    // Changing a checkbox on an inherited bar pins the fill the player is seeing.
-                    if (!syncing) ApplyStyle(BarEffects.Compose(BarEffects.HasPips(Effective()), on));
-                });
-                trail.SetToolTip(BarStyleHelp);
-                field.ItemSelected += () =>
-                {
-                    int index = (int)field.GetSelectedKey();
-                    if (syncing || index < 0 || index == Selected()) return;
-                    if (global) index++;
-                    ApplyStyle(index == 0 ? BarStyle.Default : BarEffects.Compose(index == 2, trail.IsChecked));
-                };
-                if (global) Note("Saves immediately for all ships. Bars with their own style keep it.");
-
-                void ApplyStyle(BarStyle style)
-                {
-                    if (style == Current()) return;
-                    if (global)
+                    try
                     {
-                        try
-                        {
-                            DisplaySettings.SaveBarStyle(owner.settingsPath, style);
-                            owner.controls.DefaultBarStyle = style;
-                            rebuildBars = true; // Refresh the selected bar if it follows the default.
-                            Status("Default bar style saved for all ships.");
-                        }
-                        catch (Exception error) { Status(error.Message); }
+                        var style = on ? BarStyle.Trail : BarStyle.Solid;
+                        DisplaySettings.SaveBarStyle(owner.settingsPath, style);
+                        owner.controls.DefaultBarStyle = style;
+                        Status("Damage trail default saved for all ships.");
                     }
-                    else
-                    {
-                        layout.Style = style;
-                        changed?.Invoke();
-                    }
+                    catch (Exception error) { Status(error.Message); }
+                    // Refresh inherited checkboxes, or restore the old value on failure.
+                    rebuildBars = true;
+                }).SetToolTip(TrailHelp);
+                Note("Saves immediately for all ships. Individual bar settings take priority.");
+            }
 
-                    syncing = true;
-                    if (field.GetSelectedKey() != Selected()) field.SelectItemByKey(Selected(), false);
-                    trail.IsChecked = BarEffects.HasTrail(Effective());
-                    syncing = false;
-                }
+            private void TrailField(HealthBarLayout layout, Action changed = null)
+            {
+                CheckField("Damage trail", BarEffects.TrailEnabled(layout, owner.controls.DefaultBarStyle), on =>
+                {
+                    BarEffects.SetTrail(layout, on, owner.controls.DefaultBarStyle);
+                    changed?.Invoke();
+                }).SetToolTip(TrailHelp);
             }
 
             private void VisibilityRule(HealthBarLayout layout, Action changed = null)
@@ -134,7 +104,7 @@ namespace Marigold
                 };
                 Columns(() =>
                 {
-                    BarStyleField();
+                    DefaultTrailField();
                     Heading("System bars");
                     for (int i = 0; i < bars.Length; i++)
                     {
@@ -170,7 +140,7 @@ namespace Marigold
                     if (custom != null)
                     {
                         Heading(custom.Name);
-                        BarStyleField(custom.Layout, () => SaveCustom(custom));
+                        TrailField(custom.Layout, () => SaveCustom(custom));
                         VisibilityRule(custom.Layout, () => SaveCustom(custom));
                         CheckField("Show its label", custom.Layout.Label, value =>
                         {
@@ -200,7 +170,7 @@ namespace Marigold
                         rebuildBars = true;
                         owner.dirty = true;
                     }, true, .66f);
-                    BarStyleField(layout);
+                    TrailField(layout);
                     if (capped) Note("Segmented supports up to 100 blocks. Larger systems use combined integrity instead of segments.");
                     else if (layout.Mode == BarMode.Segmented)
                     {

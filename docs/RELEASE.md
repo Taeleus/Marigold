@@ -25,9 +25,13 @@ Each package contains `plugin.dll`, `plugin.pdb`, and `plugin.xml` for its launc
 
 For a single command that covers both launchers, run `./verify-candidate.ps1 -Stress` from PowerShell to build both packages, verify DLL versions and runtime tags, run the observer checks and compile the manifest sources for both targets. Pass `-Bin64` for a different game installation. Omit `-Stress` to skip the synthetic 50,000-block workload. This command leaves both packages in `artifacts`. Installation and in-game checks are separate.
 
-## Development build 0.31.1
+## Development build 0.31.2
 
-`./verify-candidate.ps1 -Stress` passed for both Release packages, all 78 manifest-selected sources on both targets and the 50,000-block offline workload. The [bar tests](../tests/Marigold.ObserverChecks/BarEffectsChecks.cs) cover fill and trail combinations, shared power grids, partial pips and wrapped percentage cells. In-game verification remains pending. Check the two controls in Bars and Arrange HUD, damage a grid with both effects active and verify the saved choices on reconnect.
+`./verify-candidate.ps1 -Stress` passed for both Release packages and all 78 manifest-selected sources on both targets. The .NET 10 observer harness covered [trails, legacy settings and combat overrides](../tests/Marigold.ObserverChecks/BarEffectsChecks.cs), [Quick start defaults, reruns and rollback](../tests/Marigold.ObserverChecks/QuickStartSettingsChecks.cs) and a 50,000-block offline workload. In-game verification is pending for both launchers.
+
+## Verification status for 0.31.1
+
+Both packages, manifest source builds and the offline workload passed. In-game screenshots showed that Pips were hard to distinguish on small percentage cells and uneven on a system bar. Version 0.31.2 removes that fill option.
 
 ## Verification status for 0.31.0
 
@@ -53,7 +57,7 @@ The in-game test passed for shortcuts, style selection, damage and repairs, swit
 
 ## Profile compatibility
 
-Custom bar overrides use format 9 for Solid, Solid with a trail or Pips alone. Pips with a trail requires format 10. **Use default** requires no new style field. Changing only the global defaults writes `bar-style.txt` and leaves profile databases untouched. The [custom bar checks](../tests/Marigold.ObserverChecks/CustomHealthBarChecks.cs) verify fixed and live styles across reloads and preservation of earlier format 7, 8 and 9 backups.
+Custom bar trail overrides use format 9. The combined Pips and trail setting from 0.31.1 still uses format 10 when present. Both legacy Pips values draw a continuous bar and retain the saved trail choice. Inherited bars need no style field. Changing only the global trail writes `bar-style.txt` and leaves profile databases untouched. The [custom bar checks](../tests/Marigold.ObserverChecks/CustomHealthBarChecks.cs) verify overrides across reloads and preservation of earlier format 7, 8 and 9 backups.
 
 Wrapped bars and combat overrides can also use layout fields older versions cannot read. Close the game and [back up the full data folder](../README.md#your-saved-data), including saved versions. Both launchers can share the same data. The first save after upgrading an older profile database preserves a versioned copy alongside the rolling backup.
 

@@ -4,6 +4,13 @@ Changes to Marigold, newest first. This log includes local development builds an
 
 See the [roadmap](ROADMAP.md) for planned work.
 
+## 0.31.2
+
+- Removed Pips and the bar style menus. Bars use continuous fills. **Damage trail** stays available globally, per bar and in **Arrange HUD**. Older Pips settings retain their trail choice. Segmented bars keep their rows and percentages.
+- **Quick start** recommends Cruise bars for new setups and keeps saved default bars on reruns. **Default damage trail** starts checked each time. Only **Apply** changes your settings. Updating alone leaves trails as you had them.
+- Rerunning setup preserves custom alert sounds, individually enabled cues and expansion-only combat HUDs. The review shows the actual active cues.
+- Fixed a combat bar override that could disappear after editing both views in one Arrange HUD session.
+
 ## 0.31.1
 
 - **Damage trail** is now a checkbox. Combine it with **Solid** or **Pips** in **Bars** and **Arrange HUD**. Saved choices from 0.31.0 keep their fill and trail settings.

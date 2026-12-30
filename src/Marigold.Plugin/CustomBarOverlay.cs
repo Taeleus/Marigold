@@ -476,7 +476,7 @@ namespace Marigold
             if (view.Dynamic && bar.Members != view.Bar.Members) bar = view.Bar;
             int total = bar.Members.Length;
             if (view.Aligned.Members.Length != total || total == 0) return;
-            var style = BarEffects.Resolve(layout, controls.DefaultBarStyle);
+            bool trail = BarEffects.TrailEnabled(layout, controls.DefaultBarStyle);
             // Oversized live groups fall back to a combined bar. Keep the layout
             // instance stable so the damage trail survives from frame to frame.
             bool individual = layout.Mode == BarMode.Individual && total <= CustomHealthBars.MaxIndividual;
@@ -542,29 +542,28 @@ namespace Marigold
                 }
                 var background = new RectangleF(item.X - 2, item.Y - 2, item.Width + 4, item.Height + 4);
                 MyRenderProxy.DrawSprite(Texture, ref background, null, new Color(12, 22, 32, (byte)(210 * layout.Opacity)), 0, false, false);
-                var paint = new BarPaint(style, item, count);
                 if (layout.Mode == BarMode.States)
                 {
                     double offset = 0;
                     for (int state = 0; state < health.Counts.Length; state++)
                     {
                         double portion = (double)health.Counts[state] / total;
-                        DrawPortion(item, offset, portion, state, layout.Opacity, paint);
+                        DrawPortion(item, offset, portion, state, layout.Opacity);
                         offset += portion;
                     }
-                    if (paint.Trail)
-                        DrawTrail(item, layout, paint, BarEffects.HealthyFraction(health.Counts[0], total, health.Counts[4]),
+                    if (trail)
+                        DrawTrail(item, layout, BarEffects.HealthyFraction(health.Counts[0], total, health.Counts[4]),
                             0, 1, bar.Members);
                 }
                 else if (individual)
-                    DrawMember(item, member, layout, paint, i, bar.Members);
+                    DrawMember(item, member, layout, trail, i, bar.Members);
                 else if (layout.Mode == BarMode.Segmented && !crowded && health.Details != null)
                 {
                     for (int slot = 0; slot < total; slot++)
                         if (health.Details.TryGetValue(bar.Members[slot].Position, out member))
                         {
                             var cell = HudLayoutGeometry.SegmentCell(item, slot, columns, rows);
-                            DrawMember(cell, member, layout, new BarPaint(style, cell, total, segmentNumbers), slot, bar.Members);
+                            DrawMember(cell, member, layout, trail, slot, bar.Members);
                         }
                     if (segmentNumbers)
                     {
@@ -575,7 +574,7 @@ namespace Marigold
                     }
                 }
                 else
-                    DrawIntegrity(item, health.Integrity, layout, paint, 0, 1, bar.Members);
+                    DrawIntegrity(item, health.Integrity, layout, trail, 0, 1, bar.Members);
             }
         }
     }

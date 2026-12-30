@@ -187,12 +187,15 @@ namespace Marigold
         // Only set on a combat draft that inherited this bar from cruise. The snapshot
         // distinguishes an actual combat edit from a later move in the cruise editor.
         private string inheritedLayout;
-        public bool FollowsCruise => inheritedLayout != null && Layout.Encode() == inheritedLayout;
+        // Encode omits the ownership flags. After switching views an override
+        // can match the original snapshot even though cruise has since changed.
+        private bool HasOverrides => Layout.OwnStyle || Layout.OwnColumns || Layout.OwnPercent;
+        public bool FollowsCruise => inheritedLayout != null && !HasOverrides && Layout.Encode() == inheritedLayout;
 
-        // Cruise may temporarily match an existing combat style. Editing another
+        // Cruise may temporarily match an existing combat setting. Editing another
         // bar must not drop that override when the two look the same.
         public bool NeedsCombatLayout(HealthBarLayout cruise)
-            => Layout.OwnStyle || (!FollowsCruise && (cruise == null || Layout.Encode() != cruise.Encode()));
+            => HasOverrides || (!FollowsCruise && (cruise == null || Layout.Encode() != cruise.Encode()));
 
         public void InheritLayout(HealthBarLayout normal)
         {

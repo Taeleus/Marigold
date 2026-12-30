@@ -153,17 +153,13 @@ Choose **Combined integrity** for a system or group to show the percentage of ma
 
 **Bars → More options → Bar colors** changes the healthy segment color or links it to the healthy schematic outline. Other segments use the state colors. Select **Power** to give reactors, batteries, or solar panels their own sections. Unchecked sources stay in **Other**, so every expected power block still counts. Save the display to keep these settings.
 
-### Bar styles
+### Damage trails
 
-**Bars → Default style** and **Default damage trail** save immediately in `bar-style.txt` for every ship. Each bar starts on **Use default**. Choosing a fill keeps the current trail setting. Toggling **Damage trail** on an inherited bar keeps its current fill and makes both settings specific to that bar. Choose **Use default** again to restore both defaults.
+**Bars → Default damage trail** saves immediately in `bar-style.txt` for all ships. Select a bar and change **Damage trail** to override that default. Toggle it back to match the default to follow it again. The global preference stays local when you share a layout. System bar overrides travel with the layout.
 
-**Arrange HUD** lets you set a separate combat style. Copying a bar with **Ctrl+C** and **Ctrl+V** in Arrange HUD includes its fill and trail.
+**Arrange HUD** lets you set separate cruise and combat trails. Combat custom bars follow cruise until you override them. Toggle the combat checkbox back to match cruise to resume following it. **Ctrl+C** and **Ctrl+V** copy the visible trail setting with the bar's dimensions, labels and opacity.
 
-- **Solid** is the original fill and the initial default.
-- **Pips** divides a bar into ten equal steps where space allows. Power sources share one grid. Narrow bars and dense stacks use fewer steps. In **Display type → Segmented**, each segment with a visible percentage gets one uninterrupted cell.
-- **Damage trail** works with either fill. It holds the lost portion briefly, then drains back to the current value over a second. It tracks healthy block count in **Block states** and remaining integrity in other display types. Repairs clear it. Unreadable values and hidden bars start fresh on their next valid reading.
-
-Styles preserve the configured colors, percentages, thresholds and alerts. The default stays local when you share a layout. System bar overrides travel with the layout.
+A trail briefly holds the lost portion, then drains back to the current value over a second. It tracks healthy block count in **Block states** and remaining integrity in other display types. Repairs clear it. Hidden bars and unreadable values start fresh on their next valid reading. Trails preserve colors, percentages, thresholds and alerts.
 
 ### Custom bars
 
@@ -200,5 +196,7 @@ Profiles, display preferences, shortcuts, presets, revisions, recovery data and 
 There is no migration or fallback to another data location. Marigold starts fresh when its active folder is absent. Existing files elsewhere are ignored.
 
 Quick start opens automatically after a few seconds in a cockpit if the active Marigold folder is empty or absent. Opening it on a fresh install creates an empty `quick-start.seen` marker so it only appears once. Skip, Cancel and closing the panel leave settings untouched.
+
+Quick start suggests **Cruise bars** for a new display and **Keep default bars** if you have saved defaults. **Default damage trail** is checked on every run, including `/mg quickstart`. Review the choice under **All ships** before applying. Updates never enable a trail on their own. Combat HUD and sounds remain opt-in.
 
 `/mg stats` posts timings in chat and writes them to the game log. Failures are also logged. See [the performance test](PERFORMANCE-TEST.md) for how to read the numbers.

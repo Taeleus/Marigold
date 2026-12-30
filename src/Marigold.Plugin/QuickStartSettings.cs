@@ -9,10 +9,32 @@ namespace Marigold
     // Only the review page commits this draft. It holds no references to live settings.
     internal sealed class QuickStartPreset
     {
-        public QuickStartBars Bars;
+        public QuickStartBars Bars = QuickStartBars.Cruise;
+        public bool DamageTrail = true;
         public bool UseGpu = true;
         public bool Combat;
         public bool Sounds;
+
+        // Recommendations are only for the wizard. Loading an older profile must never opt it in.
+        public static QuickStartPreset Suggest(SchematicControls current, bool hasSavedDefaults)
+            => new QuickStartPreset
+            {
+                Bars = hasSavedDefaults ? QuickStartBars.Keep : QuickStartBars.Cruise,
+                UseGpu = current.UseGpuTexturedShip,
+                Combat = current.CombatHud,
+                Sounds = current.Sounds.Any
+            };
+
+        public CombatSoundSettings ResolveSounds(CombatSoundSettings current)
+        {
+            // The master switch mutes cues. Preserve individually configured alerts on a rerun.
+            if (!Combat || Sounds == current.Any) return current;
+            return new CombatSoundSettings
+            {
+                Enemy = Sounds, Torpedo = Sounds,
+                EnemyCue = current.EnemyCue, TorpedoCue = current.TorpedoCue
+            };
+        }
     }
 
     internal static partial class DisplaySettings
@@ -30,9 +52,8 @@ namespace Marigold
             else if (preset.Bars == QuickStartBars.None)
                 foreach (var bar in defaults.HealthBars.Bars) bar.Enabled = false;
 
-            var sounds = preset.Combat && preset.Sounds
-                ? new CombatSoundSettings { Enemy = true, Torpedo = true }
-                : new CombatSoundSettings { EnemyCue = live.Sounds.EnemyCue, TorpedoCue = live.Sounds.TorpedoCue };
+            var trail = preset.DamageTrail ? BarStyle.Trail : BarStyle.Solid;
+            var sounds = preset.ResolveSounds(live.Sounds);
 
             // SaveText leaves the previous file in .bak. Undo completed writes if a later save fails.
             var undo = new Stack<Action>();
@@ -49,7 +70,7 @@ namespace Marigold
 
             try
             {
-                if (preset.Combat && combatLayout == null)
+                if (preset.Combat && live.UseCombatLayout && combatLayout == null)
                 {
                     // Never replace an unreadable combat layout with a starter layout.
                     combatLayout = LoadCombatLayout(path);
@@ -64,10 +85,11 @@ namespace Marigold
                 }
                 Write(path, () => Save(path, defaults));
                 Write(TexturedShipRendererPath(path), () => SaveTexturedShipRenderer(path, preset.UseGpu));
-                Write(SoundsPath(path), () => SaveCombatSounds(path, sounds));
+                Write(BarStylePath(path), () => SaveBarStyle(path, trail));
+                if (!ReferenceEquals(sounds, live.Sounds))
+                    Write(SoundsPath(path), () => SaveCombatSounds(path, sounds));
                 // SaveCombat only updates live controls after the final file is saved.
-                SaveCombat(path, live, live.CombatSeconds, live.CriticalAlerts,
-                    useLayout: preset.Combat || live.UseCombatLayout, hud: preset.Combat);
+                SaveCombat(path, live, live.CombatSeconds, live.CriticalAlerts, hud: preset.Combat);
             }
             catch (Exception saveError)
             {
@@ -82,6 +104,7 @@ namespace Marigold
             }
 
             live.UseGpuTexturedShip = preset.UseGpu;
+            live.DefaultBarStyle = trail;
             live.Sounds = sounds;
             if (!usingShipLayout)
             {

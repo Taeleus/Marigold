@@ -1,68 +1,32 @@
 using System;
 using System.Collections.Generic;
-using VRageMath;
 
 namespace Marigold
 {
     internal static class BarEffects
     {
-        public static BarStyle Resolve(HealthBarLayout layout, BarStyle defaultStyle)
-            => layout.Style == BarStyle.Default ? defaultStyle : layout.Style;
-
-        // Keep 0.31.0's stored style ids while editing the fill and trail separately.
-        public static bool HasPips(BarStyle style) => style == BarStyle.Pips || style == BarStyle.PipsTrail;
+        // Keep 0.31.0 and 0.31.1 settings readable. Only the trail bit affects drawing.
         public static bool HasTrail(BarStyle style) => style == BarStyle.Trail || style == BarStyle.PipsTrail;
-        public static BarStyle Compose(bool pips, bool trail) => pips
-            ? (trail ? BarStyle.PipsTrail : BarStyle.Pips)
-            : (trail ? BarStyle.Trail : BarStyle.Solid);
 
-        public static int FillIndex(BarStyle style) => style == BarStyle.Default ? 0 : HasPips(style) ? 2 : 1;
+        public static bool TrailEnabled(HealthBarLayout layout, BarStyle defaultStyle)
+            => HasTrail(layout.Style == BarStyle.Default ? defaultStyle : layout.Style);
+
+        // Matching the parent again restores inheritance without a second control.
+        // A combat override must stay independent of the global default until then.
+        public static void SetTrail(HealthBarLayout layout, bool enabled, BarStyle defaultStyle, HealthBarLayout cruise = null)
+        {
+            var explicitStyle = enabled ? BarStyle.Trail : BarStyle.Solid;
+            if (cruise == null)
+                layout.Style = enabled == HasTrail(defaultStyle) ? BarStyle.Default : explicitStyle;
+            else
+            {
+                layout.OwnStyle = enabled != TrailEnabled(cruise, defaultStyle);
+                layout.Style = layout.OwnStyle ? explicitStyle : cruise.Style;
+            }
+        }
 
         public static double HealthyFraction(int healthy, int total, int unknown)
             => unknown > 0 || total <= 0 ? double.NaN : (double)healthy / total;
-    }
-
-    // One set of cuts for the entire track, including all power sources, colors
-    // and the moving trail. Empty gutters let the real background show through.
-    internal readonly struct BarPaint
-    {
-        public readonly bool Trail;
-        public readonly int Pips;
-        private readonly float left, width;
-
-        public BarPaint(BarStyle style, RectangleF track, int cells = 1, bool numbered = false)
-        {
-            Trail = BarEffects.HasTrail(style);
-            left = track.X;
-            width = track.Width;
-            Pips = 0;
-            if (!BarEffects.HasPips(style) || width <= 0) return;
-
-            // A percentage needs one uninterrupted cell. Otherwise keep familiar
-            // half, fifth or tenth intervals and bound the cost of large stacks.
-            int budget = 1 + 128 / Math.Max(1, cells);
-            Pips = numbered ? 1 : width >= 80 && budget >= 10 ? 10
-                : width >= 40 && budget >= 5 ? 5 : width >= 16 && budget >= 2 ? 2 : 1;
-        }
-
-        // Map each fraction into the usable pixels of its pip. Adjacent colors
-        // share the same rounded boundary, so partial health stays proportional.
-        public RectangleF Slice(RectangleF range, int index)
-        {
-            float start = (range.X - left) * Pips / width - index;
-            float end = (range.Right - left) * Pips / width - index;
-            if (end <= 0 || start >= 1) return default;
-            float x = Edge(index), w = Edge(index + 1) - 2 - x;
-            float a = x + Pixel(Math.Max(0, start) * w);
-            float b = x + Pixel(Math.Min(1, end) * w);
-            float y = Pixel(range.Y);
-            return new RectangleF(a, y, b - a, Pixel(range.Bottom) - y);
-        }
-
-        // Match HudLayoutGeometry.SegmentCell's two-pixel gutter, including
-        // the final partial row. Round boundaries once, never the stride.
-        private float Edge(int index) => Pixel(left + (width + 2) * index / Pips);
-        private static float Pixel(float n) => (float)Math.Floor(n + .5f);
     }
 
     // Only visible trail bars enter this cache. Layout instances identify bars
